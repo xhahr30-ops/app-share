@@ -312,6 +312,9 @@ html.dark .btMini .btTx{background:rgba(15,23,42,.94);border-color:rgba(226,232,
 @media (max-width:600px){.b3o .b3h .b3adj .lg{display:none}.b3o .b3h .b3adj{padding:0 7px}}
 .b3n{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;padding:4px 8px;border-bottom:1px solid #e2e8f0;font-size:12px}.b3n b{color:#3730a3;font-size:12px}.b3n small{color:#64748b;font-size:11px}
 .b3n button{display:inline-flex;align-items:center;gap:4px;border:1px solid #cbd5e1;background:#f8fafc;color:#94a3b8;border-radius:999px;padding:2px 9px;font-size:12px;cursor:pointer}.b3n button i{width:14px;height:3px;background:#cbd5e1;border-radius:2px}
+.b3n button.co{border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700;margin-left:-3px;color:#fff;border:0}.b3n .co-opp0{background:#dc2626}.b3n .co-opp{background:#ea580c}.b3n .co-same{background:#a16207}.b3n button.co.sel{outline:2px solid #1e293b;outline-offset:1px}
+.b3v{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:2px;padding:4px 6px;border:1px solid #fecaca;background:#fef2f2;border-radius:8px}.b3v b{color:#b91c1c!important}.b3v button{color:#0f172a!important;border-color:#fca5a5!important;background:#fff!important;font-weight:600}.b3v button[data-b3="cvx"]{margin-left:auto;padding:0 7px}
+.coRing{animation:coP 1s ease-in-out infinite}@keyframes coP{50%{stroke-opacity:.25}}
 .b3n button.on{color:#0f172a;border-color:var(--c);background:#fff;font-weight:700}.b3n button.on i{background:var(--c)}.b3n button:disabled{cursor:default;opacity:.6}
 .b3o .b3h .b3nv{width:24px;height:24px;margin-top:-2px;border:1px solid #c7d2fe;background:#fff;border-radius:50%;font-size:17px;font-weight:700;line-height:1;padding:0}.b3o .b3h .b3nv:hover{background:#e0e7ff}
 .b3o .b3w{position:relative}.b3o .b3d{display:flex;align-items:center;gap:6px;padding:4px 8px 0}.b3o .b3d[hidden]{display:none}.b3o .b3d b{flex:1;text-align:center;color:#1e3a8a;font-size:13px}.b3o .b3d button,.b3o .b3a button{cursor:pointer}.b3o .b3d button[hidden]{display:none}.b3o .b3d button{border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;border-radius:6px;padding:2px 9px;font:inherit}.b3o canvas{display:block;width:100%;height:500px;touch-action:none;cursor:grab}.b3o canvas:active{cursor:grabbing}
@@ -3778,10 +3781,58 @@ function b3Nbrs(n){BT.nbC=BT.nbC||new Map();if(BT.nbC.has(n))return BT.nbC.get(n
  try{const A=bpBlocks(),me=A.find(b=>b.n===n);if(me){const bf=me.fs.map(f=>{try{return turf.buffer(f,.015,{units:'kilometers'})}catch(_){return f}}).filter(Boolean),bb=bf.map(f=>turf.bbox(f));
   A.forEach(b=>{if(b.n===n)return;if(b.fs.some(f=>{let q;try{q=turf.bbox(f)}catch(_){return false}return bf.some((g,i)=>{const r=bb[i];if(q[0]>r[2]||q[2]<r[0]||q[1]>r[3]||q[3]<r[1])return false;try{return turf.booleanIntersects(g,f)}catch(_){return false}})}))out.push(b.n)})}}catch(_){}
  BT.nbC.set(n,out);return out}
-function b3AdjRow(o,at,nd){const rw=o.querySelector('.b3n');if(!BT.adj){if(rw)rw.hidden=true;return null}const nb=b3Nbrs(BT.n),off=BT.adjOff||new Set(),AJ=[];
+function b3AdjRow(o,at,nd){const rw=o.querySelector('.b3n');if(!BT.adj){if(rw)rw.hidden=true;return null}const nb=b3Nbrs(BT.n),off=BT.adjOff||new Set(),AJ=[],cos=[];
  const ch=nb.map((k,i)=>{const c=B3_NBC[i%B3_NBC.length],DD=bpDayOf(k),on=!off.has(k)&&!!DD;if(on&&at){const s2=[],n2=[];for(let d=1;d<=nd;d++){s2.push(at(DD.s,d));n2.push(at(DD.n,d))}AJ.push({n:k,c,S:s2,N:n2})}
-  return `<button type="button" data-b3="nb" data-n="${bpE(k)}" class="${on?'on':''}" ${DD?'':'disabled title="일별 자료 없음 (확인 필요)"'} style="--c:${c}"><i></i>${bpE(k)}${DD?'':' (자료 없음)'}</button>`});
- if(rw){rw.hidden=false;rw.innerHTML=nb.length?`<b>🔀 맞닿은 소블록</b>${ch.join('')}<small>실선 공급량 · 점선 야간최소 · 눌러서 켜고 끄기</small>`:'<b>🔀 맞닿은 소블록을 경계 자료에서 찾지 못했습니다 (확인 필요)</b>'}return AJ}
+  const co=DD?b3CoChg(BT.n,k):null,ck=co?CO_K[co.rk]:null;if(co)cos.push([k,co]);
+  return `<button type="button" data-b3="nb" data-n="${bpE(k)}" class="${on?'on':''}" ${DD?'':'disabled title="일별 자료 없음 (확인 필요)"'} style="--c:${c}"><i></i>${bpE(k)}${DD?'':' (자료 없음)'}</button>${co?`<button type="button" class="co co-${ck[0]}${BT.coK===k?' sel':''}" data-b3="co" data-n="${bpE(k)}" title="${bpE(coTip(BT.n,k,co))}">${ck[1].split(' ')[0]} ${coDate(co.ser).s}${co.by==='n'?' 야간':''}</button>`:''}`});
+ /* 동시 변화 있으면 안내 글자 · 처음 열 때 가장 강한 쌍의 밸브 목록은 사용자가 ⇅ 눌러야 보임 */const chs=ch;cos.sort((a,b)=>b[1].rk-a[1].rk||b[1].ser-a[1].ser);BT.coAny=cos.length>0;
+ if(rw){rw.hidden=false;rw.innerHTML=nb.length?`<b>🔀 맞닿은 소블록</b>${chs.join('')}<small>실선 공급량 · 점선 야간최소 · 눌러서 켜고 끄기${BT.coAny?` · ⇅/⇈ = 같은 시기 동시 변화(누르면 의심 경계밸브)`:''}</small>${BT.coK&&nb.includes(BT.coK)?coValveRow(BT.n,BT.coK):''}`:'<b>🔀 맞닿은 소블록을 경계 자료에서 찾지 못했습니다 (확인 필요)</b>'}return AJ}
+/* 2026-11-29 사용자 '인접블록 비교 때 같은 시기에 야간최소·공급량이 인접블록과 같이 늘거나 줄면 그 경계밸브를 확인해야 됨 → 그 인접 블록과 의심 경계밸브 알려 주기' (A안: 🔀 인접블록 비교 안에 표시)
+   동시 변화 = 바뀐 날 앞 7일 평균 vs 뒤 7일 평균(각 5일 이상 자료)이 공급량 ±15%·30㎥/일 이상(또는 야간최소 ±20%·1㎥/h 이상)인 날이 두 블록에서 하루 차이 안에 같이 생김 (기준값은 가정 · 확인 필요)
+   유형: ⇅ 반대·합 그대로(한쪽 늘고 다른 쪽이 그만큼 줆, |합|≤30% → 계량기 안 거치고 경계밸브로 넘어간 모양, 가장 강함) / ⇅ 반대 / ⇈ 같이(배수지 수압·계통 변경 같은 공통 원인일 수도 있어 한 단계 낮게)
+   의심 밸브 = 두 블록 경계선 양쪽에서 모두 30m 안에 있는 제수밸브류(경계밸브 먼저 → 닫힘 → 관경 큰 순 → 경계에 가까운 순) · 실제 열림 여부는 현장 확인 필요 */
+const CO_CFG={W:7,ps:.15,as:30,pn:.2,an:1,lag:1,bal:.3,R:30};
+function coSteps(a){const W=CO_CFG.W,L=a?a.length:0,o=new Array(L).fill(null);if(L<W*2)return o;const ps=[0],pc=[0];for(let i=0;i<L;i++){const v=a[i];ps.push(ps[i]+(v!=null?v:0));pc.push(pc[i]+(v!=null?1:0))}
+ for(let d=W;d<=L-W;d++){const c1=pc[d]-pc[d-W],c2=pc[d+W]-pc[d];if(c1<5||c2<5)continue;const m1=(ps[d]-ps[d-W])/c1,m2=(ps[d+W]-ps[d])/c2;if(m1>0)o[d]=[m2-m1,m1]}return o}
+function coFresh(){const D=BP.nrw&&BP.nrw.day,fn=FAC&&FAC.feats?FAC.feats.length+'/'+(FAC.pt?FAC.pt.length:0):'0';if(BT.coDay!==D){BT.coDay=D;BT.coS=new Map();BT.coC=new Map()}if(BT.coFn!==fn||BT.coFa!==FAC.feats){BT.coFn=fn;BT.coFa=FAC.feats;BT.cvC=new Map()}}
+function coStepOf(n){coFresh();BT.coS=BT.coS||new Map();if(BT.coS.has(n))return BT.coS.get(n);const D=bpDayOf(n),r=D?{s:coSteps(D.s),n:coSteps(D.n)}:null;BT.coS.set(n,r);return r}
+const coSig=(x,p,a)=>!!x&&Math.abs(x[0])>=a&&Math.abs(x[0])/x[1]>=p;
+function b3CoChg(n,k){coFresh();BT.coC=BT.coC||new Map();const key=n+'|'+k;if(BT.coC.has(key))return BT.coC.get(key);let best=null,cnt=0;
+ const A=coStepOf(n),B=coStepOf(k),C=CO_CFG,D0=BP.nrw&&BP.nrw.day?BP.nrw.day.d0:0;
+ if(A&&B){const L=Math.min(A.s.length,B.s.length),ev=[];
+  for(let d=0;d<L;d++){let hit=null;for(let e=-C.lag;e<=C.lag;e++){const j=d+e;if(j<0||j>=L)continue;
+    const sOk=coSig(A.s[d],C.ps,C.as)&&coSig(B.s[j],C.ps,C.as),nOk=coSig(A.n[d],C.pn,C.an)&&coSig(B.n[j],C.pn,C.an);if(!sOk&&!nOk)continue;
+    const a=sOk?A.s[d]:A.n[d],b=sOk?B.s[j]:B.n[j],opp=(a[0]>0)!==(b[0]>0),bal=Math.abs(a[0]+b[0])/Math.max(Math.abs(a[0]),Math.abs(b[0])),rk=opp?(bal<=C.bal?3:2):1,sc=Math.min(Math.abs(a[0]/a[1]),Math.abs(b[0]/b[1]))*(sOk?1:.8);
+    if(!hit||rk>hit.rk||(rk===hit.rk&&sc>hit.sc))hit={d,j,rk,sc,by:sOk?'s':'n',sA:A.s[d],sB:B.s[j],nA:A.n[d],nB:B.n[j]}}
+   if(hit)ev.push(hit)}
+  /* 이어진 날들(같은 변화)은 하나로: 그 안에서 가장 센 날 */
+  const runs=[];let cur=null;ev.forEach(h=>{if(cur&&h.d===cur.last+1){cur.last=h.d;if(h.rk>cur.h.rk||(h.rk===cur.h.rk&&h.sc>cur.h.sc))cur.h=h}else{cur={last:h.d,h};runs.push(cur)}});
+  cnt=runs.length;runs.forEach(r=>{const h=r.h;if(!best||h.rk>best.rk||(h.rk===best.rk&&h.d>best.d))best=h});
+  if(best)best.ser=D0+best.d}
+ const r=best?Object.assign(best,{cnt}):null;BT.coC.set(key,r);return r}
+const CO_K={3:['opp0','⇅ 반대·합 그대로','한쪽이 늘고 다른 쪽이 그만큼 줆 → 경계밸브로 물이 넘어간 모양 (가장 강함)'],2:['opp','⇅ 반대','한쪽 늘고 다른 쪽 줆 (합은 달라짐)'],1:['same','⇈ 같이','두 블록이 같이 늘거나 줆 → 공통 원인(배수지 수압·계통 변경)일 수도 있음']};
+function coDate(ser){const t=new Date(Date.UTC(1899,11,30)+ser*864e5);return{y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate(),s:`${String(t.getUTCFullYear()).slice(2)}.${t.getUTCMonth()+1}.${t.getUTCDate()}`}}
+function coPct(x){return x?`${x[0]>=0?'+':''}${Math.round(x[0]/x[1]*100)}%`:'-'}
+function coTip(n,k,c){const t=CO_K[c.rk],dt=coDate(c.ser),f0=x=>x?`${x[0]>=0?'+':''}${Math.round(x[0]).toLocaleString()}㎥/일(${coPct(x)})`:'-',f1=x=>x?`${x[0]>=0?'+':''}${x[0].toFixed(1)}㎥/h(${coPct(x)})`:'-';
+ return `${t[1]} · ${dt.y}-${dt.m}-${dt.d} 무렵 (앞 7일 vs 뒤 7일 · ${c.by==='n'?'야간최소로 판정':'공급량으로 판정'})\n공급량 ${n} ${f0(c.sA)} / ${k} ${f0(c.sB)}\n야간최소 ${n} ${f1(c.nA)} / ${k} ${f1(c.nB)}\n${t[2]}${c.cnt>1?`\n이 두 블록 동시 변화 ${c.cnt}번 중 가장 강한·최근 것`:''}\n누르면 그 달 일별 그래프 + 두 블록 경계 의심 밸브 목록`}
+/* 두 소블록 경계 양쪽 R m 안 밸브 */
+function coValves(n,k){coFresh();BT.cvC=BT.cvC||new Map();const key=n+'|'+k;if(BT.cvC.has(key))return BT.cvC.get(key);const out=[];
+ try{const a=bpFind(n),b=bpFind(k);if(a&&b&&FAC&&FAC.feats&&FAC.feats.length){const R=CO_CFG.R/1000,ln=fs=>fs.flatMap(f=>{try{const l=turf.polygonToLine(f);return l.type==='FeatureCollection'?l.features:[l]}catch(_){return[]}}),La=ln(a.fs),Lb=ln(b.fs),bx=fs=>{let q=[180,90,-180,-90];fs.forEach(f=>{try{const r=turf.bbox(f);q=[Math.min(q[0],r[0]),Math.min(q[1],r[1]),Math.max(q[2],r[2]),Math.max(q[3],r[3])]}catch(_){}});return q},qa=bx(a.fs),qb=bx(b.fs),e=.0005;
+  const Q=[Math.max(qa[0],qb[0])-e,Math.max(qa[1],qb[1])-e,Math.min(qa[2],qb[2])+e,Math.min(qa[3],qb[3])+e],dm=(p,Ls)=>{let m=1e9;Ls.forEach(l=>{try{m=Math.min(m,turf.pointToLineDistance(p,l,{units:'kilometers'}))}catch(_){}});return m};
+  FAC.feats.forEach((f,i)=>{if(!f||!f.c||f.a)return;const[x,y]=f.c;if(x<Q[0]||x>Q[2]||y<Q[1]||y>Q[3])return;let I;try{I=facKindInfo(f.k)}catch(_){return}if(I.sym!=='gate')return;
+   const p=turf.point(f.c),da=dm(p,La);if(da>R)return;const db=dm(p,Lb);if(db>R)return;const P=f.p||{},bd=facBnd(P),cl=facClosed(P),dia=parseFloat(P['구경']??P['밸브구경']??'')||0,dist=Math.max(da,db)*1000;
+   out.push({i,c:f.c,id:String(facId(P)||'확인 필요'),dia,bd,cl,dist,kind:facVKind(P),sc:(bd?1000:0)+(cl?300:0)+Math.min(dia,600)-dist})})}}catch(_){}
+ out.sort((x,y)=>y.sc-x.sc);BT.cvC.set(key,out);return out}
+function coValveRow(n,k){const V=coValves(n,k),e=bpE,c=b3CoChg(n,k);if(!FAC||!FAC.feats||!FAC.feats.length)return`<div class="b3v"><b>🔴 ${e(n)}↔${e(k)} 의심 경계밸브</b><small>상수도 시설물 SHP(제수밸브)를 넣으면 경계 ${CO_CFG.R}m 안 밸브를 찾아 드립니다</small></div>`;
+ const h=V.slice(0,8).map((v,j)=>`<button type="button" data-b3="cv" data-i="${v.i}" title="${e(v.kind)} · 관리번호 ${e(v.id)} · 구경 ${v.dia||'확인 필요'} · ${v.cl?'닫힘':'열림/빈칸'} · 두 경계에서 ${Math.round(v.dist)}m 안 · 누르면 지도에서 보기">${j+1}. ${v.bd?'🔴':'⚪'} ${e(v.id)}${v.dia?' Φ'+v.dia:''}${v.cl?' 닫힘':''}</button>`).join('');
+ return `<div class="b3v"><b>🔴 ${e(n)}↔${e(k)} 의심 경계밸브${c?' · '+CO_K[c.rk][1]+' '+coDate(c.ser).s:''}</b>${V.length?h+(V.length>8?`<small>외 ${V.length-8}개</small>`:''):`<small>두 블록 경계 ${CO_CFG.R}m 안에 제수밸브가 없습니다 (경계 건너는 관로 현장 확인 필요)</small>`}<small>순서: 경계밸브 → 닫힘 → 관경 큰 순 → 경계에 가까운 순 · 위치로 고른 후보라 열림 여부는 현장 확인 필요</small><button type="button" data-b3="cvx" aria-label="의심 밸브 목록 닫기">✕</button></div>`}
+/* 의심 밸브 줄이 붙어 창이 지도 위로 넘치면 그래프 높이를 그만큼 줄임 (가로 화면·새 창은 b3Fit이 맞춤) */
+function coFit(){setTimeout(()=>{try{const m=G('map'),o=BT.ov&&BT.ov.getElement&&BT.ov.getElement();if(!m||!o||b3InPop())return;const bo=o.querySelector('.b3o'),cv=o.querySelector('canvas');if(!bo||!cv||bo.classList.contains('b3land'))return;
+ const top=m.getContainer().getBoundingClientRect().top+(m.getContainer().clientWidth<640?8:52)/* 지도 위 칩 줄 아래 */,r=bo.getBoundingClientRect(),over=top-r.top;if(over>2){const h=Math.max(160,Math.round(cv.offsetHeight-over));if(h<cv.offsetHeight){cv.style.height=h+'px';cv.width=0;t3Draw()}}}catch(_){}},30)}
+function coShow(i){const m=G('map'),f=FAC.feats[i];if(!m||!f)return;const ll=[f.c[1],f.c[0]];try{BT.cvL&&m.removeLayer(BT.cvL)}catch(_){}
+ const g=L.layerGroup();try{const a=bpFind(BT.n),b=bpFind(BT.coK);if(a&&b){const lb=b.fs.map(x=>{try{return turf.buffer(x,CO_CFG.R/1000,{units:'kilometers'})}catch(_){return null}}).filter(Boolean);a.fs.forEach(x=>{try{const l=turf.polygonToLine(x);(l.type==='FeatureCollection'?l.features:[l]).forEach(q=>lb.forEach(bb=>{try{const s=turf.lineSplit(q,bb);(s.features||[]).forEach(t=>{const md=turf.along(t,turf.length(t)/2);if(turf.booleanPointInPolygon(md,bb))L.geoJSON(t,{interactive:false,style:{color:'#dc2626',weight:6,opacity:.55,dashArray:'8 6'}}).addTo(g)})}catch(_){}}))}catch(_){}})}}catch(_){}
+ L.circleMarker(ll,{radius:16,color:'#dc2626',weight:4,fill:false,interactive:false,className:'coRing'}).addTo(g);g.addTo(m);BT.cvL=g;clearTimeout(BT.cvT);BT.cvT=setTimeout(()=>{try{m.removeLayer(g)}catch(_){}if(BT.cvL===g)BT.cvL=null},15000);
+ try{m.setView(ll,Math.max(m.getZoom(),18))}catch(_){}msg('🔴 의심 밸브 위치 (빨간 원 15초) · 빨간 점선 = 두 소블록 맞닿은 경계')}
 function b3AdjUi(){const o=BT.ov&&BT.ov.getElement&&BT.ov.getElement();if(!o)return;const b=o.querySelector('[data-b3="adj"]');if(b){b.classList.toggle('on',!!BT.adj);b.setAttribute('aria-pressed',String(!!BT.adj))}const r=o.querySelector('.b3n');if(r&&!BT.adj)r.hidden=true}
 function b3PopOk(){try{return matchMedia('(pointer:fine)').matches&&innerWidth>=900}catch(_){return false}}
 function b3InPop(){const o=BT.ov&&BT.ov.getElement&&BT.ov.getElement();return!!(o&&BT.pop&&!BT.pop.closed&&o.ownerDocument===BT.pop.document)}
@@ -3908,6 +3959,7 @@ function dayDraw(){const o=BT.ov&&BT.ov.getElement&&BT.ov.getElement();if(!o)ret
  /* 2026-11-27 사용자 '전년도 회색선 더 진하게': #9ca3af 1.4 → #4b5563 2.0 */line(PN,Yn,'#4b5563',2,[2,3]);
  if(AJ)AJ.forEach(a=>{line(a.S,Ys,a.c,2.2,[]);a.S.forEach((v,i)=>{if(v==null)return;g.fillStyle=a.c;g.fillRect(X(i)-2.2,Ys(v)-2.2,4.4,4.4)});line(a.N,Yn,a.c,1.8,[4,3])});
  line(N,Yn,'#dc2626',2.2,[]);
+ /* 2026-11-29 동시 변화 고른 쌍: 변화 시작일에 세로 점선 */if(AJ&&BT.coK){const c=b3CoChg(BT.n,BT.coK);if(c){const t=coDate(c.ser);if(t.y===y&&t.m===m){const xx=X(t.d-1)-bw/2;g.save();g.strokeStyle='#b91c1c';g.lineWidth=1.6;g.setLineDash([5,4]);g.beginPath();g.moveTo(xx,T);g.lineTo(xx,T+Hh);g.stroke();g.setLineDash([]);g.fillStyle='#b91c1c';g.font=`bold 10.5px ${FT}`;g.textAlign=xx>L+W-70?'right':'left';g.fillText(CO_K[c.rk][1].split(' ')[0]+' 변화 시작',xx+(xx>L+W-70?-4:4),T+11);g.restore()}}}
  N.forEach((v,i)=>{if(v==null)return;g.beginPath();g.arc(X(i),Yn(v),J[i]?5:2.6,0,7);g.fillStyle=J[i]?'#dc2626':'#fff';g.fill();g.strokeStyle='#dc2626';g.lineWidth=1.4;g.stroke()});
  g.fillStyle='#334155';g.font=`10px ${FT}`;g.textAlign='center';for(let d=1;d<=nd;d++)if(d===1||d%5===0||d===nd)g.fillText(String(d),X(d-1),T+Hh+13);g.fillText('일',L+W+12,T+Hh+13);
  {g.font=`10px ${FT}`;g.textAlign='left';let lx=L;const ly=T+Hh+28,hp2=PN.some(v=>v!=null),mk=sh=>[[hasP?'rgba(96,165,250,.62)':'#93c5fd',AJ?BT.n+(sh?' 공급':' 공급량'):sh?'올해 공급':'올해 공급량',0],...(hasP?[['rgba(148,156,170,.3)',sh?'작년 같은 날 공급(면)':'지난해 같은 날 공급량(회색 면)',0]]:[]),['#dc2626',AJ?BT.n+' 야간':'야간최소',1],...(hp2?[['#4b5563',sh?'작년 야간':'지난해 야간최소',2]]:[]),...(AJ||[]).map(a=>[a.c,a.n+(sh?'':' 공급·야간(점선)'),1])],wd=A=>A.reduce((t,a)=>t+24+g.measureText(a[1]).width,0);
@@ -3937,6 +3989,8 @@ ${N?`<div class="b3d" hidden><button type="button" data-b3="dp" aria-label="이�
   if(a==='pop'){if(b3InPop())b3PopBack();else b3Pop();return}
   if(a==='bp'||a==='bn'){b3Step(a==='bn'?1:-1);return}
   if(a==='adj'){BT.adj=!BT.adj;b3AdjUi();if(BT.adj&&!BT.day)bpDayGo();else t3Draw();return}
+  if(a==='co'){const k=x.dataset.n,c=b3CoChg(nn,k);BT.coK=BT.coK===k&&BT.day?'':k;if(BT.coK&&c){const t=coDate(c.ser);/* 두 블록만 그래프에 (다른 맞닿은 블록은 끔 · 칩 눌러 다시 켬) */BT.adjOff=new Set(b3Nbrs(nn).filter(q=>q!==k));bpDayGo(t.y,t.m)}else{BT.adjOff=new Set();t3Draw()}coFit();return}
+  if(a==='cv'){coShow(+x.dataset.i);return}if(a==='cvx'){BT.coK='';BT.adjOff=new Set();t3Draw();coFit();return}
   if(a==='nb'){const k=x.dataset.n;BT.adjOff=BT.adjOff||new Set();BT.adjOff.has(k)?BT.adjOff.delete(k):BT.adjOff.add(k);t3Draw();return}
   if((a==='d3'||a==='2d'||a==='v')&&BT.adj){BT.adj=false;b3AdjUi()}
   if(a==='x'){bp3dClose();return}if(a==='q'){bp3dClose();try{F('hlBlock',nn)}catch(_){}bpQuick([nn]);return}
