@@ -20255,7 +20255,7 @@ try{emInit()}catch(e){console.warn('긴급 점검',e)}
    기준 수치는 원문에서만(HX_REF: 상수도설계기준 KDS 57 2025 개정 해설 · 상수도 관망진단 매뉴얼 2021). 원문에 수치가 없는 값은 '확인 필요' 칸.
    관리번호·소블록만 씀(고객 이름·주소·연락처 없음). 계산값은 검토용 참고값 — 설계 전에 관망해석으로 다시 확인 */
 const HX={k:'geo-hx',tab:'ms',box:null,fold:false,L:null,cvR:null,ov:null,pick:null,msg:'',res:{},nb:null,nbKey:'',
- c:{sc:'blk',blk:'',man:'',kAuto:1,K:'',pf:'',wy:'auto',wyV:'',pp:'',pop:'',fire:'auto',fireV:'',hmin:'150',vb:'tab',vlo:'',vhi:'',cS:'model',cV:'',pmin:'150',pmax:'700',fmT:'em',hfd:'',ptype:'boost',np:'1',eff:'',alpha:'0.15',L:'',D:'',Hs:'',bcHH:'',bcQ:'',bcIn:'24',bcR:'40'},
+ c:{sc:'blk',blk:'',man:'',kAuto:1,K:'',pf:'',wy:'auto',wyV:'',pp:'',pop:'',fire:'auto',fireV:'',hmin:'150',vb:'tab',vlo:'',vhi:'',cS:'model',cV:'',pmin:'150',pmax:'700',fmT:'em',hfd:'',ptype:'boost',np:'1',eff:'',alpha:'0.15',L:'',D:'',Hs:'',bcHH:'',bcQ:'',bcIn:'24',bcR:'40',bcFmD:''},
  ms:{mode:'line',pts:[],fi:[]},pt:{}};
 try{const v=JSON.parse(localStorage.getItem(HX.k)||'null');if(v&&v.c)Object.assign(HX.c,v.c);if(v&&v.tab)HX.tab=v.tab}catch(_){}
 function hxSave(){try{localStorage.setItem(HX.k,JSON.stringify({c:HX.c,tab:HX.tab}))}catch(_){}}
@@ -20637,12 +20637,30 @@ function hxBcCalc(){const c=HX.c,ll=HX.pt.bc;if(!ll)return{err:'📍 대수용�
  /* 소블록 공급 여유 */
  if(blk){try{const o=typeof axcBlkNrw==='function'?axcBlkNrw(blk):null;R.sup=o&&o.sup!=null?o.sup:null}catch(_){R.sup=null}try{const U=hxUse({blk:new Set([blk]),blocks:[blk],test:()=>true});R.bill=U.n?U.q/30:null;R.billN=U.n}catch(_){R.bill=null}}
  R.tank=[R.Qd*.4,R.Qd*.6];R.lpd=R.HH&&R.Qa!=null?R.Qa/R.HH*1000:null;
- R.N=hxBcPipes(ll,R.qHi);return R}
+ R.N=hxBcPipes(ll,R.qHi);try{R.MF=hxBcMainFm(R)}catch(e){console.warn('대수용가 주관로·유량계',e);R.MF={err:'계산 못 함'}}return R}
+/* 2026-11-30 대수용가 사용량을 더한 주관로(블록 유입 본관·분기 후보)·블록 유입 유량계 구경 검토
+   기존 = 💧 적정 구경과 같은 블록 유량(hxFlow: 공급량·시간 변동), 더함 = 평균 +계획1일/24 · 시간최대 +계획1일/15(사용시간 15 h, 겹친다고 봄) */
+function hxBcMainFm(R){const blk=R.blk;if(!blk)return{err:'소블록을 못 찾아 블록 유량을 모름'};
+ const S={how:'소블록 '+blk,blocks:[blk],blk:new Set([blk]),test:(x,y)=>blkAt(x,y)===blk},F=hxFlow(S);if(F.err)return{err:F.err};
+ const Sz=hxSizes().filter(D=>D>=80),Cv=hxCval(),add24=R.Qd/24,add15=R.Qd/15,qa0=F.qa,qp0=F.qp,qa1=qa0+add24,qp1=qp0+add15;
+ const need=q=>Sz.find(D=>hxV(q,D)<=hxBand(D).hi)||null,jd=(v,b)=>v<=b.hi?'적정':v<=2?'주의 — 경제적 유속 넘음':'부족 — 유속 2 m/s 넘음';
+ /* 주관로 = 분기 후보 배수관(30년 넘은 관 뺌). 블록 안 가장 큰 관은 지나가는 송수·도수관(⌀900 등)이 잡혀 뺌 */
+ const L=[];
+ (R.N&&R.N.cand||[]).filter(x=>!x.old).forEach(x=>{if(L.some(o=>o.fi===x.fi))L.find(o=>o.fi===x.fi).k+=' · 분기 후보 '+x.no;else L.push({k:'분기 후보 '+x.no,fi:x.fi,id:x.id,D:x.D,mat:x.mat,yr:x.yr})});
+ const P=L.map(o=>{const b=hxBand(o.D),v0=hxV(qp0,o.D),v1=hxV(qp1,o.D);return{...o,b,v0,v1,hf0:hxHf(qp0,o.D,Cv.C,1000),hf1:hxHf(qp1,o.D,Cv.C,1000),g:jd(v1,b)}});
+ /* 블록 유입 유량계: 시설물 유량계 중 이 블록(중블록 뺌) */
+ const M=[];hxFacOf('meter').forEach(m=>{const p=m.p,b=String(p['블록명']||p['소블록명']||'').trim()||blkAt(m.x,m.y)||'';if(bNorm(b)!==bNorm(blk))return;if(/중블록/.test(String(p['구분']||'')+String(p['동지역']||'')))return;const D=parseDia(p['구경']??p['규격']??p['관경']);
+  const o={id:String(p['관리번호']??p['id']??''),nm:facDispName(m.i),D:D>0?D:null,typ:String(p['유량계형식']||p['형식']||'')};if(o.D){o.va0=hxV(qa0,o.D);o.va1=hxV(qa1,o.D);o.vx1=hxV(qp1,o.D);o.g=(o.va1<.8?'과대 — 평균유속 0.8 m/s 미만':o.va1<1?'거의 적정 — 1 m/s 조금 아래':o.va1>3?'과소 — 평균유속 3 m/s 넘음':'적정(1~3 m/s)')+(o.va0<.5?` · 입주 전 ${hxF(o.va0,2)} m/s로 저유량 계량 불리`:'')}else o.g='구경 칸 없음 · 확인 필요';M.push(o)});
+ {const mD=hxN(HX.c.bcFmD);if(mD>0){if(!M.length)M.push({id:'',nm:R.blk+' 유입 유량계',typ:'',man:1});M.filter(o=>!o.D).forEach(o=>{o.D=mD;o.man=1;o.va0=hxV(qa0,mD);o.va1=hxV(qa1,mD);o.vx1=hxV(qp1,mD);o.g=((o.va1<.8?'과대 — 평균유속 0.8 m/s 미만':o.va1<1?'거의 적정 — 1 m/s 조금 아래':o.va1>3?'과소 — 평균유속 3 m/s 넘음':'적정(1~3 m/s)')+(o.va0<.5?` · 입주 전 ${hxF(o.va0,2)} m/s로 저유량 계량 불리`:''))+' · 구경 직접 입력'})}}
+ const fmRec=q=>{const ok=Sz.filter(D=>{const v=hxV(q,D);return v>=1&&v<=3});return ok.length?ok[ok.length-1]:null};
+ P.forEach(o=>{o.vV=hxV(qp0+add24,o.D)});M.forEach(o=>{if(o.D)o.vxV=hxV(qp0+add24,o.D)});
+ return{F,S,Cv,add24,add15,qa0,qp0,qa1,qp1,qpV:qp0+add24,pNeedV:need(qp0+add24),P,pNeed0:need(qp0),pNeed1:need(qp1),M,mRec0:fmRec(qa0),mRec1:fmRec(qa1),two:qa1/qp1<.5}}
 function hxBcGB(t,c){return `<b style="color:${c}">${t}</b>`}
 function hxBcUi(){const c=HX.c,R=HX.res.bc;let s=hxPinUi('bc','🏢 대수용가 위치')+`<div class="hxg">
  <label>세대수(세대) ${hxIn('bcHH','예: 1863','','n')}</label><label>요청 사용량(일평균 ㎥) ${hxIn('bcQ','예: 2764','','n')}</label>
  <label>인입관 유량 기준 ${hxSel('bcIn',[['24','정유량밸브 24시간 고르게 받음'],['15','사용시간 15시간 (표 4.1.2-9)']])}</label>
- <label>비슷한 세대수 범위 ${hxSel('bcR',[['20','±20%'],['30','±30%'],['40','±40%'],['50','±50%']])}</label></div>
+ <label>비슷한 세대수 범위 ${hxSel('bcR',[['20','±20%'],['30','±30%'],['40','±40%'],['50','±50%']])}</label>
+ <label>블록 유입 유량계 구경(mm) ${hxIn('bcFmD','자료 없을 때만, 예: 250','','n')}</label></div>
  <div class="shb"><button type="button" class="btn" data-a="run">🏢 ${R?'다시 검토':'대수용가 검토'}</button></div>`+hxErr(R);
  if(!R||R.err)return s+`<p class="shh mute">지도에서 들어올 자리를 고르고 세대수·요청 사용량을 넣으면, 📥 부과량 연동의 비슷한 세대수 단지 실적과 비교해 계량기·인입 급수관 구경, 소블록 공급 여유, 가까운 큰 배수관(분기 후보)을 검토합니다. ${hxR('bcU')} ${hxR('bcM')}</p>`;
  const P=R.P,f0=v=>hxF(v,0);
@@ -20674,7 +20692,9 @@ function hxBcOpinion(R){const o=[],f0=v=>hxF(v,0);if(!R||R.err)return o;
  if(R.sup)o.push(['소블록 공급 여유',`${R.blk} 현재 공급 ${f0(R.sup)}㎥/일 대비 신규 ${f0(R.Qd)}㎥/일 = ${hxF(R.Qd/R.sup,1)}배.`,R.Qd/R.sup>=.3?'블록 유입 유량계 구경·유입관·감압밸브 용량 확인. 부족하면 유입부 증설 또는 블록 경계 재조정(유량계 구역 분리) 검토.':'공급 증가 폭이 작아 유입부 영향은 작을 것으로 봄 — 관망해석으로 확인.','유입 유량계 제원 확인 필요']);
  else o.push(['소블록 공급 여유',`${R.blk||'소블록'} 공급량 자료 없음.`,'유수율 시트(공급량)를 넣고 다시 검토.','확인 필요']);
  const c=R.N.cand;if(c.length){const g=c.filter(x=>x.D>=250&&!x.old),a=g[0]||c[0];o.push(['분기 위치',`가까운 큰 배수관: ${c.map(x=>`⌀${x.D} ${x.id||''}(${f0(x.d)} m)`).join(', ')}.`,`${a.id||'⌀'+a.D} 쪽 분기 권장 — 소구경 관에서 바로 분기하지 않음.${c.some(x=>x.old)?' 30년 넘은 관은 분기 전 관체 상태 확인.':''}`,'최종 분기점·주변 수압은 관망해석']) }
- o.push(['저수조·유입 제어',`저수조 용량 계획1일사용수량의 4/10~6/10 → 약 ${f0(R.tank[0])}~${f0(R.tank[1])}㎥.`,'배수관 압력이 높으면 저수조로 짧은 시간에 큰 유량이 흐르므로 정유량밸브 또는 감압밸브 설치(4.3.2-3). 24시간 고르게 받으면 배수관 영향이 줄어듦.','']);
+ {const X=R.MF;if(X&&!X.err){const bad=X.P.filter(o=>o.v1>o.b.hi);o.push(['주관로 구경',`블록 시간최대 ${hxF(X.qp0,1)} → ${hxF(X.qp1,1)}㎥/h. 필요 관경 ⌀${X.pNeed0||'-'} → ⌀${X.pNeed1||'-'} mm. `+X.P.map(p=>`${p.id||'⌀'+p.D} ${hxF(p.v0,2)}→${hxF(p.v1,2)} m/s`).join(', '),bad.length?bad.map(p=>p.id||'⌀'+p.D).join(', ')+' 경제적 유속 넘음 → 관경 확대 또는 다른 큰 관에서 분기·유입 경로 나누기 검토.':'더한 뒤에도 경제적 유속 안.','다른 블록 통과 유량은 관망해석']);
+  const mb=X.M.filter(m=>m.D&&(m.va1<.8||m.va1>3));o.push(['블록 유입 유량계',X.M.length?X.M.map(m=>`${m.nm||m.id} ⌀${m.D||'?'} ${m.D?hxF(m.va0,2)+'→'+hxF(m.va1,2)+' m/s':''}`).join(', '):'블록 유입 유량계 자료 없음.',`적정 구경 ⌀${X.mRec0||'-'} → ⌀${X.mRec1||'-'} mm.`+(mb.length?' 1~3 m/s 밖 → 구경 변경 또는 검출기 교체 검토.':X.M.length?' 지금 유량계로 계량 가능.':''),X.M.length?'':'유량계 제원 확인 필요'])}}
+ o.push(['정유량밸브 설치(권고)',`유입 최대 ${hxF(R.Qd/15,1)} → ${hxF(R.Qd/24,1)}㎥/h로 줄어듦${R.MF&&!R.MF.err?' · 블록 시간최대 '+hxF(R.MF.qp1,1)+' → '+hxF(R.MF.qpV,1)+'㎥/h':''}. 저수조 용량 계획1일의 4/10~6/10 → 약 ${f0(R.tank[0])}~${f0(R.tank[1])}㎥.`,'인입부(수도미터 뒤·저수조 유입 앞)에 정유량밸브를 설치해 24시간 고르게 받도록 권고 — 볼탭 한꺼번에 열림에 따른 주변 수압 저하·탁수·유량계 첨두 왜곡 방지(4.3.2-3). 압력이 높으면 감압 겸용형.','설정 유량·구경은 제조사 사양']);
  o.push(['입주 후 관리','입주 1년 동안 월별 사용량·야간 유량 추적.','실적이 계획보다 크게 작으면 계량기 한 단계 줄이는 교체 검토.','']);return o}
 function hxBcRep(R,T,e){const f0=v=>hxF(v,0),P=R.P;let s='';
  s+=T(['항목','값','근거'],[['위치',`${hxF(R.ll[0],5)}, ${hxF(R.ll[1],5)}`,'지도에서 고른 자리'],['소블록',R.blk||'확인 필요','소블록 경계'],['세대수',R.HH!=null?f0(R.HH)+' 세대':'-','입력'],['요청 사용량(일평균)',R.Qa!=null?f0(R.Qa)+' ㎥/일':'-','입력'],['세대당',R.lpd!=null?f0(R.lpd)+' L/세대·일':'-','요청 ÷ 세대수'],['계획 1일 사용량',f0(R.Qd)+' ㎥/일',R.dHow]]);
@@ -20685,6 +20705,21 @@ function hxBcRep(R,T,e){const f0=v=>hxF(v,0),P=R.P;let s='';
  s+='<h3>소블록 공급 여유</h3>'+T(['항목','값(㎥/일)','현재 공급 대비'],[[`${R.blk||'소블록'} 현재 공급량`,R.sup!=null?f0(R.sup):'확인 필요','100%'],[`${R.blk||'소블록'} 현재 부과량`,R.bill!=null?f0(R.bill):'-',R.sup&&R.bill!=null?f0(R.bill/R.sup*100)+'%':'-'],['신규 계획 사용량',f0(R.Qd),R.sup?f0(R.Qd/R.sup*100)+'%':'-']].concat(R.Qb!=null&&R.Qa!=null?[['신규 실적 기준',f0(R.Qb),R.sup?f0(R.Qb/R.sup*100)+'%':'-']]:[]));
  s+='<h3>분기 후보 배수관</h3>'+T(['#','관리번호','관경(mm)','재질','설치연도','거리(m)','설계 유량 유속(m/s)','손실(m/100m)'],R.N.cand.map(x=>[x.no,x.id,x.D,x.mat,(x.yr||'-')+(x.old?' (30년 이상)':''),f0(x.d),hxF(x.v,2),hxF(x.hf,2)]))+`<p class="n">위치에서 1 km 안 관경 200·250·300·400mm 이상 중 가장 가까운 배수관(급수관 제외) · 손실 = 하젠-윌리암스 C 130, 신규 수요만 · 100 m 안 배수관 ${R.N.near.length}개${R.N.near.length?' (최대 ⌀'+Math.max(...R.N.near.map(x=>x.D))+')':''}</p>`;
  if(R._det&&R._det.length){const old=R.N.cand.filter(x=>x.old);s+='<h3>분기 후보 상세도</h3>'+R._det.map(({x,url,note},i)=>`<p class="n" style="margin-top:6px"><b>[상세도 ${i+1}] 분기 후보 ${x.no} — ${e(x.id||'관리번호 없음')} ⌀${x.D} ${e(x.mat||'')} ${e(String(x.yr||''))}</b> · 대수용가 위치에서 약 ${f0(x.d)} m · 설계 유량 때 유속 ${hxF(x.v,2)} m/s · 손실 ${hxF(x.hf,2)} m/100m</p><img src="${url}" data-hwmm="115" alt="분기 후보 ${x.no} 상세도" style="display:block;width:100%;margin:4px 0;break-inside:avoid">`).join('')+`<p class="n">분기 자리 = 배수관 위에서 대수용가 위치와 가장 가까운 점(직선 거리, 실제 분기·인입 경로는 현장·도로 여건 확인 필요)${old.length?' · 30년 넘은 후보('+old.map(x=>'⌀'+x.D+' '+e(x.mat||'')+' '+(x.yr||'')).join(', ')+')는 상세도에서 뺐습니다':''}${R._det.some(d=>d.note)?' · 배경지도 일부를 받지 못했습니다':''}.</p>`}
+ {const X=R.MF;s+='<h3>대수용가 더한 주관로(분기 후보 배수관) 구경 검토</h3>';if(!X||X.err)s+=`<p class="n">${e((X&&X.err)||'계산 못 함')} — 확인 필요</p>`;else{const F=X.F;
+  s+=`<p>${e(R.blk)} 블록 유량(💧 적정 구경과 같은 기준): 공급 일평균 ${f0(F.Qd)}㎥/일(${e(F.wyHow)}) · 시간 평균 ${hxF(X.qa0,1)}㎥/h · 시간최대 ${hxF(X.qp0,1)}㎥/h(${e(String(F.kHow).replace(/<[^>]+>/g,''))}). 대수용가 더함: 평균 +${hxF(X.add24,1)}㎥/h(계획 1일 ${f0(R.Qd)}㎥ ÷ 24) · 시간최대 +${hxF(X.add15,1)}㎥/h(÷ 15시간) → <b>평균 ${hxF(X.qa1,1)} · 시간최대 ${hxF(X.qp1,1)}㎥/h</b>.</p>`
+   +T(['관','관리번호','관경·재질','지금 유속(m/s)','더한 뒤 유속(m/s)','경제적 유속','손실(m/km) 지금→뒤','판정'],X.P.map(o=>[o.k,o.id||'-',`⌀${o.D} ${o.mat} ${o.yr}`.trim(),hxF(o.v0,2),hxF(o.v1,2),`${o.b.lo}~${o.b.hi} (${o.b.t})`,`${hxF(o.hf0,2)} → ${hxF(o.hf1,2)}`,o.g]))
+   +`<p class="n">블록 유량만 흐른다고 본 필요 관경: 지금 ⌀${X.pNeed0||'-'} → 대수용가 더한 뒤 ⌀${X.pNeed1||'-'} mm (시간최대 유속 ≤ 경제적 유속 위값, 상수도 관망진단 매뉴얼 <표 2-20>). 손실 = 하젠-윌리암스 C ${hxF(X.Cv.C,0)}(${e(X.Cv.t)}). 큰 배수관(⌀300 이상)은 다른 블록 유량도 함께 흐르므로 실제 유속은 이보다 클 수 있음 — 관망해석으로 확인 필요.</p>`;
+  s+='<h3>블록 유입 유량계 구경 검토</h3>'+(X.M.length?T(['유량계','관리번호','구경(mm)','형식','지금 평균유속','더한 뒤 평균유속','더한 뒤 최대유속','판정'],X.M.map(o=>[o.nm||'-',o.id||'-',o.D||'확인 필요',o.typ||'-',o.D?hxF(o.va0,2):'-',o.D?hxF(o.va1,2):'-',o.D?hxF(o.vx1,2):'-',o.g])):`<p class="n">${e(R.blk)} 블록 유입 유량계 자료(②-2 시설물 유량계)가 없습니다 — 유량계 구경 확인 필요.</p>`)
+   +`<p class="n">전자식 유량계 평균유속 1~3 m/s 기준(KDS 57 31 00 4.10.2) 적정 구경: 지금 ⌀${X.mRec0||'범위 밖'} → 대수용가 더한 뒤 ⌀${X.mRec1||'범위 밖'} mm${X.two?' · 평균÷최대가 50% 미만이라 큰 것·작은 것 2대(2-레인지) 검토':''}. 초음파식은 제조사 사양 확인. 유량계 구역에 대수용가 유입이 따로 계량되면(별도 계량기) 블록 유입 유량계에 그대로 더해짐.</p>`}}
+ {const X=R.MF,q24=R.Qd/24,q15=R.Qd/15,ok=X&&!X.err;s+='<h3>정유량밸브 설치 권고</h3>'
+  +`<p><b>권고: 대수용가 인입부(수도미터 뒤 · 저수조 유입 앞)에 정유량밸브를 설치해 계획 1일 사용량을 24시간 고르게 받도록 합니다.</b> 저수조식 공동주택은 저수조 수위가 내려가면 볼탭이 한꺼번에 열려 배수관에서 짧은 시간에 큰 유량을 끌어갑니다. 배수관 압력이 높을수록 커지며, 주변 수용가 수압 저하·관 내 유속 급변(탁수)·블록 유량계 첨두 왜곡의 원인이 됩니다(상수도설계기준 제10장 급수 4.3.2-3: 저수조가 있고 배수관 압력이 높으면 정유량밸브 또는 감압밸브 설치).</p>`
+  +T(['항목','정유량밸브 없음 (15시간 사용)','정유량밸브 설치 (24시간 고르게)','비고'],[
+   ['대수용가 유입 최대 유량(㎥/h)',hxF(q15,1),hxF(q24,1),`계획 1일 ${f0(R.Qd)}㎥ ÷ 15 / ÷ 24 → ${f0((1-q24/q15)*100)}% 줄어듦`],
+   ...(ok?[[`${e(R.blk)} 블록 시간최대(㎥/h)`,hxF(X.qp1,1),hxF(X.qpV,1),'블록 지금 시간최대 '+hxF(X.qp0,1)],['블록만 볼 때 필요 관경',`⌀${X.pNeed1||'-'}`,`⌀${X.pNeedV||'-'}`,'시간최대 유속 ≤ 경제적 유속'],
+    ...X.P.map(o=>[`${e(o.id||'⌀'+o.D)} ⌀${o.D} 유속(m/s)`,hxF(o.v1,2),hxF(o.vV,2),o.vV<=o.b.hi?'설치하면 경제적 유속 안':'설치해도 경제적 유속 넘음']),
+    ...X.M.filter(o=>o.D).map(o=>[`${e(o.nm||o.id||'유입 유량계')} ⌀${o.D} 최대유속(m/s)`,hxF(o.vx1,2),hxF(o.vxV,2),'평균유속 '+hxF(o.va1,2)+' m/s'])]:[]),
+   ['인입 급수관 필요 관경',`⌀${(R.V.find(x=>x.v15<=1.5)||{}).D||'-'}`,`⌀${(R.V.find(x=>x.v24<=1.5)||{}).D||'-'}`,'유속 1.5 m/s 이하(4.1.3)']])
+  +`<p class="n">설치 조건: 설정 유량 약 ${hxF(q24,0)}㎥/h(계획 1일 ÷ 24, 입주 초기 사용량에 맞춰 조정) · 저수조 용량을 계획 1일의 4/10~6/10(약 ${f0(R.tank[0])}~${f0(R.tank[1])}㎥)으로 확보해 시간 변동을 저수조가 받게 함 · 정유량밸브 앞뒤 차단밸브·바이패스·스트레이너, 2차 압력이 높으면 감압 겸용형 검토 · 밸브 구경·설정 범위는 제조사 사양으로 확정(확인 필요).</p>`}
  return s}
 /* ── 보고서 · 엑셀 ── */
 function hxOpinion(){const o=[],R=HX.res;
@@ -20700,7 +20735,7 @@ function hxRows(){const R=HX.res,D={};
  if(R.fm&&!R.fm.err){D.fm=R.fm.rows.map(r=>({'구경(mm)':r.D,'최소 유속':r.vn!=null?+r.vn.toFixed(3):'','평균 유속':+r.va.toFixed(3),'최대 유속':+r.vx.toFixed(3),'직관 상류(m)':+r.up.toFixed(2),'직관 하류(m)':+r.dn.toFixed(2),'추천':r===R.fm.rec?'✓':''}));D.fmEx=(R.fm.ex||[]).map(x=>({'유량계':x.id||x.nm,'형식':x.typ,'블록':x.b,'구경':x.D||'','평균 유량(㎥/h)':x.qa!=null?+x.qa.toFixed(2):'','평균 유속':x.va!=null?+x.va.toFixed(3):'','판정':x.g,'비고':x.note}))}
  if(R.prv&&!R.prv.err){D.prvEx=R.prv.ex.map(x=>({'관리번호':x.id,'형식':x.typ,'블록':x.b,'구경':x.D||'','설치연도':x.y||'','연령':x.age??'','등급':x.g,'모델 최저 수압':x.pn!=null?+x.pn.toFixed(1):'','모델 최고 수압':x.px!=null?+x.px.toFixed(1):''}));D.prvBl=R.prv.P&&!R.prv.P.err?R.prv.P.bl.filter(b=>b.b).map(b=>({'소블록':b.b,'절점':b.n,'최대 초과':b.h,'초과%':+b.hp.toFixed(2),'초과 등급':hxGrade(b.hp),'최소 미달':b.l,'미달%':+b.lp.toFixed(2),'미달 등급':hxGrade(b.lp),'고저차(m)':b.dz!=null?+b.dz.toFixed(1):''})):[];D.prvM=(R.prv.mv||[]).map(v=>({'이름':v.id,'종류':v.t,'구경':v.D,'설정':v.s,'상류 평균':v.pa!=null?+v.pa.toFixed(1):'','하류 평균':v.pb!=null?+v.pb.toFixed(1):''}))}
  if(R.bp&&!R.bp.err){D.bpEx=R.bp.ex.map(x=>({'가압장':x.nm,'형식':x.typ,'시설용량(㎥/일)':x.cap??'','펌프대수':x.np??'','준공연도':x.y||'','연령':x.age??'','등급':x.g,'가압장 표고':x.z??'','주변 모델 최저 수압':x.pn!=null?+x.pn.toFixed(1):''}));D.bpM=(R.bp.mp||[]).map(u=>({'이름':u.id,'곡선 Q(㎥/일)':u.cq??'','곡선 H(m)':u.ch??'','속도비':u.sp??'','흡입 최저':u.pa!=null?+u.pa.toFixed(1):'','토출 평균':u.pb!=null?+u.pb.toFixed(1):''}))}
- if(R.bc&&!R.bc.err){const B=R.bc;D.bcPeer=B.P.rows.map(r=>({'관리번호':r.mg,'소블록':r.b,'세대수':r.h,'구경(mm)':r.dia||'','일평균(㎥)':+r.d.toFixed(1),'최대월 일평균(㎥)':+r.dmax.toFixed(1),'세대당(L)':+r.l.toFixed(0),'비고':r.ramp?'입주 중':''}));D.bcM=B.M.map(m=>({'구경(mm)':m.D,'전이유량(㎥/h)':m.lo,'최대유량(㎥/h)':m.hi,'설계 유량 사용률':+(m.use*100).toFixed(0),'평균 유량 전이 이상':m.lowOk?'예':'아니오','추천':m===B.mRec?'✓':''}));D.bcV=B.V.map(v=>({'관경(mm)':v.D,'15h 유속':+v.v15.toFixed(2),'24h 유속':+v.v24.toFixed(2),'실적 15h 유속':v.vb!=null?+v.vb.toFixed(2):'','추천':v===B.pRec?'✓':''}));D.bcC=B.N.cand.map(x=>({'#':x.no,'관리번호':x.id,'관경(mm)':x.D,'재질':x.mat,'설치연도':x.yr,'거리(m)':+x.d.toFixed(0),'설계 유량 유속':x.v!=null?+x.v.toFixed(2):'','손실(m/100m)':x.hf!=null?+x.hf.toFixed(2):''}))}
+ if(R.bc&&!R.bc.err){const B=R.bc;D.bcPeer=B.P.rows.map(r=>({'관리번호':r.mg,'소블록':r.b,'세대수':r.h,'구경(mm)':r.dia||'','일평균(㎥)':+r.d.toFixed(1),'최대월 일평균(㎥)':+r.dmax.toFixed(1),'세대당(L)':+r.l.toFixed(0),'비고':r.ramp?'입주 중':''}));D.bcM=B.M.map(m=>({'구경(mm)':m.D,'전이유량(㎥/h)':m.lo,'최대유량(㎥/h)':m.hi,'설계 유량 사용률':+(m.use*100).toFixed(0),'평균 유량 전이 이상':m.lowOk?'예':'아니오','추천':m===B.mRec?'✓':''}));D.bcV=B.V.map(v=>({'관경(mm)':v.D,'15h 유속':+v.v15.toFixed(2),'24h 유속':+v.v24.toFixed(2),'실적 15h 유속':v.vb!=null?+v.vb.toFixed(2):'','추천':v===B.pRec?'✓':''}));D.bcC=B.N.cand.map(x=>({'#':x.no,'관리번호':x.id,'관경(mm)':x.D,'재질':x.mat,'설치연도':x.yr,'거리(m)':+x.d.toFixed(0),'설계 유량 유속':x.v!=null?+x.v.toFixed(2):'','손실(m/100m)':x.hf!=null?+x.hf.toFixed(2):''}));const X=B.MF;if(X&&!X.err){const r2=v=>v!=null&&isFinite(v)?+v.toFixed(2):'';D.bcMP=X.P.map(o=>({'관':o.k,'관리번호':o.id,'관경·재질':`⌀${o.D} ${o.mat} ${o.yr}`.trim(),'지금 유속(m/s)':r2(o.v0),'더한 뒤 유속(m/s)':r2(o.v1),'경제적 유속':o.b.lo+'~'+o.b.hi,'손실 지금→뒤(m/km)':r2(o.hf0)+' → '+r2(o.hf1),'판정':o.g}));D.bcMP.push({'관':'블록 유량(㎥/h)','관리번호':'평균 '+r2(X.qa0)+'→'+r2(X.qa1),'관경·재질':'시간최대 '+r2(X.qp0)+'→'+r2(X.qp1),'판정':'필요 관경 ⌀'+(X.pNeed0||'-')+' → ⌀'+(X.pNeed1||'-')});D.bcFM=X.M.map(o=>({'유량계':o.nm,'관리번호':o.id,'구경(mm)':o.D||'확인 필요','형식':o.typ,'지금 평균유속':r2(o.va0),'더한 뒤 평균유속':r2(o.va1),'더한 뒤 최대유속':r2(o.vx1),'판정':o.g}));D.bcFM.push({'유량계':'적정 구경(1~3 m/s)','판정':'⌀'+(X.mRec0||'-')+' → ⌀'+(X.mRec1||'-')})}}
  return D}
 function hxSumRows(){const R=HX.res,o=[],a=(k,v,n)=>o.push({'항목':k,'값':v,'근거·비고':n||''});
  if(HX.ms.pts.length||HX.ms.fi.length){const m=hxMsInfo();a('📏 재기 종류',{line:'거리',area:'면적',pipe:'관로 연장'}[HX.ms.mode]);a('총 길이·연장(m)',+((HX.ms.mode==='area'?m.per:m.tot)||0).toFixed(1));if(m.area!=null)a('면적(㎡)',+m.area.toFixed(0))}
@@ -20824,7 +20859,7 @@ table{border-collapse:collapse;width:100%;font-size:10.5px;margin:3px 0}th{backg
  w.document.open();w.document.write(html);w.document.close()}
 function hxXl(){const D=hxRows(),wb=XLSX.utils.book_new(),A=(r,n,w)=>{if(!r||!r.length)return;const ws=XLSX.utils.json_to_sheet(r);if(w)ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
  A(hxSumRows(),'요약',[26,16,70]);A(D.ms,'재기',[14,10,10,10,10,10]);A(D.dia,'적정 구경',[10,10,12,12,12,12,6]);A(D.fm,'유량계 구경',[10,10,10,10,12,12,6]);A(D.fmEx,'유량계 판정',[14,12,10,8,14,10,8,36]);
- A(D.prvBl,'수압 점검(블록)',[10,8,10,8,8,10,8,8,10]);A(D.prvEx,'감압밸브',[12,12,10,8,10,8,8,12,12]);A(D.prvM,'모델 감압밸브',[18,8,8,8,10,10]);A(D.bpEx,'가압장',[18,10,14,8,10,8,8,10,16]);A(D.bpM,'모델 펌프',[18,12,10,8,10,10]);A(D.bcPeer,'대수용가 실적 비교',[12,10,8,8,10,12,10,8]);A(D.bcM,'대수용가 계량기',[8,12,12,14,14,6]);A(D.bcV,'대수용가 인입관',[8,10,10,12,6]);A(D.bcC,'분기 후보 배수관',[4,12,8,8,8,8,12,12]);
+ A(D.prvBl,'수압 점검(블록)',[10,8,10,8,8,10,8,8,10]);A(D.prvEx,'감압밸브',[12,12,10,8,10,8,8,12,12]);A(D.prvM,'모델 감압밸브',[18,8,8,8,10,10]);A(D.bpEx,'가압장',[18,10,14,8,10,8,8,10,16]);A(D.bpM,'모델 펌프',[18,12,10,8,10,10]);A(D.bcPeer,'대수용가 실적 비교',[12,10,8,8,10,12,10,8]);A(D.bcM,'대수용가 계량기',[8,12,12,14,14,6]);A(D.bcV,'대수용가 인입관',[8,10,10,12,6]);A(D.bcC,'분기 후보 배수관',[4,12,8,8,8,8,12,12]);A(D.bcMP,'대수용가 주관로',[28,12,18,10,10,14,14,22]);A(D.bcFM,'대수용가 유량계',[18,12,8,10,10,10,10,22]);
  A(hxOpinion().map(([a,b,c,d])=>({'항목':a,'검토 결과':b,'조치 방향':c,'추가 확인':d})),'검토 의견',[12,60,70,40]);{const R=HX.res,ob=R.bc&&!R.bc.err&&![R.dia,R.fm,R.prv,R.bp].some(x=>x&&!x.err);A(Object.entries(HX_REF).filter(([k])=>ob?/^bc/.test(k)||k==='pmin':R.bc&&!R.bc.err||!/^bc/.test(k)).map(([k,[a,b]])=>({'내용':a,'출처':b})),'참고 기준',[90,40])}
  if(!wb.SheetNames.length){alert('먼저 계산하세요.');return}XLSX.writeFile(wb,`수리계산_${fmtD(Date.now()).replace(/-/g,'')}.xlsx`,{compression:true})}
 /* ── 칩·초기화 ── */
