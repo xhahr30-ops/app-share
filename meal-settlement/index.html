@@ -633,7 +633,11 @@
             <div class="p-4 flex items-center justify-center bg-slate-100 max-h-[70vh] overflow-auto">
                 <img id="modalReceiptImg" src="" alt="영수증 원본" class="max-w-full rounded-lg shadow-sm object-contain">
             </div>
-            <div class="p-4 bg-white border-t flex justify-end">
+            <div class="p-4 bg-white border-t flex justify-end items-center gap-2">
+                <div id="modalRotateBtns" class="hidden mr-auto flex gap-2">
+                    <button onclick="rotateModalReceipt(-90)" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate-left"></i> 왼쪽 회전</button>
+                    <button onclick="rotateModalReceipt(90)" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate-right"></i> 오른쪽 회전</button>
+                </div>
                 <button onclick="closeImageModal()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold">닫기</button>
             </div>
         </div>
@@ -1450,19 +1454,91 @@
         let uploadedOcrData = [];
         let ocrTargetIndex = 0;
 
-        function resizeToDataUrl(img, maxDim, quality) {
+        // orientation: 사진 EXIF 방향값(1~8). 브라우저가 이미 바로 세운 경우 1 을 넘긴다.
+        function resizeToDataUrl(img, maxDim, quality, orientation) {
             const canvas = document.createElement('canvas');
             let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
             if (w > maxDim || h > maxDim) {
                 if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
                 else { w = Math.round((w * maxDim) / h); h = maxDim; }
             }
-            canvas.width = w; canvas.height = h;
+            const o = orientation || 1, swap = o >= 5 && o <= 8;
+            canvas.width = swap ? h : w; canvas.height = swap ? w : h;
             const ctx = canvas.getContext('2d');
             ctx.fillStyle = '#ffffff';            // 투명 PNG → 검은 배경 방지
-            ctx.fillRect(0, 0, w, h);
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            const T = { 2: [-1, 0, 0, 1, w, 0], 3: [-1, 0, 0, -1, w, h], 4: [1, 0, 0, -1, 0, h],
+                        5: [0, 1, 1, 0, 0, 0], 6: [0, 1, -1, 0, h, 0], 7: [0, -1, -1, 0, h, w], 8: [0, -1, 1, 0, 0, w] }[o];
+            if (T) ctx.setTransform(...T);
             ctx.drawImage(img, 0, 0, w, h);
             return canvas.toDataURL('image/jpeg', quality);
+        }
+
+        // JPEG 의 EXIF 방향값과 원본 가로·세로(픽셀) 읽기. 실패하면 orientation 1.
+        function readJpegInfo(buf) {
+            const info = { orientation: 1, w: 0, h: 0 };
+            try {
+                const v = new DataView(buf);
+                if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return info;
+                let off = 2;
+                while (off + 4 <= v.byteLength) {
+                    if (v.getUint8(off) !== 0xFF) break;
+                    const marker = v.getUint8(off + 1);
+                    if (marker === 0xD8 || (marker >= 0xD0 && marker <= 0xD7) || marker === 0x01) { off += 2; continue; }
+                    if (marker === 0xDA || marker === 0xD9) break;
+                    const len = v.getUint16(off + 2);
+                    if (marker === 0xE1 && v.getUint32(off + 4) === 0x45786966) {       // 'Exif'
+                        const t = off + 10, le = v.getUint16(t) === 0x4949;
+                        const ifd = t + v.getUint32(t + 4, le), n = v.getUint16(ifd, le);
+                        for (let i = 0; i < n; i++) {
+                            const e = ifd + 2 + i * 12;
+                            if (v.getUint16(e, le) === 0x0112) { info.orientation = v.getUint16(e + 8, le) || 1; break; }
+                        }
+                    } else if ((marker >= 0xC0 && marker <= 0xCF) && marker !== 0xC4 && marker !== 0xC8 && marker !== 0xCC) {
+                        info.h = v.getUint16(off + 5); info.w = v.getUint16(off + 7);
+                    }
+                    off += 2 + len;
+                }
+            } catch (e) { /* 깨진 EXIF 는 무시 */ }
+            if (!(info.orientation >= 1 && info.orientation <= 8)) info.orientation = 1;
+            return info;
+        }
+
+        // 사진에 적어야 할 회전값: 브라우저가 이미 EXIF 대로 세워 보여주면 1(그대로), 아니면 EXIF 값
+        async function neededOrientation(file, img) {
+            if (!/jpe?g/i.test(file.type || '') && !/\.jpe?g$/i.test(file.name || '')) return 1;
+            let info;
+            try { info = readJpegInfo(await file.slice(0, 256 * 1024).arrayBuffer()); } catch (e) { return 1; }
+            const o = info.orientation;
+            if (o === 1) return 1;
+            const nw = img.naturalWidth, nh = img.naturalHeight;
+            if (o >= 5 && info.w && info.h && info.w !== info.h) {
+                return (nw === info.h && nh === info.w) ? 1 : o;   // 가로·세로가 이미 바뀌어 있으면 브라우저가 적용한 것
+            }
+            const auto = window.CSS && CSS.supports && CSS.supports('image-orientation', 'from-image');
+            return auto ? 1 : o;
+        }
+
+        // 저장된 영수증 사진(dataURL)을 90도 단위로 돌리기
+        function rotateDataUrl(src, deg) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => {
+                    const w = img.naturalWidth, h = img.naturalHeight, q = ((deg % 360) + 360) % 360;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = (q === 90 || q === 270) ? h : w;
+                    canvas.height = (q === 90 || q === 270) ? w : h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.translate(canvas.width / 2, canvas.height / 2);
+                    ctx.rotate(q * Math.PI / 180);
+                    ctx.drawImage(img, -w / 2, -h / 2);
+                    resolve(canvas.toDataURL('image/jpeg', 0.85));
+                };
+                img.onerror = () => reject(new Error('사진을 열 수 없습니다.'));
+                img.src = src;
+            });
         }
 
         function loadImageFile(file) {
@@ -1483,8 +1559,9 @@
             for (const file of files) {                       // 순서 보장을 위해 순차 처리
                 try {
                     const { img, url } = await loadImageFile(file);
-                    uploadedFilesData.push(resizeToDataUrl(img, 1600, 0.8));
-                    uploadedOcrData.push(resizeToDataUrl(img, 2400, 0.9));
+                    const ori = await neededOrientation(file, img);   // 휴대폰 사진이 옆으로 눕는 문제 방지
+                    uploadedFilesData.push(resizeToDataUrl(img, 1600, 0.8, ori));
+                    uploadedOcrData.push(resizeToDataUrl(img, 2400, 0.9, ori));
                     URL.revokeObjectURL(url);
                 } catch (e) {
                     console.warn(e);
@@ -1509,7 +1586,7 @@
                     div.className = 'relative w-16 h-16 shrink-0 rounded-lg overflow-hidden border shadow-sm cursor-pointer ' + (selected ? 'border-indigo-600 ring-2 ring-indigo-500' : 'border-slate-300');
                     div.title = 'AI 분석 대상으로 선택';
                     div.onclick = () => { ocrTargetIndex = idx; renderThumbnails(); };
-                    div.innerHTML = `<img src="${src}" class="w-full h-full object-cover"><button onclick="event.stopPropagation(); removeFile(${idx})" class="absolute top-0.5 right-0.5 bg-red-600 text-white rounded-full w-4 h-4 text-[10px]">&times;</button>` +
+                    div.innerHTML = `<img src="${src}" class="w-full h-full object-cover"><button onclick="event.stopPropagation(); removeFile(${idx})" class="absolute top-0.5 right-0.5 bg-red-600 text-white rounded-full w-4 h-4 text-[10px]">&times;</button><button onclick="event.stopPropagation(); rotateUploaded(${idx})" title="오른쪽으로 90° 회전" class="absolute top-0.5 left-0.5 bg-slate-800/80 text-white rounded-full w-4 h-4 text-[8px] flex items-center justify-center"><i class="fa-solid fa-rotate-right"></i></button>` +
                         (selected ? '<span class="absolute bottom-0 left-0 right-0 bg-indigo-600 text-white text-[9px] text-center">분석</span>' : '');
                     container.appendChild(div);
                 });
@@ -1517,6 +1594,13 @@
         }
 
         function removeFile(idx) { uploadedFilesData.splice(idx, 1); uploadedOcrData.splice(idx, 1); renderThumbnails(); }
+        async function rotateUploaded(idx) {
+            try {
+                uploadedFilesData[idx] = await rotateDataUrl(uploadedFilesData[idx], 90);
+                if (uploadedOcrData[idx]) uploadedOcrData[idx] = await rotateDataUrl(uploadedOcrData[idx], 90);
+                renderThumbnails();
+            } catch (e) { alert(e.message); }
+        }
         function clearFiles() { uploadedFilesData = []; uploadedOcrData = []; ocrTargetIndex = 0; document.getElementById('thumbnailList').innerHTML = ''; document.getElementById('uploadPreviewContainer').classList.add('hidden'); }
 
         // ---------- Gemini OCR ----------
@@ -1889,7 +1973,7 @@
                 
                 let receiptThumb = '<span class="text-slate-400">없음</span>';
                 if (firstReceipt(item)) {
-                    receiptThumb = `<div class="flex items-center gap-1 cursor-pointer" onclick="openImageModal('${firstReceipt(item)}')"><img src="${firstReceipt(item)}" class="w-8 h-8 rounded object-cover border"></div>`;
+                    receiptThumb = `<div class="flex items-center gap-1 cursor-pointer" onclick="openReceiptOf(${item.id})"><img src="${firstReceipt(item)}" class="w-8 h-8 rounded object-cover border"></div>`;
                 }
 
                 tr.innerHTML = `
@@ -2299,11 +2383,12 @@
                     <div class="text-[11px] text-slate-500">비고: ${escHtml(item.memo || '-')}</div>`;
                 const area = card.querySelector('.receipt-area');
                 if (firstReceipt(item)) {
-                    item.receipts.filter(Boolean).forEach(src => {
+                    item.receipts.forEach((src, ri) => {
+                        if (!src) return;
                         const img = document.createElement('img');
                         img.src = src;
                         img.className = 'max-h-64 max-w-full object-contain rounded border bg-white cursor-zoom-in';
-                        img.onclick = () => openImageModal(src);
+                        img.onclick = () => openReceiptOf(item.id, ri);
                         area.appendChild(img);
                     });
                 } else {
@@ -2315,7 +2400,42 @@
         }
         function closeDayPreview() { document.getElementById('dayPreviewModal').classList.add('hidden'); }
 
-        function openImageModal(src) { document.getElementById('modalReceiptImg').src = src; document.getElementById('imageModal').classList.remove('hidden'); }
+        // itemId·idx 를 함께 넘기면 회전 버튼이 보이고, 돌린 사진이 저장·보고서에 그대로 반영된다
+        let imageModalCtx = null;
+        function openImageModal(src, itemId, idx) {
+            imageModalCtx = (itemId !== undefined) ? { id: itemId, idx: idx || 0 } : null;
+            document.getElementById('modalReceiptImg').src = src;
+            document.getElementById('modalRotateBtns').classList.toggle('hidden', !imageModalCtx);
+            document.getElementById('imageModal').classList.remove('hidden');
+        }
+        function openReceiptOf(itemId, idx) {
+            const item = expenses.find(ex => ex.id === itemId);
+            if (!item) return;
+            if (idx === undefined) idx = (item.receipts || []).findIndex(Boolean);
+            if (idx < 0 || !item.receipts[idx]) return;
+            openImageModal(item.receipts[idx], itemId, idx);
+        }
+        let rotatingReceipt = false;
+        async function rotateModalReceipt(deg) {
+            if (!imageModalCtx || rotatingReceipt) return;
+            const item = expenses.find(ex => ex.id === imageModalCtx.id);
+            const i = imageModalCtx.idx;
+            if (!item || !item.receipts || !item.receipts[i]) return;
+            rotatingReceipt = true;
+            try {
+                const out = await rotateDataUrl(item.receipts[i], deg);
+                item.receipts[i] = out;
+                // 드라이브에 올라간 사진이면 새 사진으로 다시 올리도록 표시 (다른 기기도 돌린 사진을 받음)
+                const ids = cleanIds(item.receiptIds);
+                if (ids[i]) { ids[i] = ''; item.receiptIds = ids; }
+                item.updatedAt = Date.now();
+                await dbPut(STORE_EXPENSES, item);
+                document.getElementById('modalReceiptImg').src = out;
+                renderTable();
+                if (!document.getElementById('livePdfPreviewSection').classList.contains('hidden')) generateAndRenderPdfReport();
+            } catch (e) { alert('회전하지 못했습니다: ' + e.message); }
+            finally { rotatingReceipt = false; }
+        }
         function closeImageModal() { document.getElementById('imageModal').classList.add('hidden'); }
         function openConfigModal() { document.getElementById('configModal').classList.remove('hidden'); }
         function closeConfigModal() { document.getElementById('configModal').classList.add('hidden'); }
