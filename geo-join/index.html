@@ -673,6 +673,16 @@ html.chipOn .chipbar .chrl a:hover{background:#1d4ed8!important}
 /* 아이콘 끄기(아이콘 정리 창) · 왼쪽 세로 줄 옆으로 숨기기 */
 html.chipOn .chipbar>.chOff{display:none!important}
 html.chipOn:not(.chipV) .chipbar>.chhide{display:none!important}
+/* 2026-12-02 아이콘 줄 묶음 구분칸(.chsep): 가로 줄은 세로 선+묶음 이름(폰은 선만), 왼쪽 세로 줄은 가로 선 */
+html.chipOn .chipbar>.chsep{flex:0 0 auto;display:flex;align-items:center;gap:5px;margin:0 2px;pointer-events:none;user-select:none}
+html.chipOn .chipbar>.chsep>i{display:block;width:2px;height:24px;border-radius:1px;background:rgba(30,41,59,.55);box-shadow:0 0 0 1px rgba(255,255,255,.75)}
+html.chipOn .chipbar>.chsep>b{font:700 11px 'Noto Sans KR',sans-serif;color:#334155;background:rgba(255,255,255,.88);border:1px solid rgba(100,116,139,.35);border-radius:9px;padding:1px 7px;line-height:16px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+html.chipOn.chipPh .chipbar>.chsep>b{display:none}
+html.chipOn .chipbar>.chsep.c0>i,html.chipOn.chipPh .chipbar>.chsep.c0,html.chipOn.chipV .chipbar>.chsep.c0{display:none}
+html.chipOn.chipPh .chipbar>.chsep>i{height:28px}
+html.chipOn.chipV .chipbar>.chsep{margin:2px 0;justify-content:center}
+html.chipOn.chipV .chipbar>.chsep>i{width:26px;height:2px}
+html.chipOn.chipV .chipbar>.chsep>b{display:none}
 html.chipOn.chipV .chipbar{transition:transform .22s ease}
 html.chipOn.chipV.chipHid .chipbar{transform:translateX(calc(-100% - 4px));pointer-events:none}
 .chhd{display:none}
@@ -6243,7 +6253,7 @@ function chipInit(){if(!map||!map._controlCorners||document.documentElement.clas
  const place=el=>{const k=chipKey(el);if(!k)return;el.dataset.ck=k;
   if(k==='ui'){const as=el.querySelectorAll('a');if(as[0])as[0].dataset.lb='설정';const h=el.querySelector('#uiAllBtn');if(h)h.dataset.lb='표시 끄기'}
   else{const a=el.querySelector('a');if(a)a.dataset.lb=LB[k]}
-  el.classList.toggle('chOff',chipOff().includes(k));const i=chipIx(k),nx=[...bar.children].find(x=>chipIx(x.dataset.ck)>i);bar.insertBefore(el,nx||null)};
+  el.classList.toggle('chOff',chipOff().includes(k));const i=chipIx(k),nx=[...bar.children].find(x=>x.dataset.ck&&chipIx(x.dataset.ck)>i);bar.insertBefore(el,nx||null)};/* .chsep(묶음 구분칸)은 data-ck가 없어 건너뜀 */
  const scan=()=>{for(const el of [...C.topleft.children]){
   if(el.classList.contains('fmctl')){const br=C.bottomright;br.insertBefore(el,br.querySelector('.leaflet-control-attribution'));continue}
   place(el)}};
@@ -6257,7 +6267,7 @@ function chipInit(){if(!map||!map._controlCorners||document.documentElement.clas
  if(ph||tb)shutDodgeInit(C);/* 태블릿도 📷·📍·🖼️가 오른쪽 아래에 있어 단수구역 창과 겹치지 않게 비킴 */
  if(!ph){const lb=C.bottomleft.querySelector('.legbox'),fit=()=>{if(!lb)return;const z=parseFloat(getComputedStyle(lb).zoom)||1,v=Math.round(Math.max(70,map.getSize().y-80)/z)+'px';/* PC 글씨 크기(zoom) 때는 나눠서 화면 높이에 맞춤 */if(lb.style.maxHeight!==v)lb.style.maxHeight=v};map.on('resize',fit);window.addEventListener('resize',fit);fit();
   bar.addEventListener('wheel',e=>{if(bar.scrollWidth<=bar.clientWidth+1)return;const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;if(!d)return;bar.scrollLeft+=d;e.preventDefault()},{passive:false})}
- chipOrdChip(bar);chipVInit(bar);if(!ph)chipScrollInit(bar)}
+ chipOrdChip(bar);chipVInit(bar);if(!ph)chipScrollInit(bar);chipSepInit(bar)}
 /* PC·태블릿 칩 줄: 아이콘이 화면보다 많으면 오른쪽(왼쪽)으로 넘길 ‹ › 버튼을 보이고, 마우스로 줄을 끌어도 넘어감. 끌고 놓으면 그 칩은 눌리지 않음 */
 function chipScrollInit(bar){if(bar._cs)return;bar._cs=1;const root=bar.parentNode,mk=(c,t,d)=>{const b=L.DomUtil.create('button','chscr np '+c,root);b.type='button';b.textContent=t;b.title=d>0?'아이콘 더 보기(오른쪽)':'아이콘 더 보기(왼쪽)';b.setAttribute('aria-label',b.title);
   L.DomEvent.disableClickPropagation(b);L.DomEvent.disableScrollPropagation(b);b.addEventListener('click',e=>{e.preventDefault();bar.scrollBy({left:d*Math.max(120,bar.clientWidth*.7),behavior:'smooth'})});return b},
@@ -6320,9 +6330,26 @@ function appReload(){try{const u=new URL(location.href);u.searchParams.set('r',D
 function appLogout(){if(!confirm('로그아웃할까요?\n시작 비밀번호 화면으로 돌아갑니다. 다시 열려면 비밀번호를 넣어야 합니다.\n이 기기의 자료·설정은 그대로 남습니다.'))return;
  try{localStorage.removeItem('geo-lock')}catch(_){}try{sessionStorage.setItem('geo-lockmsg','로그아웃했습니다. 다시 열려면 비밀번호를 넣어 주세요.')}catch(_){}location.reload()}
 function chipBar(){return map&&map._controlContainer&&map._controlContainer.querySelector('.chipbar')}
-function chipResort(){const bar=chipBar();if(!bar)return;chipOffApply();const ks=chipOrd();ks.push('ord','out','nm','rl','hide');
+function chipResort(){const bar=chipBar();if(!bar)return;chipOffApply();bar.querySelectorAll(':scope>.chsep').forEach(x=>x.remove());const ks=chipOrd();ks.push('ord','out','nm','rl','hide');
  const now=[...bar.children].map(x=>x.dataset.ck),want=ks.filter(k=>now.includes(k)).concat(now.filter(k=>!ks.includes(k)));
  if(now.join()===want.join())return;for(const k of want){const el=[...bar.children].find(x=>x.dataset.ck===k);if(el)bar.appendChild(el)}}
+/* 2026-12-02 위쪽 아이콘 줄 묶음 구분칸: ⇅ 아이콘 정리 창의 묶음(CHIP_GRP)이 바뀌는 자리마다 .chsep(세로 선+묶음 이름)을 넣음.
+   보이는 칩만 따짐(꺼진 칩·관리자가 끈 기능 칩 빼고), 묶음이 다 꺼지면 그 구분칸도 안 보임. 아이콘 정리·로그아웃·이름·새로고침 앞에도 선 하나.
+   구분칸은 data-ck가 없어 순서·켜고 끄기 계산에는 안 끼고, 칩 줄이 바뀔 때마다 다시 맞춤 */
+const CHIP_TAIL=['ord','out','nm','rl','hide'];
+function chipSepSync(){const bar=chipBar();if(!bar)return;if(getComputedStyle(bar).display==='none')return;
+ const ch=[...bar.children].filter(x=>!x.classList.contains('chsep')),want=[];let pg=null;
+ for(const x of ch){const k=x.dataset.ck;if(!k||getComputedStyle(x).display==='none')continue;const g=CHIP_TAIL.includes(k)?'tail':(CHIP_GRP[chipGrpOf(k)]||{}).k;
+  if(g!==pg)want.push([x,g]);pg=g}/* 맨 앞 묶음도 이름은 붙임(선은 CSS에서 숨김) */
+ const cur=[...bar.querySelectorAll(':scope>.chsep')];
+ if(cur.length===want.length&&cur.every((s,i)=>s.dataset.g===want[i][1]&&s.nextElementSibling===want[i][0]&&s.classList.contains('c0')===(i===0)))return;
+ cur.forEach(s=>s.remove());
+ for(const [x,g] of want){const G=CHIP_GRP.find(q=>q.k===g),s=document.createElement('div');s.className='chsep np'+(x===want[0][0]?' c0':'');s.dataset.g=g;s.setAttribute('aria-hidden','true');
+  if(G){s.title=G.n;s.innerHTML='<i></i><b>'+G.t+'</b>'}else s.innerHTML='<i></i>';bar.insertBefore(s,x)}}
+function chipSepInit(bar){if(bar._sep)return;bar._sep=1;let q=0;const go=()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;try{chipSepSync()}catch(_){}})};
+ new MutationObserver(go).observe(bar,{childList:true,attributes:true,attributeFilter:['class'],subtree:false});
+ new MutationObserver(go).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(go).observe(document.body,{attributes:true,attributeFilter:['class']});window.addEventListener('resize',go);go();setTimeout(go,500)}
 /* 전체화면이고 '왼쪽 세로'를 골랐으면 html.chipV. 세로 줄 폭은 --chw로 넣어 ＋/−·범례·설정 창을 그만큼 오른쪽으로 비킴 */
 function chipVApply(){const H=document.documentElement;if(!H.classList.contains('chipOn'))return;const on=document.body.classList.contains('fsOn')&&chipVWant(),hid=on&&chipHidWant();
  const was=H.classList.contains('chipV'),wasH=H.classList.contains('chipHid');H.classList.toggle('chipV',on);H.classList.toggle('chipHid',hid);const bar=chipBar();
