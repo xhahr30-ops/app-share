@@ -2178,7 +2178,7 @@ html.qzon,html.qzon body{overflow:hidden!important}
   <div class="ocBr" style="font-size:12.5px;margin:2px 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px"><b>소블록 고르기</b> <small class="mute" style="flex:1 1 auto">(안 고르면 전체 · 괄호 = 바뀐 건수 · 아래 표의 소블록을 눌러도 됨)</small>
    <input id="ocBlkQ" placeholder="찾기 (예: YD)"><button type="button" class="btn ol" id="ocBlkAll" title="보이는 소블록 모두 고르기">모두</button><button type="button" class="btn ol" id="ocBlkNo" title="고른 것 모두 풀기 (= 전체)">해제</button></div>
   <div id="ocBlkBox"><span class="mute">🔁 모으기를 누르면 바뀐 곳이 있는 소블록이 나옵니다.</span></div>
-  <div class="g2" style="margin-top:4px"><label class="f">건별 삽도 (당초|변경 그림)<select id="ocFig"><option value="20">앞에서 20건</option><option value="40">앞에서 40건</option><option value="100">앞에서 100건</option><option value="all">모두</option><option value="0">넣지 않음 (표만)</option></select></label><label class="f">소블록 위치도<select id="ocMap"><option value="1">소블록마다 넣기</option><option value="0">넣지 않음</option></select></label></div>
+  <div class="g2" style="margin-top:4px"><label class="f">삽도·위치도 배경지도<select id="ocBg"><option value="1">넣기 (연하게)</option><option value="2">넣기 (진하게)</option><option value="0">넣지 않음</option></select></label><label class="f">건별 삽도 (당초|변경 그림)<select id="ocFig"><option value="20">앞에서 20건</option><option value="40">앞에서 40건</option><option value="100">앞에서 100건</option><option value="all">모두</option><option value="0">넣지 않음 (표만)</option></select></label><label class="f">소블록 위치도<select id="ocMap"><option value="1">소블록마다 넣기</option><option value="0">넣지 않음</option></select></label></div>
   <div class="sbtns"><button id="ocRun" type="button" class="btn">🔁 모으기·지도 표시</button><button id="ocRep" type="button" class="btn ol">📄 보고서 (PDF·한글)</button><button id="ocXl" type="button" class="btn ol">⬇ 엑셀 (반영 확인표 포함)</button><button id="ocOff" type="button" class="btn ol">🙈 지도 표시 지우기</button></div>
   <p class="hint" id="ocMsg"></p>
   <div id="ocSum"></div>
@@ -18484,7 +18484,7 @@ function pgInit(){if(!$('pgSec'))return;pgUi();
    소블록은 경계 안 위치(pgBlkAt). 사용자 "블록별로 선택해서 볼수 있게" → 소블록 체크(지도·표·보고서·엑셀 모두 그 블록만).
    보고서 = 총괄(자료별·관경별 연장 증감·시설물 종류별·소블록 그래프) → 소블록별 위치도+내역 → 건별 당초|변경 삽도 → GIS 갱신분 → 검토 의견 → GIS 반영 확인표.
    쪽번호(인쇄·PDF @page, 한글 hp:pageNum) 넣고, 이름·주소·연락처·만든이 문구는 넣지 않음. */
-const OC={k:'geo-oc',c:{src:{pe:1,rp:1,fc:1,gn:1,go:1},d0:'',d1:'',blks:[],fig:'40',map:'1'},all:null,res:null,on:true,L:null,cv:null,hl:null,lim:200,at:0,net:null};
+const OC={k:'geo-oc',c:{src:{pe:1,rp:1,fc:1,gn:1,go:1},d0:'',d1:'',blks:[],fig:'40',map:'1',bg:'1'},all:null,res:null,on:true,L:null,cv:null,hl:null,lim:200,at:0,net:null};
 try{const v=JSON.parse(localStorage.getItem(OC.k)||'null');if(v){Object.assign(OC.c,v);OC.c.src=Object.assign({pe:1,rp:1,fc:1,gn:1,go:1},v.src||{});if(!Array.isArray(OC.c.blks))OC.c.blks=[]}}catch(_){}
 function ocSave(){try{localStorage.setItem(OC.k,JSON.stringify(OC.c))}catch(_){}}
 /* P2(②-1b)는 이 코드보다 뒤에 선언됨 → 시작 때 typeof로 보면 TDZ 오류. try로 봄 */
@@ -18568,10 +18568,10 @@ let OC_BB=null;function ocBlkBB(){const key=OC.c.blks.join('|');if(OC_BB&&OC_BB.
  if(poly&&poly.features)for(const g of poly.features){if(!OC.c.blks.includes(bNorm(blkNm(g))))continue;const x=g.properties._bbox||(g.properties._bbox=turf.bbox(g));b=b?[Math.min(b[0],x[0]),Math.min(b[1],x[1]),Math.max(b[2],x[2]),Math.max(b[3],x[3])]:x.slice()}
  OC_BB={k:key,b};return b}
 /* ---- 화면: 자료 수·소블록 체크·요약·목록 ---- */
-function ocUi(){const c=OC.c;OC_SK.forEach(k=>{const e=$('ocS_'+k);if(e)e.checked=!!c.src[k]});$('ocD0').value=c.d0||'';$('ocD1').value=c.d1||'';$('ocFig').value=c.fig;$('ocMap').value=c.map;ocGisHint()}
+function ocUi(){const c=OC.c;OC_SK.forEach(k=>{const e=$('ocS_'+k);if(e)e.checked=!!c.src[k]});$('ocD0').value=c.d0||'';$('ocD1').value=c.d1||'';$('ocFig').value=c.fig;$('ocMap').value=c.map;$('ocBg').value=c.bg||'1';ocGisHint()}
 function ocGisHint(){const h=$('ocGisH');if(!h)return;const has=ocP2()&&P2.feats&&P2.feats.length;
  h.innerHTML=!has?'🟣·❌ GIS 갱신분은 자료 › ②-1b 관로(별도)에 새 GIS 관로를 넣으면 함께 나옵니다.':P2.diff?`GIS 갱신 기준: ${esc((P2.v&&P2.v.name)||'②-1b')} · 같은 자리 ${P2.diff.tol}m · 비교 ${fmtDT(P2.diff.at)}`:'②-1b 관로는 있지만 아직 비교 전입니다. <button type="button" class="btn ol" id="ocP2Cmp" style="padding:0 8px;font-size:12px">🔍 기존관과 비교</button>'}
-function ocReadUi(){const c=OC.c;OC_SK.forEach(k=>{c.src[k]=$('ocS_'+k).checked?1:0});c.d0=$('ocD0').value;c.d1=$('ocD1').value;c.fig=$('ocFig').value;c.map=$('ocMap').value;ocSave()}
+function ocReadUi(){const c=OC.c;OC_SK.forEach(k=>{c.src[k]=$('ocS_'+k).checked?1:0});c.d0=$('ocD0').value;c.d1=$('ocD1').value;c.fig=$('ocFig').value;c.map=$('ocMap').value;c.bg=$('ocBg').value;ocSave()}
 function ocCnt(){const A={};OC_SK.forEach(k=>A[k]=0);(OC.all||[]).forEach(it=>A[it.src]++);OC_SK.forEach(k=>{const e=$('ocN_'+k);if(e)e.textContent=OC.all?`(${A[k].toLocaleString()})`:''})}
 function ocBlkBox(){const box=$('ocBlkBox');if(!box)return;if(!OC.all){return}const pre=ocPre(),M=new Map();pre.forEach(it=>M.set(it.b,(M.get(it.b)||0)+1));
  OC.c.blks.forEach(b=>{if(!M.has(b))M.set(b,0)});const q=bNorm($('ocBlkQ').value||''),S=new Set(OC.c.blks);
@@ -18608,7 +18608,7 @@ function ocAfter(fit){ocBlkBox();ocFilter();ocSumHtml();OC.lim=200;ocTable();ocD
 const OC_F=(sz,w)=>`${w||700} ${sz}px "Noto Sans KR","Malgun Gothic",sans-serif`;
 /* 화면 m 좌표 범위 → 그리기 도우미 */
 function ocFrame(bb,W,H,pad){let [x0,y0,x1,y1]=bb;const dx=x1-x0,dy=y1-y0,p=Math.max(dx,dy)*(pad||.08)+12;x0-=p;x1+=p;y0-=p;y1+=p;
- const sc=Math.min(W/(x1-x0),H/(y1-y0)),ox=(W-(x1-x0)*sc)/2,oy=(H-(y1-y0)*sc)/2;return{x0,y0,x1,y1,sc,X:x=>ox+(x-x0)*sc,Y:y=>H-(oy+(y-y0)*sc)}}
+ const sc=Math.min(W/(x1-x0),H/(y1-y0)),ox=(W-(x1-x0)*sc)/2,oy=(H-(y1-y0)*sc)/2;return{x0,y0,x1,y1,sc,ox,oy,W,H,X:x=>ox+(x-x0)*sc,Y:y=>H-(oy+(y-y0)*sc)}}
 function ocBBm(gs,pts){let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;const add=(x,y)=>{if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y};
  gs.forEach(g=>g&&lineParts(g).forEach(p=>p.forEach(c=>{const m=toM(c[0],c[1]);add(m[0],m[1])})));(pts||[]).forEach(p=>{if(p){const m=toM(p[1],p[0]);add(m[0],m[1])}});return isFinite(x0)?[x0,y0,x1,y1]:null}
 /* 주변 관로(지금 관망) 회색 — skip = 그 관로(당초 그림에서 자기 자신 빼기) */
@@ -18627,13 +18627,37 @@ function ocGMid(g,Fm){const m=midXY(g);if(!m)return null;const q=toM(m[0],m[1]);
 function ocScale(c,Fm,W,H){const m=[5,10,20,50,100,200,500,1000,2000].find(v=>v*Fm.sc>=70)||2000,px=m*Fm.sc,x=W-px-18,y=H-18;c.save();c.strokeStyle='#0f172a';c.lineWidth=2.5;c.beginPath();c.moveTo(x,y-6);c.lineTo(x,y);c.lineTo(x+px,y);c.lineTo(x+px,y-6);c.stroke();c.font=OC_F(14);c.textAlign='center';c.fillStyle='#0f172a';c.fillText(m>=1000?m/1000+'km':m+'m',x+px/2,y-13);
  /* 방위 */const nx=W-24,ny=30;c.beginPath();c.moveTo(nx,ny-16);c.lineTo(nx-8,ny+6);c.lineTo(nx,ny+1);c.lineTo(nx+8,ny+6);c.closePath();c.fill();c.fillText('N',nx,ny+20);c.restore()}
 function ocFacSym(c,x,y,o){c.save();c.beginPath();c.arc(x,y,o.r||10,0,Math.PI*2);c.fillStyle=o.fill||'#fff';c.fill();c.lineWidth=o.lw||2.5;c.strokeStyle=o.col||'#0f172a';if(o.dash)c.setLineDash(o.dash);c.stroke();c.restore()}
+/* 🗺 배경지도: 지도 화면을 옮기지 않고, 화면에 켜 둔 배경 칸(브이월드·OSM 등)의 타일을 그림 범위에 맞는 줌으로 직접 받아 그림.
+   못 받으면(인증키·CORS) 지도 캡처와 같은 위성 사진(mapShotSrcs/fetchTiles)으로 대신. 위에 흰 막을 씌워 관로·번호가 잘 보이게.
+   2026-12-02 사용자 "상세도에 지도배경이 없어" */
+const OC_BGA={1:.45,2:.15};
+const ocMerc=(tx,ty,z)=>{const n=2**z;return[Math.atan(Math.sinh(Math.PI*(1-2*ty/n)))*180/Math.PI,tx/n*360-180]};
+async function ocBg(c,Fm){const o=OC.c.bg||'1';if(o==='0'||typeof map==='undefined'||!map||(typeof BG!=='undefined'&&BG.off))return '';
+ const W=Fm.W,H=Fm.H,inv=(x,y)=>[y/110574+LY0,x/(LCOS*111320)+LX0],mx=px=>Fm.x0+(px-Fm.ox)/Fm.sc,my=py=>Fm.y0+(H-py-Fm.oy)/Fm.sc;
+ const nw=inv(mx(0),my(0)),se=inv(mx(W),my(H)),lat=(nw[0]+se[0])/2,mpp=1/Fm.sc,zf=Math.log2(156543.03*Math.cos(lat*Math.PI/180)/mpp);
+ const drawSet=(z,ims,tiles)=>{tiles.forEach((t,i)=>{const im=ims[i];if(!im)return;const a=ocMerc(t.x,t.y,z),b=ocMerc(t.x+1,t.y+1,z),pa=toM(a[1],a[0]),pb=toM(b[1],b[0]),x=Fm.X(pa[0]),y=Fm.Y(pa[1]);try{c.drawImage(im,x,y,Fm.X(pb[0])-x+.6,Fm.Y(pb[1])-y+.6)}catch(_){}})};
+ const tilesAt=z=>{const a=wpx(nw[0],nw[1],z),b=wpx(se[0],se[1],z),T=[];for(let ty=Math.floor(a[1]/256);ty<=Math.floor(b[1]/256);ty++)for(let tx=Math.floor(a[0]/256);tx<=Math.floor(b[0]/256);tx++)T.push({x:tx,y:ty,z});return T};
+ const zFor=(max,min)=>{let z=Math.max(min||0,Math.min(max,Math.round(zf)));while(z>(min||0)&&tilesAt(z).length>64)z--;return z};
+ let lys=[];try{lys=mapShotLayers()}catch(_){}const at=new Set(),got=[];let base=false;
+ for(let i=0;i<lys.length;i++){const l=lys[i],max=l.options.maxNativeZoom!=null?l.options.maxNativeZoom:(l.options.maxZoom!=null?l.options.maxZoom:19),z=zFor(max,l.options.minZoom),T=tilesAt(z),old=l._tileZoom;
+  let urls=[];try{l._tileZoom=z;urls=T.map(t=>{const p=L.point(t.x,t.y);p.z=z;try{return l.getTileUrl(p)}catch(_){return null}})}finally{l._tileZoom=old}
+  const ims=await Promise.all(urls.map(u=>{if(!u)return null;const h=TILE_CACHE.get(u);if(h)return h;return loadImg(u,true).then(im=>{if(im){TILE_CACHE.set(u,im);if(TILE_CACHE.size>600)TILE_CACHE.delete(TILE_CACHE.keys().next().value)}return im})}));
+  if(ims.filter(Boolean).length<T.length*.6)continue;got.push({l,z,T,ims});if(i===0)base=true}
+ /* 바탕 칸을 못 받으면 위성 사진을 먼저 깔고 그 위에 받은 겹침 칸(지명·지적도)을 그림 */
+ if(!base){let srcs=[];try{srcs=mapShotSrcs()}catch(_){}for(const src of srcs){const z=zFor(LOC_SRC[src].max,0),T=tilesAt(z);let r=null;try{r=await fetchTiles(src,T)}catch(_){continue}
+  if(!r||r.ims.filter(Boolean).length<T.length*.6)continue;drawSet(z,r.ims,T);base=true;at.add(LOC_SRC[src].attr);break}}
+ for(const g of got){c.save();c.globalAlpha=g.l.options.opacity==null?1:+g.l.options.opacity;drawSet(g.z,g.ims,g.T);c.restore();const a=(g.l.options.attribution||'').replace(/<[^>]*>/g,'').trim();if(a)at.add(a)}
+ if(!base&&!got.length)return '';
+ c.fillStyle=`rgba(255,255,255,${OC_BGA[o]||.45})`;c.fillRect(0,0,W,H);
+ const t=[...at].join(' · ');if(t){c.save();c.font=OC_F(12,500);c.textBaseline='bottom';const w=c.measureText(t).width;c.fillStyle='rgba(255,255,255,.8)';c.fillRect(2,H-18,w+8,16);c.fillStyle='#475569';c.fillText(t,6,H-3);c.restore()}
+ return t||'배경지도'}
 /* 건별 당초|변경 두 칸 그림 (한 장) */
-function ocPairCv(it){const W=1400,H=620,PW=690,PH=H-50,gap=20;const gs=[it.gO,it.gN,it.gDel],pts=[it.cO,it.cN];let bb=ocBBm(gs,pts);if(!bb)return null;
+async function ocPairCv(it){const W=1400,H=620,PW=690,PH=H-50,gap=20;const gs=[it.gO,it.gN,it.gDel],pts=[it.cO,it.cN];let bb=ocBBm(gs,pts);if(!bb)return null;
  const cx=(bb[0]+bb[2])/2,cy=(bb[1]+bb[3])/2,hw=Math.max((bb[2]-bb[0])/2,(bb[3]-bb[1])/2*PW/PH,22),hh=hw*PH/PW;bb=[cx-hw,cy-hh,cx+hw,cy+hh];
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);
  const col=OC_SRC[it.src][1],lbl=(m,d)=>`${m||'미상'} ${ocDia(d)}`;
- [0,1].forEach(side=>{const ox=side?PW+gap:0;c.save();c.translate(ox,44);c.beginPath();c.rect(0,0,PW,PH);c.clip();c.fillStyle='#fbfcfd';c.fillRect(0,0,PW,PH);
-  const Fm=ocFrame(bb,PW,PH,.25);ocCtx(c,Fm,it.fi!=null&&it.src!=='gn'?it.fi:-1);ocBnd(c,Fm);
+ for(const side of [0,1]){const ox=side?PW+gap:0;c.save();c.translate(ox,44);c.beginPath();c.rect(0,0,PW,PH);c.clip();c.fillStyle='#fbfcfd';c.fillRect(0,0,PW,PH);
+  const Fm=ocFrame(bb,PW,PH,.25);try{await ocBg(c,Fm)}catch(_){}ocCtx(c,Fm,it.fi!=null&&it.src!=='gn'?it.fi:-1);ocBnd(c,Fm);
   if(it.src==='fc'){const P0=it.cO,P1=it.cN,pm=p=>{const m=toM(p[1],p[0]);return[Fm.X(m[0]),Fm.Y(m[1])]};
    if(!side){if(P0){const [x,y]=pm(P0);ocFacSym(c,x,y,{fill:it.cl0?'#111827':'#fff',col:'#475569'});ocLabel(c,x+16,y-16,`${it.nm} ${it.id||''}`.trim(),'#334155',16)}else ocLabel(c,20,PH/2,'(당초 없음 · 새로 추가)','#64748b',20)}
    else{if(P0&&P1&&it.dm>0.05){const [a,b]=pm(P0),[x,y]=pm(P1);ocFacSym(c,a,b,{fill:'rgba(255,255,255,.6)',col:'#94a3b8',dash:[3,3],lw:2});c.save();c.strokeStyle='#2563eb';c.fillStyle='#2563eb';c.lineWidth=3;const ang=Math.atan2(y-b,x-a),d=Math.hypot(x-a,y-b),s=Math.max(0,d-14);c.beginPath();c.moveTo(a,b);c.lineTo(a+Math.cos(ang)*s,b+Math.sin(ang)*s);c.stroke();c.beginPath();c.moveTo(a+Math.cos(ang)*s,b+Math.sin(ang)*s);c.lineTo(a+Math.cos(ang)*(s-12)-Math.sin(ang)*7,b+Math.sin(ang)*(s-12)+Math.cos(ang)*7);c.lineTo(a+Math.cos(ang)*(s-12)+Math.sin(ang)*7,b+Math.sin(ang)*(s-12)-Math.cos(ang)*7);c.closePath();c.fill();c.restore();ocLabel(c,(a+x)/2+10,(b+y)/2+16,`${ocM1(it.dm)}m 이동`,'#2563eb',15)}
@@ -18646,14 +18670,14 @@ function ocPairCv(it){const W=1400,H=620,PW=690,PH=H-50,gap=20;const gs=[it.gO,i
   ocScale(c,Fm,PW,PH);c.restore();c.strokeStyle='#94a3b8';c.lineWidth=1.5;c.strokeRect(ox+.5,44.5,PW-1,PH-1);
   c.fillStyle=side?col:'#334155';c.font=OC_F(24,700);c.textBaseline='middle';c.fillText(side?'변경':'당초',ox+4,22);
   if(side){c.font=OC_F(17,500);c.fillStyle='#334155';const t=it.f.map(([k,a,b])=>`${k}: ${a} → ${b}`).join('  ·  ');let s=t;while(s.length>8&&c.measureText(s).width>PW-90)s=s.slice(0,-2);c.fillText(s+(s!==t?'…':''),ox+70,22)}
-  else{c.font=OC_F(17,500);c.fillStyle='#334155';c.fillText(`${it.no}. ${OC_SRC[it.src][0]} · ${it.src==='fc'?it.nm:it.use||''} ${it.id||''} · ${it.b}`,ox+70,22)}});
+  else{c.font=OC_F(17,500);c.fillStyle='#334155';c.fillText(`${it.no}. ${OC_SRC[it.src][0]} · ${it.src==='fc'?it.nm:it.use||''} ${it.id||''} · ${it.b}`,ox+70,22)}}
  return cv}
 /* 소블록 위치도: 그 블록 둘레 + 바뀐 곳 번호 */
-function ocBlkCv(b,L){const g=poly&&poly.features?poly.features.find(f=>bNorm(blkNm(f))===b):null;let bb=null;
+async function ocBlkCv(b,L){const g=poly&&poly.features?poly.features.find(f=>bNorm(blkNm(f))===b):null;let bb=null;
  if(g){const x=g.properties._bbox||(g.properties._bbox=turf.bbox(g)),m0=toM(x[0],x[1]),m1=toM(x[2],x[3]);bb=[m0[0],m0[1],m1[0],m1[1]]}
  const ib=ocBBm(L.flatMap(it=>[it.gO,it.gN,it.gDel]),L.flatMap(it=>[it.cO,it.cN]));if(ib)bb=bb?[Math.min(bb[0],ib[0]),Math.min(bb[1],ib[1]),Math.max(bb[2],ib[2]),Math.max(bb[3],ib[3])]:ib;if(!bb)return null;
  const W=1400,H=1000,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);const Fm=ocFrame(bb,W,H,.05);
- ocCtx(c,Fm,-1);
+ try{await ocBg(c,Fm)}catch(_){}ocCtx(c,Fm,-1);
  if(g){/* 블록 밖 흐림 */const geo=g.geometry,ps=geo.type==='Polygon'?[geo.coordinates]:geo.type==='MultiPolygon'?geo.coordinates:[];c.save();c.beginPath();c.rect(0,0,W,H);ps.forEach(p=>p.forEach(r=>{r.forEach((q,k)=>{const m=toM(q[0],q[1]);k?c.lineTo(Fm.X(m[0]),Fm.Y(m[1])):c.moveTo(Fm.X(m[0]),Fm.Y(m[1]))});c.closePath()}));c.fillStyle='rgba(255,255,255,.62)';c.fill('evenodd');c.restore();ocBnd(c,Fm,b)}
  for(const it of L){const col=OC_SRC[it.src][1];if(it.src==='fc')continue;if(it.src==='go'){ocLine(c,Fm,it.gO,{col:'#111827',w:3,dash:[7,5]});continue}
   if(it.gO&&it.gN&&it.src!=='gn')ocLine(c,Fm,it.gO,{col:'#64748b',w:2.5,dash:[6,5]});if(it.gN)ocLine(c,Fm,it.gN,{col,w:it.src==='gn'?3:5,halo:it.src!=='gn'});if(it.gDel)ocLine(c,Fm,it.gDel,{col:'#111827',w:4,dash:[3,7],halo:1})}
@@ -18721,14 +18745,14 @@ async function ocReportHtml(say){const R=OC.res,c=OC.c,SN=SITE.name||'',e=esc,im
  const bks=BR.map(o=>o.b);sec.push({h:`<h2 class="pgb">3. 소블록별 수정 내역</h2><p class="n">소블록마다 위치도(빨강·초록 = 변경 관로, 회색 점선 = 당초 모양, 주황 원 = 시설물, 보라 = GIS 신규, 검정 점선 = GIS 기존에만)와 수정 내역 표. 번호는 4장 건별 삽도와 같습니다.</p>`});
  for(const b of bks){bi++;const L=R.filter(it=>it.b===b),Lf=L.filter(it=>it.src!=='gn'&&it.src!=='go'),Lg=L.filter(it=>it.src==='gn'||it.src==='go');say(`📄 소블록 ${bi}/${bks.length} (${b}) 위치도 그리는 중…`);await sleep(0);
   let h=`<h3 class="${bi>1?'pgb':''}">3-${bi}. ${e(b)} — 수정 ${Lf.length}건${Lg.length?` · GIS 갱신 ${Lg.length.toLocaleString()}개`:''}</h3>`;
-  if(withMap&&b!==OC_OUT){try{const cv=ocBlkCv(b,L);if(cv)h+=`<img class="map" src="${img(cv)}" alt="" data-hmm="150" data-hwmm="150">`}catch(er){console.warn('위치도',b,er)}}
+  if(withMap&&b!==OC_OUT){try{const cv=await ocBlkCv(b,L);if(cv)h+=`<img class="map" src="${img(cv)}" alt="" data-hmm="150" data-hwmm="150">`}catch(er){console.warn('위치도',b,er)}}
   if(Lf.length)h+=T(['번호','구분','관리번호','항목','당초','변경','수정일'],Lf.flatMap(it=>it.f.map((x,j)=>[j?'':String(it.no),j?'':e(`${OC_SRC[it.src][2]} ${it.src==='fc'?it.nm:it.kind}`),j?'':e(it.id||'-'),e(x[0]),`<span class="o">${e(x[1])}</span>`,`<span class="nw">${e(x[2])}</span>`,j?'':ocDT(it.t)])),{cls:'dt'});
   if(Lg.length){const M=80;h+=`<p class="n">GIS 갱신분 ${Lg.length.toLocaleString()}개 (🆕 ${Lg.filter(it=>it.src==='gn').length.toLocaleString()} · ❌ ${Lg.filter(it=>it.src==='go').length.toLocaleString()})${Lg.length>M?` — 연장 긴 순 ${M}개만, 모두는 엑셀`:''}</p>`+T(['구분','관리번호','용도','관경','재질','연장(m)'],Lg.slice().sort((a,b)=>(b.l0+b.l1)-(a.l0+a.l1)).slice(0,M).map(it=>[it.src==='gn'?'🆕 신규':'❌ 기존에만',e(it.id||'-'),e(it.use||''),it.src==='gn'?ocDIA(it.d1):ocDIA(it.d0),e(it.src==='gn'?it.m1:it.m0),ocM1(it.src==='gn'?it.l1:it.l0).toLocaleString()]),{r:[5]})}
   sec.push({h,long:1})}
  /* 4. 건별 삽도 */
  const nF=c.fig==='all'?FIX.length:Math.min(+c.fig||0,FIX.length);
- if(nF){sec.push({h:`<h2 class="pgb">4. 건별 당초 대 변경 삽도</h2><p class="n">같은 범위를 왼쪽 당초·오른쪽 변경으로 나란히 그렸습니다. 회색 선 = 주변 관로(지금 관망, 굵은 선 배수·송수관, 가는 선 급수관), 주황 점선 = 소블록 경계, 파랑 화살표 = 시설물 이동, 검정 점선 = 폐관·삭제. 배경지도는 넣지 않았습니다.${nF<FIX.length?` 앞에서 ${nF}건만 넣었습니다 (모두 ${FIX.length}건 · 나머지는 표와 엑셀).`:''}</p>`});
-  for(let k=0;k<nF;k++){const it=FIX[k];if(k%5===0){say(`📄 건별 삽도 ${k+1}/${nF}…`);await sleep(0)}let cv=null;try{cv=ocPairCv(it)}catch(er){console.warn('삽도',it.no,er)}
+ if(nF){sec.push({h:`<h2 class="pgb">4. 건별 당초 대 변경 삽도</h2><p class="n">같은 범위를 왼쪽 당초·오른쪽 변경으로 나란히 그렸습니다. 회색 선 = 주변 관로(지금 관망, 굵은 선 배수·송수관, 가는 선 급수관), 주황 점선 = 소블록 경계, 파랑 화살표 = 시설물 이동, 검정 점선 = 폐관·삭제. ${c.bg==='0'?'배경지도는 넣지 않았습니다.':'배경지도는 화면에 켜 둔 배경(못 받으면 위성 사진)을 연하게 깔았습니다.'}${nF<FIX.length?` 앞에서 ${nF}건만 넣었습니다 (모두 ${FIX.length}건 · 나머지는 표와 엑셀).`:''}</p>`});
+  for(let k=0;k<nF;k++){const it=FIX[k];if(k%5===0){say(`📄 건별 삽도 ${k+1}/${nF}…`);await sleep(0)}let cv=null;try{cv=await ocPairCv(it)}catch(er){console.warn('삽도',it.no,er)}
    sec.push({h:`<h3 class="${k%2===0&&k>0?'pgb':''}">4-${k+1}. [${it.no}] ${e(OC_SRC[it.src][0])} · ${e(it.src==='fc'?it.nm:it.use||'')} ${e(it.id||'')} · ${e(it.b)} · ${e(it.kind)}</h3>${T(['항목','당초','변경'],it.f.map(x=>[e(x[0]),`<span class="o">${e(x[1])}</span>`,`<span class="nw">${e(x[2])}</span>`]))}${cv?`<img class="pair" src="${img(cv)}" alt="" data-hwmm="75">`:''}<p class="n">${[it.t?'수정 '+fmtDT(it.t):'',it.by?'수정자 '+e(it.by):'',it.memo?'현장 메모: '+e(it.memo):''].filter(Boolean).join(' · ')}</p>`})}}
  /* 5. 검토 의견 */
  const OP=ocOpinions(R);
@@ -18769,7 +18793,7 @@ async function ocXl(){if(!OC.res)await ocRun();const R=OC.res||[];if(!R.length){
 function ocInit(){if(!$('ocSec'))return;ocUi();
  $('ocRun').onclick=()=>ocRun().catch(e=>{$('ocMsg').textContent='⚠ '+e.message;console.error(e)});$('ocRep').onclick=()=>ocReport().catch(e=>{alert('보고서 만들기 실패: '+e.message);console.error(e)});$('ocXl').onclick=()=>ocXl().catch(e=>alert('엑셀 만들기 실패: '+e.message));
  $('ocOff').onclick=()=>{OC.on=false;if(OC.L)OC.L.clearLayers();$('ocMsg').textContent='지도 표시를 지웠습니다. (레이어 창 "당초 대 변경"으로 다시 켭니다)'};
- [...OC_SK.map(k=>'ocS_'+k),'ocD0','ocD1'].forEach(id=>$(id).addEventListener('change',()=>{ocReadUi();if(OC.all){ocAfter(false)}}));['ocFig','ocMap'].forEach(id=>$(id).addEventListener('change',ocReadUi));
+ [...OC_SK.map(k=>'ocS_'+k),'ocD0','ocD1'].forEach(id=>$(id).addEventListener('change',()=>{ocReadUi();if(OC.all){ocAfter(false)}}));['ocFig','ocMap','ocBg'].forEach(id=>$(id).addEventListener('change',ocReadUi));
  $('ocBlkQ').addEventListener('input',ocBlkBox);
  $('ocBlkBox').addEventListener('change',e=>{const x=e.target.closest('[data-ob]');if(!x)return;const b=x.dataset.ob,S=new Set(OC.c.blks);if(x.checked)S.add(b);else S.delete(b);OC.c.blks=[...S].sort();ocSave();ocAfter(true)});
  $('ocBlkAll').onclick=()=>{if(!OC.all)return;const q=bNorm($('ocBlkQ').value||''),S=new Set(OC.c.blks);ocPre().forEach(it=>{if(!q||bNorm(it.b).includes(q))S.add(it.b)});OC.c.blks=[...S].sort();ocSave();ocAfter(true)};
