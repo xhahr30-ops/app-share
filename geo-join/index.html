@@ -17711,6 +17711,14 @@ function lqLayer(){if(!map)return null;if(!LQ.L){if(!map.getPane('leak')){const 
 function lqClear(){if(LQ.L)LQ.L.clearLayers()}
 function lqSensorMarks(b,k,inst,list){const g=lqLayer();if(!g)return;(list||b.rec.slice(0,k)).forEach((r,j)=>{const ok=r.fixed||(inst&&inst.has(r.i));L.marker([b.lat[r.i],b.lng[r.i]],{pane:'leak',icon:L.divIcon({className:'',html:`<div class="lqsn${ok?' on':''}">${esc(r.name)}</div>`,iconSize:[30,20],iconAnchor:[15,10]})})
   .bindPopup(`<b>${r.fixed?'🟢 이미 잰 측정 지점':'🔵 수압계 추천 자리'} ${esc(r.name)}</b> (${r.fixed?'고정':'설치 순서 '+(j+1)})<br>절점 ${esc(b.ids[r.i])} · 표고 ${lqF(b.elev[r.i])}m${r.hyd?'<br>'+esc(r.hyd):''}<br>모델 수압 ${LQ.prep.hours.map(h=>`${h}시 ${lqF(b.p0[h][r.i])}m`).join(' · ')}<br><small>${ok?'✅ 1분 자료에 이 수압계가 있음':'1분 자료 머리글을 '+esc(r.name)+'로 쓰면 이 자리로 연결됩니다'}</small>`).addTo(g)})}
+/* 실제 측정 지점(1분 자료·대장 열) 표시 (2026-12-02 YD20 "수압측정지점을 실제 측정지점으로"):
+   예전엔 준비 파일 추천 자리 P1~Pk를 그리고 맞는 것만 초록으로 칠해서, 추천 자리가 아닌 실제 지점은 지도·보고서에 안 나옴.
+   위치 = 대장·설치 위치 시트 좌표(meta.pts) → 없으면 연결된 절점 */
+function lqActPts(nm,b){const D=LQ.data.get(nm);if(!D||!D.P)return[];const ks=Object.keys(D.P),ix=lqSensorIdx(b,ks),pt=(D.meta&&D.meta.pts)||{},o=[];
+ ks.forEach((k,j)=>{const x=pt[k]||pt[lqSnm(k)]||{},la=+x.lat,ln=+x.lng,i=ix[j],ll=isFinite(la)&&la&&isFinite(ln)&&ln;if(i<0&&!ll)return;
+  o.push({k,i,lat:ll?la:b.lat[i],lng:ll?ln:b.lng[i],src:ll?(x.llSrc||'대장 좌표'):'연결 절점',inl:D.meta&&D.meta.inK===k})});return o}
+function lqActMarks(b,act){const g=lqLayer();if(!g)return;act.forEach(a=>{const nm=lqSnm(a.k);L.marker([a.lat,a.lng],{pane:'leak',icon:L.divIcon({className:'',html:`<div class="lqsn on" style="width:auto;padding:0 5px;white-space:nowrap">${a.inl?'🚰':''}${esc(nm)}</div>`,iconSize:[54,20],iconAnchor:[27,10]})})
+  .bindPopup(`<b>🟢 실제 측정 지점 ${esc(nm)}</b>${a.inl?' (유입점)':''}<br>위치: ${esc(a.src)}${a.i>=0?`<br>연결 절점 ${esc(b.ids[a.i])} · 표고 ${lqF(b.elev[a.i])}m<br>모델 수압 ${LQ.prep.hours.map(h=>b.p0&&b.p0[h]?`${h}시 ${lqF(b.p0[h][a.i])}m`:'').filter(Boolean).join(' · ')}`:'<br>⚠ 절점 연결 없음(위치 계산에서 빠짐)'}`).addTo(g)})}
 function lqShowRec(){const nm=$('lqBlk').value,b=lqPB(nm),k=+$('lqK').value||6,info=$('lqCand');if(!b){info.innerHTML=`<p class="hint c-am">${nm?esc(nm)+'은(는) 준비 파일에 없습니다.':'소블록을 고르세요.'} 준비 파일에 있는 소블록에는 🧮 표시가 있습니다.</p>`;return}
  const F=lqFixedIdx(nm,b);if(F.length||lqHyd(b).n||(b.inlet&&b.inlet.length)){lqShowRecFixed(nm,b,F,k);return}LQ.recFix=null;
  lqClear();lqSensorMarks(b,k,null);if(map)map.fitBounds(L.latLngBounds(b.rec.slice(0,k).map(r=>[b.lat[r.i],b.lng[r.i]])).pad(.4));
@@ -17925,7 +17933,7 @@ function lqLvSet(el){const C=LQ.cfg,k=el.dataset.k,v=el.value.trim();if(k==='c')
 function lqShow(nm){{const b0=lqPB(nm);if(b0&&!b0.S){lqEnsureS(nm).then(b1=>{if(b1&&b1.S)lqShow(nm)});return}}LQ.sel=nm;$('lqBlk').value=nm;const a=lqAnalyze(nm),b=lqPB(nm),loc=b&&a?lqLocate(nm):null,info=$('lqCand');lqClear();
  let head=`<div class="lqhd"><b>${esc(nm)}</b> ${a&&a.flag?'<span class="c-rd">⚠ 누수 의심</span>':''}</div>`;if(a)head+=lqSparkline(a);if(a)head+=lqLeakHtml(nm);if(b&&a)head+=lqDiffHtml(nm);
  if(a&&a.ev.length)head+=`<p class="hint" style="margin:4px 0">급증(파손 의심) ${a.ev.length}회: ${a.ev.slice(-5).map(x=>`${fmtDT(x.ts)} +${lqF(x.inc)}㎥/h ${Math.round(x.min)}분${isFinite(x.dp)?` · 수압 ${x.dp>=0?'−':'+'}${lqF(Math.abs(x.dp),2)}m`:''}`).join(' / ')}</p>`;
- if(b){const inst=new Set(loc&&loc.si?loc.si.filter(i=>i>=0):[]);lqSensorMarks(b,Math.max(+$('lqK').value||6,inst.size),inst)}
+ if(b){const act=lqActPts(nm,b);if(act.length)lqActMarks(b,act);else{const inst=new Set(loc&&loc.si?loc.si.filter(i=>i>=0):[]);lqSensorMarks(b,Math.max(+$('lqK').value||6,inst.size),inst)}}
  if(loc&&loc.err)head+=`<p class="hint c-am">위치 계산(L2) 못 함: ${esc(loc.err)}</p>`;else if(!b)head+=`<p class="hint">이 소블록은 준비 파일이 없어 위치 계산(L2) 없이 <b>파손 위험 점수</b>로만 점검 순서를 냅니다.</p>`;
  const g=lqLayer();let pts=[];
  if(loc&&loc.w&&g){const w=loc.w;let mx=0;for(const v of w)if(v>mx)mx=v;const ord=Array.from(w.keys()).sort((x,y)=>w[y]-w[x]);let cum=0;
@@ -18756,7 +18764,7 @@ async function ocReportHtml(say){const R=OC.res,c=OC.c,SN=SITE.name||'',e=esc,im
  const nF=c.fig==='all'?FIX.length:Math.min(+c.fig||0,FIX.length);
  if(nF){sec.push({h:`<h2 class="pgb">4. 건별 당초 대 변경 삽도</h2><p class="n">같은 범위를 왼쪽 당초·오른쪽 변경으로 나란히 그렸습니다. 회색 선 = 주변 관로(지금 관망, 굵은 선 배수·송수관, 가는 선 급수관), 주황 점선 = 소블록 경계, 파랑 화살표 = 시설물 이동, 검정 점선 = 폐관·삭제. ${c.bg==='0'?'배경지도는 넣지 않았습니다.':'배경지도는 화면에 켜 둔 배경(못 받으면 위성 사진)을 연하게 깔았습니다.'}${nF<FIX.length?` 앞에서 ${nF}건만 넣었습니다 (모두 ${FIX.length}건 · 나머지는 표와 엑셀).`:''}</p>`});
   for(let k=0;k<nF;k++){const it=FIX[k];if(k%5===0){say(`📄 건별 삽도 ${k+1}/${nF}…`);await sleep(0)}let cv=null;try{cv=await ocPairCv(it)}catch(er){console.warn('삽도',it.no,er)}
-   sec.push({h:`<h3 class="${k%2===0&&k>0?'pgb':''}">4-${k+1}. [${it.no}] ${e(OC_SRC[it.src][0])} · ${e(it.src==='fc'?it.nm:it.use||'')} ${e(it.id||'')} · ${e(it.b)} · ${e(it.kind)}</h3>${T(['항목','당초','변경'],it.f.map(x=>[e(x[0]),`<span class="o">${e(x[1])}</span>`,`<span class="nw">${e(x[2])}</span>`]))}${cv?`<img class="pair" src="${img(cv)}" alt="" data-hwmm="75">`:''}<p class="n">${[it.t?'수정 '+fmtDT(it.t):'',it.by?'수정자 '+e(it.by):'',it.memo?'현장 메모: '+e(it.memo):''].filter(Boolean).join(' · ')}</p>`})}}
+   sec.push({h:`<h3 class="${k%2===0&&k>0?'pgb':''}">4-${k+1}. [${it.no}] ${e(OC_SRC[it.src][0])} · ${e(it.src==='fc'?it.nm:it.use||'')} ${e(it.id||'')} · ${e(it.b)} · ${e(it.kind)}</h3>${T(['항목','당초','변경'],it.f.map(x=>[e(x[0]),`<span class="o">${e(x[1])}</span>`,`<span class="nw">${e(x[2])}</span>`]))}${cv?`<img class="pair" src="${img(cv)}" alt="" data-hwmm="75">`:''}<p class="n">${/* 2026-12-02 사용자: 보고서에 수정자(직원 이름) 넣지 않음 */[it.t?'수정 '+fmtDT(it.t):'',it.memo?'현장 메모: '+e(it.memo):''].filter(Boolean).join(' · ')}</p>`})}}
  /* 5. 검토 의견 */
  const OP=ocOpinions(R);
  sec.push({h:`<h2 class="pgb">5. 검토 의견 및 조치 방향</h2><p>상수도관망 관리 실무 관점에서 바뀐 내용이 관망 운영에 주는 의미, 현장에서 확인할 것, 관망도(GIS)·관망해석 모델 반영 방법을 정리했습니다. 참고 기준: ${OC_REF}.</p>${OP.length?T(['항목','의미·가능한 원인','현장 확인','조치 (관망도 반영)'],OP.map(o=>o.map(e))):'<p class="n">바뀐 항목이 없습니다.</p>'}
@@ -18787,11 +18795,11 @@ async function ocXl(){if(!OC.res)await ocRun();const R=OC.res||[];if(!R.length){
  const S=[{'항목':'대상 소블록','값':c.blks.length?c.blks.join(', '):'전체'},{'항목':'수정 기간','값':(c.d0||c.d1)?`${c.d0||'처음'} ~ ${c.d1||'지금'}`:'전체'},...OC_SK.map(k=>({'항목':OC_SRC[k][0]+(c.src[k]?'':' (뺌)'),'값':R.filter(it=>it.src===k).length})),{'항목':'작성일','값':fmtD(Date.now())}];
  const BD=BRw.map(r=>({'관경(mm)':r.b,'당초 관망(km)':k1(r.o),'현장 수정(km)':k1(r.pe),'교체 완료(km)':k1(r.rp),'GIS 신규(km)':k1(r.gn),'GIS 기존에만(km)':k1(r.go),'변경 후(km)':k1(r.n)}));
  const BK=BR.map(o=>({'소블록':o.b,'관로 수정':o.c.pe,'교체 완료':o.c.rp,'시설물':o.c.fc,'GIS 신규(개)':o.c.gn,'GIS 신규(km)':k1(o.m.gn),'GIS 기존에만(개)':o.c.go,'GIS 기존에만(km)':k1(o.m.go),'관로 증감(km)':k1(o.dl)}));
- const D=R.map(it=>({'번호':it.no,'소블록':it.b,'구분':OC_SRC[it.src][0],'내용':it.src==='fc'?it.nm+' '+it.kind:it.kind,'관리번호':it.id||'','바뀐 항목':it.f.map(x=>x[0]).join(', '),'당초':it.f.map(x=>`${x[0]}: ${x[1]}`).join(' / '),'변경':it.f.map(x=>`${x[0]}: ${x[2]}`).join(' / '),'당초 관경':it.d0??'','변경 관경':it.d1??'','당초 연장(m)':it.src==='fc'?'':ocM1(it.l0||0),'변경 연장(m)':it.src==='fc'?'':ocM1(it.l1||0),'위도':it.ll?+it.ll[0].toFixed(6):'','경도':it.ll?+it.ll[1].toFixed(6):'','수정일':ocDT(it.t),'수정자':it.by||''}));
+ const D=R.map(it=>({'번호':it.no,'소블록':it.b,'구분':OC_SRC[it.src][0],'내용':it.src==='fc'?it.nm+' '+it.kind:it.kind,'관리번호':it.id||'','바뀐 항목':it.f.map(x=>x[0]).join(', '),'당초':it.f.map(x=>`${x[0]}: ${x[1]}`).join(' / '),'변경':it.f.map(x=>`${x[0]}: ${x[2]}`).join(' / '),'당초 관경':it.d0??'','변경 관경':it.d1??'','당초 연장(m)':it.src==='fc'?'':ocM1(it.l0||0),'변경 연장(m)':it.src==='fc'?'':ocM1(it.l1||0),'위도':it.ll?+it.ll[0].toFixed(6):'','경도':it.ll?+it.ll[1].toFixed(6):'','수정일':ocDT(it.t)}));
  const CK=R.filter(it=>it.src!=='gn'&&it.src!=='go').map(it=>({'번호':it.no,'소블록':it.b,'구분':OC_SRC[it.src][0],'관리번호':it.id||'','변경 내용':ocBrief(it),'반영(O/X)':'','확인자':'','확인일':'','비고':''}));
  const FK=ocFacKinds(R).map(o=>({'시설물 종류':o.nm,'당초(개)':o.o,'변경(개)':o.n,'증감':o.n-o.o,'위치 이동':o.mv,'속성 수정':o.at}));
  try{const wb=XLSX.utils.book_new(),add=(rows,nm,w)=>{const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'':'없음'}]);if(w)ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,nm)};
-  add(S,'총괄',[22,40]);add(BD,'관경별 연장',[12,14,14,14,14,16,14]);add(FK,'시설물 종류별',[18,10,10,8,10,10]);add(BK,'소블록별',[14,10,10,8,12,12,14,14,12]);add(D,'수정 내역',[6,12,16,18,16,22,34,34,9,9,11,11,11,11,11,10]);add(CK,'반영 확인',[6,12,16,16,50,10,10,11,20]);
+  add(S,'총괄',[22,40]);add(BD,'관경별 연장',[12,14,14,14,14,16,14]);add(FK,'시설물 종류별',[18,10,10,8,10,10]);add(BK,'소블록별',[14,10,10,8,12,12,14,14,12]);add(D,'수정 내역',[6,12,16,18,16,22,34,34,9,9,11,11,11,11,11]);add(CK,'반영 확인',[6,12,16,16,50,10,10,11,20]);
   XLSX.writeFile(wb,`관망도수정보완_당초대변경_${c.blks.length===1?c.blks[0]+'_':''}${fmtD(Date.now()).replace(/-/g,'')}.xlsx`,{compression:true});$('ocMsg').textContent=`⬇ 엑셀을 저장했습니다 (${R.length.toLocaleString()}건, 반영 확인 ${CK.length}건).`}catch(e){alert('엑셀 만들기 실패: '+((e&&e.message)||e))}}
 function ocInit(){if(!$('ocSec'))return;ocUi();
  $('ocRun').onclick=()=>ocRun().catch(e=>{$('ocMsg').textContent='⚠ '+e.message;console.error(e)});$('ocRep').onclick=()=>ocReport().catch(e=>{alert('보고서 만들기 실패: '+e.message);console.error(e)});$('ocXl').onclick=()=>ocXl().catch(e=>alert('엑셀 만들기 실패: '+e.message));
