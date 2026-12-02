@@ -14742,7 +14742,7 @@ window.peOpen=fi=>{map.closePopup();if(!FE.on)feSet(true);FE.obj='pipe';PE.tool=
 var CAD={cmd:null,st:'',obj:'',fi:-1,fac:null,base:null,p1:null,buf:'',last:'',ortho:false,mouse:null,offD:1,hist:'',el:null,rb:null,dyn:null,dl:null,esc:0,raf:0,help:false};
 const CAD_EXMAX=200,CAD_JMAX=5;
 const CAD_AL={S:'sel',SEL:'sel',L:'line',LINE:'line',PL:'line',BR:'br',BREAK:'br',E:'erase',ERASE:'erase',M:'move',MOVE:'move',RO:'rotate',ROTATE:'rotate',I:'insert',INSERT:'insert',
- CO:'copy',CP:'copy',COPY:'copy',EX:'extend',EXTEND:'extend',TR:'trim',TRIM:'trim',J:'join',JOIN:'join',O:'offset',OFFSET:'offset',DI:'dist',DIST:'dist',U:'undo',UNDO:'undo',
+ CO:'copy',CP:'copy',COPY:'copy',EX:'extend',EXTEND:'extend',TR:'trim',TRIM:'trim',J:'join',JOIN:'join',O:'offset',OFFSET:'offset',DI:'dist',DIST:'dist',U:'undo',Z:'undo',UNDO:'undo',FULL:'full',FS:'full',
  '1':'o1','2':'o2','3':'o3','4':'o4',OS:'snap',OR:'ortho',CR:'cross',HELP:'help',
  /* 🖍️ 그리기 탭 (2026-12-03 C안) */H:'mhand',HAND:'mhand',P:'mpen',PEN:'mpen',LI:'mln',AR:'mar',ARROW:'mar',RC:'mrc',REC:'mrc',RECT:'mrc',CI:'mci',CIRCLE:'mci',T:'mtx',TX:'mtx',TEXT:'mtx',IC:'mic',ICON:'mic',ER:'mer',PIPE:'pipe'};
 const CAD_NM={sel:'고르기',line:'새 관로',br:'나누기',erase:'지우기',move:'옮기기',rotate:'회전',insert:'시설 추가',copy:'복사',extend:'연장',trim:'잘라내기',join:'합치기',offset:'평행 관로',dist:'거리 재기',undo:'되돌리기',
@@ -14755,10 +14755,10 @@ const CAD_HELP=[['L','새 관로 (LINE) — 점을 누르거나, 마우스로 �
  ['CO','복사 (COPY) — 기준점 → 놓을 곳, 여러 번. Enter로 끝','관로·시설'],['RO','회전 (ROTATE) — 각도(°)를 치거나 향할 쪽을 누름','시설'],['I','시설 추가 (INSERT)','시설'],
  ['EX','연장 (EXTEND) — 관로 끝 가까이 누르면 그 방향으로 만나는 관로까지 늘임 ('+CAD_EXMAX+'m 안)','관로'],
  ['TR','잘라내기 (TRIM) — 누른 부분을 다른 관로와 만나는 점까지 지움','관로'],['J','합치기 (JOIN) — 끝이 맞닿은 두 관로를 하나로 ('+CAD_JMAX+'m 안)','관로'],
- ['O','평행 관로 (OFFSET) — 간격(m) → 관로 → 만들 쪽','관로'],['DI','거리 재기 (DIST) — 두 점','모두'],['S','고르기','모두'],['U','점 하나 취소 / 되돌리기','모두'],
+ ['O','평행 관로 (OFFSET) — 간격(m) → 관로 → 만들 쪽','관로'],['DI','거리 재기 (DIST) — 두 점','모두'],['S','고르기','모두'],['U Z','되돌리기 (Z 또는 U 치고 Space) — 선 긋는 중이면 점 하나 취소','모두'],
  ['H P LI AR RC CI','🖍️ 그리기: 이동 · 펜 · 직선 · 화살표 · 네모 · 원 (LI·AR·RC·CI는 캐드식: 점 누르기 → 길이 숫자·직교·자석)','그리기'],
  ['T IC ER','🖍️ 그리기: 글자 · 아이콘 · 지우개','그리기'],['M CO RO E','그린 것 옮기기 · 복사 · 돌리기 · 지우기 (그리기 탭에서)','그리기'],
- ['PIPE','그린 선(직선·화살표·펜)을 새 관로로 — 관경·재질은 끝에 닿은 관로에서 이어받음','그리기'],['HELP','명령 목록 열고 닫기','모두'],
+ ['PIPE','그린 선(직선·화살표·펜)을 새 관로로 — 관경·재질은 끝에 닿은 관로에서 이어받음','그리기'],['HELP','명령 목록 열고 닫기','모두'],['FULL','⛶ 지도 전체 화면 켜고 끄기 (FS도 됨)','모두'],
  ['1 2 3 4','시설물 · 관로 · 소블록 · 🖍️ 그리기 (명령이 없을 때 숫자 + Space)','모두'],['Space Enter','명령 실행 · 끝 · 빈 칸이면 직전 명령 다시','모두'],
  ['F3','🧲 자석 켜고 끄기','모두'],['F7','⊕ 십자선','모두'],['F8','📐 직교 (가로·세로로만)','모두'],['Ctrl+Z','되돌리기','모두'],['Ctrl+S','💾 저장 / 소블록 ✔ 반영','모두'],
  ['Del','고른 꼭짓점 지우기','관로·소블록'],['Esc','명령 취소 · 고른 것 풀기','모두']];
@@ -14801,6 +14801,7 @@ async function cadStart(id){let o=FE.obj;CAD.buf='';
  if(id==='cross'){cadBtn('[data-e="cross"]');cadSay('⊕ 십자선 '+(FE.cross?'켜짐':'꺼짐'));return}
  if(id==='ortho'){CAD.ortho=!CAD.ortho;feUi();cadSay('📐 직교 '+(CAD.ortho?'켜짐 (가로·세로로만)':'꺼짐'));cadRub();return}
  if(id==='undo')return cadUndo();
+ if(id==='full'){if(typeof mapFsToggle!=='function'){cadSay('전체 화면 단추를 찾지 못했습니다.');return}const was=document.getElementById('mapBox').classList.contains('mapfs')||!!document.fullscreenElement;mapFsToggle();cadSay(was?'⛶ 전체 화면 끝 (다시 FULL = 전체 화면)':'⛶ 전체 화면 (다시 FULL = 돌아오기)');return}
  if(!(CAD_OK[o]||[]).includes(id)&&CAD_NM[id]){const to=CAD_OK.pipe.includes(id)?'pipe':CAD_OK.fac.includes(id)?'fac':CAD_OK.mk.includes(id)?'mk':'';if(to&&(to!=='pipe'||PIPE.feats.length)&&cadBtn('[data-o="'+to+'"]'))o=FE.obj}
  if(!(CAD_OK[o]||[]).includes(id)){cadSay(`'${CAD_NM[id]||id}'은(는) ${cadObjNm(o)} 편집에서 쓸 수 없습니다. `+(id==='rotate'?'회전은 시설물(1)에서 씁니다.':['line','br','extend','trim','join','offset'].includes(id)?'관로(2)에서 씁니다.':''));return}
  const cur=cadCur();if(cur==='line'||cur==='br'){if(cur==='line')PE.draw=[];cadBtn('[data-pt="sel"]')}
@@ -14824,7 +14825,7 @@ async function cadStart(id){let o=FE.obj;CAD.buf='';
  cadSay(cadPrompt())}
 async function cadEraseFac(i){FE.sel=i;feUi();facDraw();const P=(FAC.pt[i]||{}).p||{};if(P._추가)cadBtn('[data-e="rm"]');else cadBtn('[data-e="dl"]')}
 function cadPrompt(){const cur=cadCur(),st=CAD.st,o=FE.obj,what=o==='pipe'?'관로':'시설';if(!cur)return '';if(o==='mk'&&cur!=='dist')return cadMkPrompt(cur,st);
- if(cur==='line')return PE.draw.length?`다음 점을 누르거나 길이(m)를 치세요 · <i>15&lt;90</i> · <i>@3,4</i> · U 점 취소 · Enter 끝 (점 ${PE.draw.length}개)`:'첫 점을 누르세요';
+ if(cur==='line')return PE.draw.length?`다음 점을 누르거나 길이(m)를 치세요 · <i>15&lt;90</i> · <i>@3,4</i> · U·Z 점 취소 · Enter 끝 (점 ${PE.draw.length}개)`:'첫 점을 누르세요';
  if(cur==='br')return '자를 자리를 누르세요 · Enter 끝';
  if(cur==='erase')return o==='pipe'?'폐관 표시할 관로를 누르세요':'삭제 표시할 시설을 누르세요';
  if(cur==='move'||cur==='copy'){if(st==='pick')return `${cur==='move'?'옮길':'복사할'} ${what}을 누르세요`;if(st==='base')return '기준점을 누르세요 (관로 끝·밸브에 붙음)';
@@ -14873,7 +14874,7 @@ async function cadNum(b){const cur=cadCur(),st=CAD.st;
  if(cur==='dist')return cadMeasure(s)}
 async function cadSubmit(){const b=CAD.buf.trim().toUpperCase();CAD.buf='';const cur=cadCur();
  if(!b){if(cur){if(cur==='offset'&&CAD.st==='d'){CAD.st='pick';cadSay(cadPrompt());return}return cadFinish()}if(CAD.last)return cadStart(CAD.last);cadUi();return}
- if(cur){if(b==='U'&&cur==='line'){PE.draw.pop();feUi();peDraw();cadSay(cadPrompt());return}if(b==='U'&&cur==='mdraw'){CAD.p1=null;CAD.st='p1';cadRub();cadSay(cadPrompt());return}if(/^[@\-\d.]/.test(b))return cadNum(b)}
+ if(cur){if((b==='U'||b==='Z')&&cur==='line'){PE.draw.pop();feUi();peDraw();cadSay(cadPrompt());return}if((b==='U'||b==='Z')&&cur==='mdraw'){CAD.p1=null;CAD.st='p1';cadRub();cadSay(cadPrompt());return}if(/^[@\-\d.]/.test(b))return cadNum(b)}
  const id=CAD_AL[b];if(!id){cadSay(`'${esc(b)}' 명령이 없습니다. HELP = 명령 목록`);return}
  return cadStart(id)}
 /* ---- 명령 실제 동작 ---- */
@@ -15050,7 +15051,7 @@ function cadMkStart(id){if(id==='sel')id='mhand';const t=CAD_MKT[id];
  CAD.cmd=id;CAD.st='pick';cadSay(cadPrompt())}
 function cadMkPrompt(cur,st){const t=MK.tool;
  if(cur==='mdraw'){if(st==='p1')return t==='ci'?'원 가운데를 누르세요':t==='rc'?'첫 모서리를 누르세요':(CAD_MKN[t]||'선')+' 시작점을 누르세요';
-  return (t==='ci'?'반지름: 바깥쪽을 누르거나 길이(m)를 치세요':t==='rc'?'맞은편 모서리를 누르거나 <i>@가로,세로</i>(m)를 치세요':'끝점을 누르거나 길이(m) · <i>15&lt;90</i> · <i>@3,4</i>')+(t==='ln'?' · 이어서 계속 · U 점 취소 · Enter 끝':' · 여러 번 · Enter 끝')}
+  return (t==='ci'?'반지름: 바깥쪽을 누르거나 길이(m)를 치세요':t==='rc'?'맞은편 모서리를 누르거나 <i>@가로,세로</i>(m)를 치세요':'끝점을 누르거나 길이(m) · <i>15&lt;90</i> · <i>@3,4</i>')+(t==='ln'?' · 이어서 계속 · U·Z 점 취소 · Enter 끝':' · 여러 번 · Enter 끝')}
  if(cur==='move'||cur==='copy'){if(st==='pick')return `${cur==='move'?'옮길':'복사할'} 그림을 누르세요`;if(st==='base')return '기준점을 누르세요 (그린 점에 붙음)';return (cur==='move'?'옮길 곳':'놓을 곳')+'을 누르거나 거리(m)를 치세요'+(cur==='copy'?' · 여러 번 · Enter 끝':'')}
  if(cur==='rotate')return st==='pick'?'돌릴 그림을 누르세요':'돌릴 각도(°, 반시계 +)를 치거나 향할 쪽을 누르세요';
  if(cur==='erase')return '지울 그림을 누르세요 · 여러 번 · Enter 끝';
