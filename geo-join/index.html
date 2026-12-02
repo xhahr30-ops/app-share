@@ -6437,6 +6437,8 @@ let baseOsm=null,map=null,shpL,mkL,lblL,rawFC=null,lyrCtl=null,vwL=[];const pks=
 function mapBig(){return(innerWidth||0)*(innerHeight||0)>=1e6}
 /* 🖨 지금 화면 출력 '선명': 확대 단계는 그대로, 지도 캔버스만 잠깐 해상도 N배 (window.SHOT_DPR, 2026-11-25) */
 function mapDpr(cap){if(window.SHOT_DPR)return window.SHOT_DPR;const d=window.devicePixelRatio||1;if(mapBig())return d>=2&&innerWidth*innerHeight<1.6e6?Math.min(d,2):1;return cap?Math.min(d,cap):d}
+/* 창 안 단추를 누르면 창이 다시 그려져 누른 단추가 화면에서 빠짐 → Leaflet이 '창 안'인지 못 알아보고 지도 클릭(preclick)으로 넘기던 문제(긴급 점검 📍 찍기가 단추 자리에 바로 찍힘, 2026-12-02): 화면에서 빠진 요소의 클릭은 지도 클릭으로 치지 않음 */
+try{const _icd=L.Map.prototype._isClickDisabled;if(_icd)L.Map.prototype._isClickDisabled=function(el){if(el&&el.isConnected===false)return true;return _icd.call(this,el)}}catch(_){}
 try{if(L.GridLayer)L.GridLayer.prototype.options.updateWhenIdle=true;if(L.Browser&&mapBig())L.Browser.retina=mapDpr()>=2}catch(_){}
 try{
  map=L.map('map',{preferCanvas:true,maxZoom:MAP_MAXZ,zoomSnap:.5}).setView(V0?[V0[0],V0[1]]:SITE.c,V0?V0[2]:11);
@@ -20572,7 +20574,7 @@ async function emFind(q){q=String(q||'').trim();if(!q)return;
  EM.msg='주소를 찾는 중…';emRender();
  try{const key=$('kakao')?$('kakao').value.trim():'',rg=($('region')&&$('region').value.trim())||(typeof SITE!=='undefined'&&SITE.region)||'',q2=/[가-힣](시|군)\b/.test(q)||!rg?q:rg+' '+q;const p=await geocode(q2,key);
   if(p){EM.msg='';emAddPt(p.lat,p.lng,'','주소 검색');return}EM.msg='찾은 결과가 없습니다. 📍 지도에서 찍어 주세요.'}catch(e){EM.msg='주소 검색 실패: '+esc(e&&e.message||e)+' — 📍 지도에서 찍어 주세요.'}emRender()}
-function emMapClick(e){if(!EM.pick||!e||!e.latlng)return;EM.pick=false;if(typeof PT!=='undefined')PT.hit=-1;setTimeout(()=>{try{map.closePopup()}catch(_){}},0);emAddPt(e.latlng.lat,e.latlng.lng,'','지도에서 찍음')}
+function emMapClick(e){if(!EM.pick||!e||!e.latlng)return;{const t=e.originalEvent&&e.originalEvent.target;if(t&&(!t.isConnected||(EM.box&&EM.box.contains(t))))return}EM.pick=false;if(typeof PT!=='undefined')PT.hit=-1;setTimeout(()=>{try{map.closePopup()}catch(_){}},0);emAddPt(e.latlng.lat,e.latlng.lng,'','지도에서 찍음')}
 /* ── 대처 단추 ── */
 async function emAct(a){const R=EM.res,ll=R?(R.cll||emLL(R.ok[0])):EM.pts[0]&&emLL(EM.pts[0]);
  if(a==='shut'||a==='tb'){if(!ll){alert('신고 지점을 먼저 넣으세요.');return}let at=ll;if(EM.c.ty==='pump'&&R){const p=R.I.find(x=>x.t==='가압장'&&x.ll);if(p)at=p.ll}else if((EM.c.ty==='leak'||EM.c.ty==='burst')&&EM.pts[0])at=emLL(EM.pts[0]);
@@ -20588,7 +20590,7 @@ function emToggle(){if(EM.box&&!EM.box.hidden)emClose();else emOpen()}
 function emChip(){const a=$('emA');if(a)a.classList.toggle('on',!!(EM.box&&!EM.box.hidden))}
 function emBoxInit(){if(EM.box||!map)return;const p=L.DomUtil.create('div','uiset shutp stp emp2 np',map.getContainer());p.id='emBox';p.hidden=true;p.setAttribute('role','dialog');p.setAttribute('aria-label','긴급 점검');
  L.DomEvent.disableClickPropagation(p);L.DomEvent.disableScrollPropagation(p);EM.box=p;
- p.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT'||b.tagName==='SELECT'||b.tagName==='TEXTAREA')return;const a=b.dataset.a,j=+b.dataset.j;
+ p.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT'||b.tagName==='SELECT'||b.tagName==='TEXTAREA')return;const a=b.dataset.a,j=+b.dataset.j;
   if(a==='x')emClose();else if(a==='fold'){EM.fold=!EM.fold;emRender()}else if(a==='fit')emDraw(true);
   else if(a==='pin'){EM.pick=!EM.pick;emRender()}else if(a==='find'){const i=p.querySelector('[data-a="q"]');emFind(i&&i.value);if(i)i.value=''}
   else if(a==='del'){EM.pts.splice(j,1);EM.res=null;emSave();emDraw(false);emRender()}else if(a==='gp'){const q=EM.pts[j];if(q)emGo(emLL(q))}
