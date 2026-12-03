@@ -6890,7 +6890,10 @@ function initSearch(){
    const r={k:'row',i,lat,lng,t:(o['관리번호']?o['관리번호']+' · ':'')+(o['_검색주소']||o['구주소(지번)']||''),s:[o['_결합블록']&&'소블록 '+o['_결합블록'],(i+1)+'행'].filter(Boolean).join(' · ')};
    if(id.includes(n))exact.push(r);else if(part.length<30&&(ad.includes(n)||id.some(v=>v&&v.includes(n))))part.push(r)}
   return exact.concat(part).slice(0,8)}
- async function run(){const q=inp.value.trim();if(!q||busy)return;sel=-1;
+ async function run(){let q=inp.value.trim();if(!q||busy)return;sel=-1;
+  /* '사무실'·'회사'는 현장 사무실 주소로 바꿔 찾기(폰은 명령 줄이 없어 여기로 침, 2026-12-03) */
+  if(/^(우리\s*)?(사무실|사무소|현장\s*사무실|회사)$/.test(q)){const ad=(typeof SITE==='object'&&(SITE.office||(typeof NM_OFFICE!=='undefined'&&NM_OFFICE[SITE.id])))||'';
+   if(!ad){list=[];lst.innerHTML='<div class="gsm">🏢 이 현장의 사무실 주소가 아직 없습니다(확인 필요). 주소를 직접 쳐 주세요.</div>';return}inp.value=q=ad;inp.dataset.q=ad}
   const c=q.match(/^\s*(3[3-9](?:\.\d+)?)\s*[, ]\s*(12[4-9](?:\.\d+)?)\s*$/)||q.match(/^\s*(12[4-9](?:\.\d+)?)\s*[, ]\s*(3[3-9](?:\.\d+)?)\s*$/);
   if(c){const a=+c[1],b=+c[2],lat=a<90?a:b,lng=a<90?b:a;list=[{k:'xy',lat,lng,t:lat.toFixed(6)+', '+lng.toFixed(6),s:'입력한 좌표'}];show();go(list[0]);return}
   const pl=inPipes(q);if(pl.length&&pl[0].ex){list=pl.concat(inFacs(q));show();go(pl[0]);return}
