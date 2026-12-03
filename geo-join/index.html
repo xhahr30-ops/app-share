@@ -15001,6 +15001,11 @@ function cadUi(){if(!map||!FE.bar)return;const C=map.getContainer();try{modeTag(
  if(!CAD.el){const d=L.DomUtil.create('div','phed cadbar np',C);d.hidden=true;d.setAttribute('role','group');d.setAttribute('aria-label','캐드식 명령 줄');CAD.el=d;
   d.innerHTML=`<span class="cadgrip cadgr2" title="끌어서 옮기기 · 두 번 누르면 제자리" aria-hidden="true">⠿ 옮기기</span><div class="cadhelp" hidden></div><div class="cadh cadgrip" title="끌어서 옮기기 · 두 번 누르면 제자리"></div><div class="cadp"></div><div class="cadi"><input class="cadin" placeholder="명령·숫자 (예: L, CO, 15)" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="명령 입력"><button type="button" data-c="ok" title="실행 (Enter)">✔</button><button type="button" data-c="x" title="취소 (Esc)">✕</button><button type="button" data-c="h" title="명령 목록 (HELP)">⌨ 목록</button><button type="button" data-c="fold" class="cadfold" title="명령 줄 접기 (오른쪽 아래 ⌨ 명령으로 다시 열기)">⌄</button></div>`;
   L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
+  /* 한글 자판 전각 모드(Shift+Space)면 'ＹＤ０９'처럼 넓게 찍힘 → 치는 동안 바로 보통 글자로(조합 중엔 건드리지 않음) */
+  const hw=i=>{if(!/[\uff01-\uff5e\u3000]/.test(i.value))return;const p=i.selectionStart,v=i.value,n=nmW(v);i.value=n;try{const q=Math.max(0,Math.min(n.length,p-(v.length-n.length)));i.setSelectionRange(q,q)}catch(_){}
+   if(!NM.fwSaid){NM.fwSaid=1;nmSay('ℹ 전각(넓은) 글자로 쳐져서 보통 글자로 바꿨습니다. 한글 자판에서 <b>Shift+Space</b>를 한 번 누르면 반각으로 돌아옵니다.')}};
+  d.addEventListener('input',e=>{const i=e.target;if(i.classList&&i.classList.contains('cadin')&&!e.isComposing)hw(i)});
+  d.addEventListener('compositionend',e=>{const i=e.target;if(i.classList&&i.classList.contains('cadin'))setTimeout(()=>hw(i),0)});
   d.addEventListener('click',e=>{const tr=!FE.on&&e.target.closest('.cadhelp tr');if(tr){nmHelpPick(tr,e.target.closest('kbd'));return}
    const b=e.target.closest('button');if(!b)return;const c=b.dataset.c,inp=d.querySelector('.cadin');
    if(c==='fold'){inp.value='';CAD.help=false;nmSet(false);return}
