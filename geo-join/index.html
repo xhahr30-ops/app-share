@@ -16864,6 +16864,10 @@ async function kbWatchCheck(force){if(!SH.on())return;let last=0;try{last=+local
  try{const o=await shReq('kbwatch',{});KBW.st=o;try{localStorage.setItem('geo-kbw-at',String(Date.now()));localStorage.setItem('geo-kbw',JSON.stringify(o))}catch(_){}}catch(_){return}
  const nw=kbNewList(KBW.st);let seen=[];try{seen=JSON.parse(localStorage.getItem('geo-kbw-seen')||'[]')}catch(_){}
  const fresh=nw.filter(x=>!seen.includes(x.id+'|'+x.r.sig));kbNewBand();
+ /* 2026-12-03 사용자 "새 판 알림은 한 달에 한 번만": 확인 페이지 날짜가 바뀌면 sig가 달라져 거의 매일 다시 뜨던 것 → 이 기기에서 알림(토스트)은 30일에 한 번만. 📖 창 안 띠는 그대로 */
+ let tl=0;try{tl=+localStorage.getItem('geo-kbw-toast')||0}catch(_){}
+ if(fresh.length&&!force&&Date.now()-tl<30*864e5)return;
+ if(fresh.length){try{localStorage.setItem('geo-kbw-toast',String(Date.now()))}catch(_){}}
  if(fresh.length&&typeof phToast==='function')phToast(`📚 새 판 알림: ${fresh.map(x=>`${x.n} ${x.r.found||x.r.no[0]||''}`).join(' · ')} (자료실 ${fresh[0].ver||'판 없음'})`,{btn:'보기',fn:()=>{hlpOpen();const w=$('hlpW');if(w)hcMode(w,'kb')},ms:15000})}
 function kbNewBand(){if(!KBW.st){try{KBW.st=JSON.parse(localStorage.getItem('geo-kbw')||'null')}catch(_){}}const box=document.querySelector('#hlpW #hcBox');if(!box)return;
  let b=box.querySelector('.kbnew');const nw=kbNewList(KBW.st);if(!nw.length){if(b)b.remove();return}
