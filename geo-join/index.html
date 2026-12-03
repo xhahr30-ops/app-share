@@ -6536,9 +6536,11 @@ function initFs(){
  const on=()=>{const fb=()=>{box.classList.add('mapfs');sync()};
   if(!rq||noNat())return fb();try{const p=rq.call(box);if(p&&p.catch)p.catch(fb)}catch(_){fb()}};
  /* 카메라·파일 선택·공유 화면으로 나가면 폰 브라우저가 전체화면을 강제로 풀어 버림 → 전체 지도 모드(mapfs)는 그대로 두고, 돌아와서 화면을 한 번 누르면 다시 꽉 채움 */
- let want=false,outT=0,guard=false,reArm=false;
+ /* 2026-12-03 사진 넣기(📸 찍어 넣기·🖼️ 앨범·사진 더·＋ 등 파일 고르기)는 전체화면을 부르지 않음:
+    ① 그 단추 누름은 '첫 터치 전체화면'으로 치지 않고 그 기다림도 끝냄 ② 사진 고르고 돌아온 뒤 다음 터치에 저절로 다시 전체화면이 되지 않음 (⛶로만) */
+ let want=false,outT=0,pickT=0,guard=false,reArm=false,firstOff=null;
  const stamp=()=>{outT=Date.now()};
- document.addEventListener('click',e=>{if(e.target&&e.target.matches&&e.target.matches('input[type=file]'))stamp()},true);
+ document.addEventListener('click',e=>{if(e.target&&e.target.matches&&e.target.matches('input[type=file]')){stamp();pickT=Date.now();reArm=false;if(firstOff)firstOff()}},true);
  window.addEventListener('blur',stamp);window.addEventListener('pagehide',stamp);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stamp()});
  const external=()=>document.hidden||Date.now()-outT<3000||(document.hasFocus&&!document.hasFocus());
@@ -6548,7 +6550,7 @@ function initFs(){
   if(guard){guard=false;try{history.back()}catch(_){}}};
  const onChg=()=>{if(native()===box){want=true;box.classList.remove('mapfs');sync();return}
   if(want&&!native()){
-   if(external()){box.classList.add('mapfs');sync();arm();
+   if(external()){box.classList.add('mapfs');sync();if(Date.now()-pickT>5000)arm();
     /* 전체화면이 풀린 상태에서 뒤로 가기를 누르면 앱 페이지를 벗어나지 않고 전체 지도 모드만 닫히게 */
     if(!guard){try{history.pushState({mapfs:1},'');guard=true}catch(_){}}return}
    if(!box.classList.contains('mapfs')){off();return}}
@@ -6579,13 +6581,16 @@ function initFs(){
   if(now!=null?now==='1':(m==='on'||(m==='auto'&&phone&&!UI_NEW))&&gw!=='1'){
    want=true;box.classList.add('mapfs');sync();
    const evs=['pointerup','touchend','click','keydown'];
+   firstOff=()=>{evs.forEach(t=>document.removeEventListener(t,first,true));firstOff=null};
    const first=e=>{const t=e&&e.target;
     if(e.type==='keydown'&&(e.key==='Escape'||e.altKey||e.ctrlKey||e.metaKey))return;
     if(t&&t.closest&&t.closest('.fsbtn,#mapFsBtn,#uiFs,input[type=file],label,#lockBox,#qzBox'))return;
-    evs.forEach(t=>document.removeEventListener(t,first,true));
-    if(!box.classList.contains('mapfs')||native())return;
-    if(!guard){try{history.pushState({mapfs:1},'');guard=true}catch(_){}}
-    if(rq&&!noNat()){try{const p=rq.call(box);if(p&&p.catch)p.catch(()=>{})}catch(_){}}};
+    if(firstOff)firstOff();const t0=Date.now();
+    /* 손 뗀(pointerup) 뒤에 오는 click이 사진 고르기를 여는지 잠깐 보고 부름 (누른 뒤 5초 안이면 브라우저가 전체화면 허용) */
+    setTimeout(()=>{if(pickT>=t0-50)return;
+     if(!box.classList.contains('mapfs')||native())return;
+     if(!guard){try{history.pushState({mapfs:1},'');guard=true}catch(_){}}
+     if(rq&&!noNat()){try{const p=rq.call(box);if(p&&p.catch)p.catch(()=>{})}catch(_){}}},350)};
    evs.forEach(t=>document.addEventListener(t,first,true))}}catch(e){console.warn('시작 전체화면',e)}
 }
 /* ===== 지도 주소찾기 (오른쪽 위) =====
