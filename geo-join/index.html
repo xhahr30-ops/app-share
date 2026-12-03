@@ -15154,6 +15154,7 @@ function modeTag(){if(!map)return;const C=map.getContainer(),fe=typeof FE!=='und
 const NM_FILL=/(을|를|으로|로|에서|의|좀|이|가)?\s*(보여\s*줘|보여\s*주세요|보여|가\s*줘|가자|이동해?\s*줘?|찾아\s*줘|찾아|찾기|열어\s*줘|열어|열기|켜\s*줘|켜|꺼\s*줘|해\s*줘|해\s*주세요|해|하기|줘|주세요)\s*$/;
 const NM_TASK=[[/현황도|인쇄|pdf/i,'pdf','🖨 현황도'],[/한글|hwp/i,'rephw','📝 한글 보고서'],[/보고서/,'rep','📝 보고서'],[/3\s*d|추세|그래프/i,'t3d','📈 3D 추세'],[/유수율|현황|진단|상태/,'quick','📊 현황 보기'],[/단수/,'shut','💧 단수구역'],[/캡[처쳐]|스샷|스크린샷/,'shot','🖼 지도 캡처']];
 /* 비슷한 말 → 리본 동작 (리본 단추 이름으로 못 찾는 말) */
+const NM_OFFICE={phg:'경상북도 포항시 북구 천마로89번길 8'};
 const NM_SYN=[[/캡[처쳐]|스샷|스크린샷|화면\s*저장/,'shot'],[/백과|사전|용어/,'kb'],[/사용법|도움말|매뉴얼|설명서/,'ck:help'],[/단축키/,'win:keys'],[/백업\s*(불러|열)/,'bkLoad'],[/백업|저장/,'bkSave'],
  [/내\s*위치|현재\s*위치|여기/,'loc'],[/로드\s*뷰|거리\s*뷰/,'kv'],[/화면\s*고정|고정/,'lock'],[/사진\s*(찍|올)|카메라/,'phAdd'],[/갤러리/,'gal'],[/사진\s*편집/,'phEd'],[/탐사/,'ck:trk'],[/긴급/,'em'],[/맛집|밥/,'ck:fd'],
  [/공사비/,'ax'],[/라벨\s*(끄|꺼|없)/,'lblOff'],[/라벨/,'lblW'],[/추세\s*(끄|꺼)/,'nt:off'],[/야간/,'nt:mt'],[/공급량/,'nt:st'],[/유수율\s*추세|추세/,'nt:nt'],[/받기|내려\s*받/,'ck:ref'],[/올리기|올려/,'ck:up'],
@@ -15185,6 +15186,10 @@ async function nmRun(raw){const s0=nmW(raw).trim();if(!s0)return;NM.last=s0;cons
  if(/^(E|EDIT)$/.test(up)||/^편집/.test(s0)){feSet(true);nmSay('🛠 편집 모드를 켰습니다');return}
  if(/^(DR|DRAW)$/.test(up)||/^그리기/.test(s0)){mkToggle();return}
  if(/^[1-4]$/.test(up)){feSet(true);cadBtn('[data-o="'+['fac','pipe','blk','mk'][+up-1]+'"]');return}
+ /* 사무실: 현장 사무실 주소로 찾아 이동(포항 2026-12-03 사용자 알려줌, 다른 현장은 본부 현장 정보 office 칸) */
+ if(/^(우리\s*)?(사무실|사무소|현장\s*사무실|회사)(\s*(으로|로|가자|가기|보여|찾아|이동).*)?$/.test(s0)){const ad=(typeof SITE==='object'&&(SITE.office||NM_OFFICE[SITE.id]))||'';
+  if(!ad){nmSay('🏢 이 현장의 사무실 주소가 아직 없습니다(확인 필요). 주소를 직접 치면 찾아 갑니다.');return}
+  if(typeof window.__gsPick==='function')window.__gsPick(ad);nmSay('🏢 사무실 ('+esc(ad)+')로 찾아 갑니다 · 결과는 위쪽 🔍 주소찾기에');return}
  /* 블록 + 할 일 */
  let task=null,t=s0;for(const [re,a,n] of NM_TASK)if(re.test(t)){task={a,n};t=t.replace(re,' ');break}
  t=nmStrip(t);const blk=nmBlk(t)||nmBlk(cadJ2Q(t))||(task&&!t&&task.a!=='shot'?NM.blk||'':'');
@@ -15217,7 +15222,7 @@ function nmHelpPick(tr,kb){const k=kb||tr.querySelector('kbd');if(!k)return;let 
  if(/YD09/.test(t)){if(NM.blk)t=t.replace(/YD09/g,NM.blk);else{if(i){i.value=t;i.focus();const a=t.indexOf('YD09');try{i.setSelectionRange(a,a+4)}catch(_){}}nmSay('🧭 YD09 자리에 블록명을 넣고 Enter');return}}
  CAD.help=false;if(i)i.value='';nmRun(t).catch(er=>nmSay('<span class="c-rd">실패: '+esc(er.message||er)+'</span>'))}
 const NM_HELP=[['YD09 · YD09 보여줘','그 소블록으로 이동·강조'],['관리번호 · 시설물명 · 주소','🔍 주소찾기와 같이 찾아 이동'],['YD09 유수율 (현황)','📊 현황 보기'],['YD09 3D (추세)','📈 3D 추세'],['YD09 현황도 (인쇄)','🖨 현황도 PDF'],['YD09 보고서 · YD09 한글','📝 보고서 PDF · 한글'],['YD09 단수','💧 단수구역 시작'],['YD09 캡처','그 블록으로 가서 🖼 지도 캡처'],
- ['이 화면 캡처해','🖼 지도 캡처'],['백과사전 열어줘','📚 백과사전'],['사용법 · 단축키','📖 사용법 · 단축키 목록'],['내 위치 · 로드뷰 · 화면 고정','지도 기능'],['확대 · 축소 · 줌 17','지도 확대·축소'],['FULL · 전체 화면','⛶ 전체 화면 켜고 끄기'],
+ ['이 화면 캡처해','🖼 지도 캡처'],['백과사전 열어줘','📚 백과사전'],['사무실','🏢 현장 사무실로 이동'],['사용법 · 단축키','📖 사용법 · 단축키 목록'],['내 위치 · 로드뷰 · 화면 고정','지도 기능'],['확대 · 축소 · 줌 17','지도 확대·축소'],['FULL · 전체 화면','⛶ 전체 화면 켜고 끄기'],
  ['백업 · 받기 · 올리기','💾 백업 · ☁️ 기준자료 받기 · 변경 올리기'],['유수율 추세 · 야간 · 공급량 · 추세 꺼','소블록 추세 색칠'],['라벨 · 라벨 꺼 · 배경 끄기 · 수용가 끄기','표시 켜고 끄기'],['사진 찍기 · 갤러리 · 탐사 · 긴급 · 단계시험','현장 기능'],['일지 · 주간 · 월간 · 일일','공정보고·현장 일지'],
  ['리본 단추 이름 (예: 개략공사비, 적정 관경)','같은 이름의 기능 실행'],['E · DR · 1~4','🛠 편집 · 🖍️ 그리기 · 편집 탭'],['L · M · CO · TR …','편집을 켜고 그 캐드 명령'],['HELP','이 목록']];
 /* 일반 모드 키: 지도 보다가 글자·숫자를 치면 명령 줄 입력 칸으로 (한글 그대로 들어감) */
