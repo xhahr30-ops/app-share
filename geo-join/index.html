@@ -1084,6 +1084,7 @@ html.phls-off .phcd{display:none!important}
 @media (min-width:821px){.phed.cadbar .cadhelp{position:absolute;left:-2px;right:-2px;bottom:calc(100% + 6px);margin:0;max-height:min(440px,60vh);background:#0f172a;border:2px solid #7c3aed;border-radius:12px;padding:6px 8px;box-shadow:0 -6px 20px rgba(15,23,42,.35)}}
 .cadpill{position:absolute;z-index:1000;right:10px;bottom:24px;border:1px solid #6366f1;background:#1e293b;color:#e0e7ff;border-radius:999px;padding:4px 12px;font:700 12px 'Noto Sans KR',sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.35)}.cadpill[hidden]{display:none}
 @media print{.cadpill,.cadbar{display:none!important}}
+.fwtip{position:fixed;z-index:2147483000;background:#1e293b;color:#fff;border:2px solid #f59e0b;border-radius:10px;padding:7px 11px;font:13px/1.45 'Noto Sans KR',sans-serif;box-shadow:0 6px 18px rgba(15,23,42,.35);pointer-events:none}.fwtip[hidden]{display:none}.fwtip b{color:#fcd34d}@media print{.fwtip{display:none!important}}
 .modetag{position:absolute;z-index:1000;top:54px;left:50%;transform:translateX(-50%);pointer-events:none;display:flex;gap:8px;align-items:center;padding:4px 14px;border-radius:999px;font:700 13px 'Noto Sans KR',sans-serif;color:#fff;box-shadow:0 2px 8px rgba(15,23,42,.35);white-space:nowrap;max-width:calc(100% - 120px);overflow:hidden}
 .modetag.fe{background:#ea580c}.modetag.mk{background:#db2777}.modetag span{font-weight:500}.modetag[hidden]{display:none}
 .leaflet-container.md-fe::after,.leaflet-container.md-mk::after{content:'';position:absolute;inset:0;z-index:690;pointer-events:none;border:4px solid #ea580c}
@@ -15003,7 +15004,7 @@ function cadUi(){if(!map||!FE.bar)return;const C=map.getContainer();try{modeTag(
   L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
   /* 한글 자판 전각 모드(Shift+Space)면 'ＹＤ０９'처럼 넓게 찍힘 → 치는 동안 바로 보통 글자로(조합 중엔 건드리지 않음) */
   const hw=i=>{if(!/[\uff01-\uff5e\u3000]/.test(i.value))return;const p=i.selectionStart,v=i.value,n=nmW(v);i.value=n;try{const q=Math.max(0,Math.min(n.length,p-(v.length-n.length)));i.setSelectionRange(q,q)}catch(_){}
-   if(!NM.fwSaid){NM.fwSaid=1;nmSay('ℹ 전각(넓은) 글자로 쳐져서 보통 글자로 바꿨습니다. 한글 자판에서 <b>Shift+Space</b>를 한 번 누르면 반각으로 돌아옵니다.')}};
+   if(!NM.fwSaid){NM.fwSaid=1;nmSay('ℹ 넓은 글자(전각)로 입력되고 있어 보통 글자로 바꿨습니다. <b>Win+Space</b>(또는 Shift+Space)를 눌러 바꾸세요.')}};
   d.addEventListener('input',e=>{const i=e.target;if(i.classList&&i.classList.contains('cadin')&&!e.isComposing)hw(i)});
   d.addEventListener('compositionend',e=>{const i=e.target;if(i.classList&&i.classList.contains('cadin'))setTimeout(()=>hw(i),0)});
   d.addEventListener('click',e=>{const tr=!FE.on&&e.target.closest('.cadhelp tr');if(tr){nmHelpPick(tr,e.target.closest('kbd'));return}
@@ -15202,6 +15203,15 @@ async function nmRun(raw){const s0=nmW(raw).trim();if(!s0)return;NM.last=s0;cons
  if(typeof window.__gsPick==='function'){window.__gsPick(sx||s0);nmSay(`🔍 '${esc(sx||s0)}' 찾기 · 결과는 위쪽 🔍 주소찾기 목록에`+(nmSugg(sx).length?` · 혹시 기능이면: ${nmSugg(sx).map(esc).join(', ')}`:''));return}
  nmSay(`'${esc(s0)}'을(를) 알아듣지 못했습니다. HELP = 쓸 수 있는 말`)}
 /* 목록 줄 누르기: 누른 예시(없으면 그 줄 첫 예시)를 실행. 'YD09'는 방금 간 블록으로 바꿔 실행, 간 블록이 없으면 입력 칸에 넣고 YD09만 골라 둠(블록명 치면 바로 바뀜) */
+/* 앱의 모든 입력 칸: 전각 숫자·글자(ＹＤ０９·１５)가 들어오면 칸 바로 위에 안내 말풍선(같은 칸 30초에 한 번). 명령 줄은 위에서 바로 바꿔 주므로 말풍선 생략 */
+(function(){let tip=null,tt=0;const seen=new WeakMap();
+ function show(el){const r=el.getBoundingClientRect();if(!r.width)return;if(!tip){tip=document.createElement('div');tip.className='fwtip';tip.setAttribute('role','status');document.body.appendChild(tip)}
+  tip.innerHTML='⌨ 넓은 글자(전각)로 입력되고 있어요. <b>Win+Space</b>(또는 Shift+Space)를 눌러 바꾸세요.';tip.hidden=false;
+  const w=Math.min(360,innerWidth-16),x=Math.max(8,Math.min(r.left,innerWidth-w-8)),up=r.top>60;tip.style.cssText=`left:${x}px;width:${w}px;`+(up?`top:${Math.max(4,r.top-52)}px`:`top:${r.bottom+6}px`);
+  clearTimeout(tt);tt=setTimeout(()=>{if(tip)tip.hidden=true},6000)}
+ function chk(e){const el=e.target;if(!el||!/^(INPUT|TEXTAREA)$/.test(el.tagName)||e.isComposing)return;if(el.classList.contains('cadin'))return;if(/^(file|checkbox|radio|range|color|password)$/.test(el.type||''))return;
+  if(!/[\uff01-\uff5e\u3000]/.test(el.value||''))return;const n=Date.now();if(n-(seen.get(el)||0)<30000)return;seen.set(el,n);show(el)}
+ document.addEventListener('input',chk,true);document.addEventListener('compositionend',e=>setTimeout(()=>chk({target:e.target}),0),true)})();
 function nmHelpPick(tr,kb){const k=kb||tr.querySelector('kbd');if(!k)return;let t=k.textContent.replace(/\s*\(.*?\)\s*/g,' ').trim();const i=CAD.el&&CAD.el.querySelector('.cadin');
  if(/^(관리번호|시설물명|주소)$/.test(t)){if(i){i.value='';i.placeholder=t+'를 치고 Enter';i.focus()}return}
  if(/YD09/.test(t)){if(NM.blk)t=t.replace(/YD09/g,NM.blk);else{if(i){i.value=t;i.focus();const a=t.indexOf('YD09');try{i.setSelectionRange(a,a+4)}catch(_){}}nmSay('🧭 YD09 자리에 블록명을 넣고 Enter');return}}
