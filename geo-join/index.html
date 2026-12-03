@@ -1079,6 +1079,7 @@ html.phls-off .phcd{display:none!important}
 /* 일반 모드: '명령:'은 짧게, 입력 칸을 넓고 크게(글자 안 잘리게) */
 .cadbar.nm .cadin{font:14px/1.4 'Noto Sans KR',sans-serif;padding:6px 10px;min-height:34px}
 .cadbar.nm .cadhelp table{columns:1}
+.cadbar.nm .cadhelp tr{cursor:pointer}.cadbar.nm .cadhelp tr:hover td{background:#1e293b}.cadbar.nm .cadhelp kbd:hover{outline:2px solid #a78bfa}
 /* PC: 목록은 명령 줄 위로 펼침(입력 칸 자리는 그대로) */
 @media (min-width:821px){.phed.cadbar .cadhelp{position:absolute;left:-2px;right:-2px;bottom:calc(100% + 6px);margin:0;max-height:min(440px,60vh);background:#0f172a;border:2px solid #7c3aed;border-radius:12px;padding:6px 8px;box-shadow:0 -6px 20px rgba(15,23,42,.35)}}
 .cadpill{position:absolute;z-index:1000;right:10px;bottom:24px;border:1px solid #6366f1;background:#1e293b;color:#e0e7ff;border-radius:999px;padding:4px 12px;font:700 12px 'Noto Sans KR',sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.35)}.cadpill[hidden]{display:none}
@@ -15000,7 +15001,8 @@ function cadUi(){if(!map||!FE.bar)return;const C=map.getContainer();try{modeTag(
  if(!CAD.el){const d=L.DomUtil.create('div','phed cadbar np',C);d.hidden=true;d.setAttribute('role','group');d.setAttribute('aria-label','캐드식 명령 줄');CAD.el=d;
   d.innerHTML=`<span class="cadgrip cadgr2" title="끌어서 옮기기 · 두 번 누르면 제자리" aria-hidden="true">⠿ 옮기기</span><div class="cadhelp" hidden></div><div class="cadh cadgrip" title="끌어서 옮기기 · 두 번 누르면 제자리"></div><div class="cadp"></div><div class="cadi"><input class="cadin" placeholder="명령·숫자 (예: L, CO, 15)" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="명령 입력"><button type="button" data-c="ok" title="실행 (Enter)">✔</button><button type="button" data-c="x" title="취소 (Esc)">✕</button><button type="button" data-c="h" title="명령 목록 (HELP)">⌨ 목록</button><button type="button" data-c="fold" class="cadfold" title="명령 줄 접기 (오른쪽 아래 ⌨ 명령으로 다시 열기)">⌄</button></div>`;
   L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
-  d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.c,inp=d.querySelector('.cadin');
+  d.addEventListener('click',e=>{const tr=!FE.on&&e.target.closest('.cadhelp tr');if(tr){nmHelpPick(tr,e.target.closest('kbd'));return}
+   const b=e.target.closest('button');if(!b)return;const c=b.dataset.c,inp=d.querySelector('.cadin');
    if(c==='fold'){inp.value='';CAD.help=false;nmSet(false);return}
    if(!FE.on){if(c==='ok'){const v=inp.value;inp.value='';nmRun(v).catch(er=>nmSay('<span class="c-rd">실패: '+esc(er.message||er)+'</span>'))}else if(c==='x'){inp.value='';CAD.hist='';CAD.help=false;cadUi()}else if(c==='h'){CAD.help=!CAD.help;cadUi()}return}
    if(c==='ok'){CAD.buf=cadJ2Q(inp.value)||CAD.buf;inp.value='';cadSubmit().catch(er=>cadSay('<span class="c-rd">실패: '+esc(er.message||er)+'</span>'))}else if(c==='x'){inp.value='';cadCancel()}else if(c==='h'){CAD.help=!CAD.help;cadUi()}});
@@ -15151,7 +15153,7 @@ const NM_SYN=[[/캡[처쳐]|스샷|스크린샷|화면\s*저장/,'shot'],[/백�
  [/공사비/,'ax'],[/라벨\s*(끄|꺼|없)/,'lblOff'],[/라벨/,'lblW'],[/추세\s*(끄|꺼)/,'nt:off'],[/야간/,'nt:mt'],[/공급량/,'nt:st'],[/유수율\s*추세|추세/,'nt:nt'],[/받기|내려\s*받/,'ck:ref'],[/올리기|올려/,'ck:up'],
  [/거리|길이|면적|재기|재/,'hx:ms'],[/대시\s*보드/,'dw'],[/일지/,'fld'],[/주간/,'win:wr'],[/월간/,'win:wrm'],[/일일/,'win:wrd'],[/배경/,'bg'],[/수용가/,'pt'],[/엑셀/,'xl'],[/출력|인쇄|pdf/i,'vp'],[/변경\s*기록/,'ck:chg'],[/단계\s*시험/,'win:st'],[/표시\s*(모두\s*)?(끄|꺼)/,'allOff']];
 var NM={pref:null,seen:0};
-const nmN=s=>String(s||'').toUpperCase().replace(/[\s\-_·.()]/g,'');
+const nmN=s=>nmW(s).toUpperCase().replace(/[\s\-_·.()]/g,'');
 function nmOn(){if(NM.pref==null){try{NM.pref=localStorage.getItem('geo-nmcmd')!=='0'}catch(_){NM.pref=true}}return NM.pref}
 function nmVis(){if(typeof map==='undefined'||!map||typeof FE==='undefined'||FE.on||(typeof MK!=='undefined'&&MK.on)||!CAD_PC())return false;const C=map.getContainer();return !!(C&&C.offsetParent)}
 function nmSet(on){NM.pref=!!on;try{localStorage.setItem('geo-nmcmd',on?'1':'0')}catch(_){}cadUi();if(on)setTimeout(()=>{const i=CAD.el&&CAD.el.querySelector('.cadin');if(i)i.focus()},30)}
@@ -15167,7 +15169,9 @@ function nmFind(t){const q=nmN(t);if(q.length<2||typeof window.gwCmds!=='functio
 function nmSugg(t){const q=nmN(t);if(typeof window.gwCmds!=='function')return[];const ch=[...new Set(q)];let L0=[];try{L0=window.gwCmds()}catch(_){}
  return L0.map(c=>({c,s:[...new Set(nmN(c.n))].filter(x=>ch.includes(x)).length})).filter(x=>x.s>=2).sort((a,b)=>b.s-a.s).slice(0,3).map(x=>x.c.n)}
 function nmDo(k,label){if(typeof window.gwDo!=='function'||!window.gwDo(k)){nmSay(`'${esc(label||k)}'은(는) 지금 쓸 수 없습니다 (이 현장에서 꺼졌거나 자료가 없음).`);return false}nmSay(`✅ ${esc(label||k)}`);return true}
-async function nmRun(raw){const s0=String(raw||'').trim();if(!s0)return;NM.last=s0;const up=nmN(s0);
+/* 한글 자판 전각 모드(Shift+Space)로 친 'ＹＧ０１'·전각 빈칸도 보통 글자로(NFKC) */
+const nmW=s=>{s=String(s||'');try{s=s.normalize('NFKC')}catch(_){}return s.replace(/[\u3000\u00a0]/g,' ')};
+async function nmRun(raw){const s0=nmW(raw).trim();if(!s0)return;NM.last=s0;const up=nmN(s0);
  if(/^(HELP|도움|\?|명령|명령목록)$/.test(up)){CAD.help=!CAD.help;nmSay('⌨ 쓸 수 있는 말 목록'+(CAD.help?'을 열었습니다':'을 닫았습니다'));return}
  if(/^(FULL|FS)$/.test(up)||/^전체\s*화면/.test(s0)){if(typeof mapFsToggle==='function')mapFsToggle();nmSay('⛶ 전체 화면 켜고 끄기');return}
  let m;if((m=/^(줌|ZOOM|Z)\s*(\d{1,2})$/i.exec(s0.replace(/\s+/g,' ').replace(/ /,'')))||(m=/^(줌|zoom)\s*(\d{1,2})/i.exec(s0))){map.setZoom(+m[2]);nmSay('🔍 줌 '+m[2]);return}
@@ -15177,8 +15181,8 @@ async function nmRun(raw){const s0=String(raw||'').trim();if(!s0)return;NM.last=
  if(/^[1-4]$/.test(up)){feSet(true);cadBtn('[data-o="'+['fac','pipe','blk','mk'][+up-1]+'"]');return}
  /* 블록 + 할 일 */
  let task=null,t=s0;for(const [re,a,n] of NM_TASK)if(re.test(t)){task={a,n};t=t.replace(re,' ');break}
- t=nmStrip(t);const blk=nmBlk(t)||nmBlk(cadJ2Q(t));
- if(blk){if(typeof window.__gsPick==='function')window.__gsPick(blk);
+ t=nmStrip(t);const blk=nmBlk(t)||nmBlk(cadJ2Q(t))||(task&&!t&&task.a!=='shot'?NM.blk||'':'');
+ if(blk){NM.blk=blk;if(typeof window.__gsPick==='function')window.__gsPick(blk);
   if(!task){nmSay(`📍 ${esc(blk)}(으)로 옮겼습니다 · 이어서 "${esc(blk)} 유수율"·"현황도"·"보고서"·"단수"도 됩니다`);return}
   if(task.a==='shot'){setTimeout(()=>nmDo('shot','🖼 '+blk+' 지도 캡처'),700);return}
   if(task.a==='shut'){const b=document.getElementById('shutBtn');setTimeout(()=>{if(typeof SHUT!=='undefined'&&!SHUT.pick&&b)b.click();nmSay(`💧 ${esc(blk)} 단수구역: 끊을 관로를 누르세요`)},500);return}
@@ -15192,6 +15196,11 @@ async function nmRun(raw){const s0=String(raw||'').trim();if(!s0)return;NM.last=
  /* 나머지: 관리번호·시설물명·주소·좌표 → 🔍 주소찾기 */
  if(typeof window.__gsPick==='function'){window.__gsPick(sx||s0);nmSay(`🔍 '${esc(sx||s0)}' 찾기 · 결과는 위쪽 🔍 주소찾기 목록에`+(nmSugg(sx).length?` · 혹시 기능이면: ${nmSugg(sx).map(esc).join(', ')}`:''));return}
  nmSay(`'${esc(s0)}'을(를) 알아듣지 못했습니다. HELP = 쓸 수 있는 말`)}
+/* 목록 줄 누르기: 누른 예시(없으면 그 줄 첫 예시)를 실행. 'YD09'는 방금 간 블록으로 바꿔 실행, 간 블록이 없으면 입력 칸에 넣고 YD09만 골라 둠(블록명 치면 바로 바뀜) */
+function nmHelpPick(tr,kb){const k=kb||tr.querySelector('kbd');if(!k)return;let t=k.textContent.replace(/\s*\(.*?\)\s*/g,' ').trim();const i=CAD.el&&CAD.el.querySelector('.cadin');
+ if(/^(관리번호|시설물명|주소)$/.test(t)){if(i){i.value='';i.placeholder=t+'를 치고 Enter';i.focus()}return}
+ if(/YD09/.test(t)){if(NM.blk)t=t.replace(/YD09/g,NM.blk);else{if(i){i.value=t;i.focus();const a=t.indexOf('YD09');try{i.setSelectionRange(a,a+4)}catch(_){}}nmSay('🧭 YD09 자리에 블록명을 넣고 Enter');return}}
+ CAD.help=false;if(i)i.value='';nmRun(t).catch(er=>nmSay('<span class="c-rd">실패: '+esc(er.message||er)+'</span>'))}
 const NM_HELP=[['YD09 · YD09 보여줘','그 소블록으로 이동·강조'],['관리번호 · 시설물명 · 주소','🔍 주소찾기와 같이 찾아 이동'],['YD09 유수율 (현황)','📊 현황 보기'],['YD09 3D (추세)','📈 3D 추세'],['YD09 현황도 (인쇄)','🖨 현황도 PDF'],['YD09 보고서 · YD09 한글','📝 보고서 PDF · 한글'],['YD09 단수','💧 단수구역 시작'],['YD09 캡처','그 블록으로 가서 🖼 지도 캡처'],
  ['이 화면 캡처해','🖼 지도 캡처'],['백과사전 열어줘','📚 백과사전'],['사용법 · 단축키','📖 사용법 · 단축키 목록'],['내 위치 · 로드뷰 · 화면 고정','지도 기능'],['확대 · 축소 · 줌 17','지도 확대·축소'],['FULL · 전체 화면','⛶ 전체 화면 켜고 끄기'],
  ['백업 · 받기 · 올리기','💾 백업 · ☁️ 기준자료 받기 · 변경 올리기'],['유수율 추세 · 야간 · 공급량 · 추세 꺼','소블록 추세 색칠'],['라벨 · 라벨 꺼 · 배경 끄기 · 수용가 끄기','표시 켜고 끄기'],['사진 찍기 · 갤러리 · 탐사 · 긴급 · 단계시험','현장 기능'],['일지 · 주간 · 월간 · 일일','공정보고·현장 일지'],
