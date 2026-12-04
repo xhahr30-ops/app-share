@@ -17990,7 +17990,7 @@ function lqPBMap(){const P=LQ.prep;if(!P)return null;let fs=null;try{fs=poly&&po
  const cand=new Map();
  for(const b of P.blocks){const n=b.ids.length,st=Math.max(1,Math.floor(n/80)),c={};let tt=0;for(let i=0;i<n;i+=st){const v=blkAt(+b.lng[i],+b.lat[i])||'';c[v]=(c[v]||0)+1;tt++}
   const es=Object.entries(c).filter(([k])=>k).sort((x,y)=>y[1]-x[1]),pct=es.length?Math.round(100*es[0][1]/tt):0,o={nm:es.length&&(pct>=LQ_PB_PCT||(es[0][0]===b.name&&pct>=50))?es[0][0]:'',pct,mix:es.slice(0,3).map(([k,v])=>k+' '+Math.round(100*v/tt)+'%').join(' · ')};m.of.set(b,o);
-  if(o.nm){const e=cand.get(o.nm);if(!e||e.o.pct<pct||(e.o.pct===pct&&b.name===o.nm))cand.set(o.nm,{b,o})}}
+  if(o.nm){const e=cand.get(o.nm),ex=b.name===o.nm,eex=e&&e.b.name===o.nm;/* 이름이 같은 블록이 먼저, 그다음 한 블록 안 비율 */if(!e||(ex&&!eex)||(ex===eex&&e.o.pct<pct))cand.set(o.nm,{b,o})}}
  cand.forEach((v,k)=>m.by.set(k,v.b));return LQ._pbm=m}
 function lqPB(name){const m=lqPBMap();return m&&m.by.get(name)||null}
 function lqPBName(b){const m=lqPBMap(),o=m&&m.of.get(b);return o&&o.nm||''}
@@ -18006,7 +18006,9 @@ function lqPrepParse(t,fn){
  d.blocks.forEach(b=>{const n=b.ids.length;if(b.lng.length!==n||b.lat.length!==n)throw new Error(b.name+': 절점 개수가 맞지 않습니다.');for(const h of d.hours)if(!b.S[h]||atob(b.S[h]).length!==n*n*2)throw new Error(b.name+': 수압표 크기가 맞지 않습니다.')});d.at=Date.now();return d}
 async function lqPrepPut(meta,d){/* 소블록마다 수압표는 따로 저장, 목록(meta)에는 가벼운 값만 — 같은 이름은 새 것으로 바꿈 */
  if(!meta){meta={...d,blocks:[]};delete meta.name}
- for(const b of d.blocks){await IDB.set('lqS:'+b.name,b.S);const lb={...b};delete lb.S;const i=meta.blocks.findIndex(x=>x.name===b.name);if(i>=0)meta.blocks[i]=lb;else meta.blocks.push(lb);LQ.S.delete(b.name+'|3');LQ.S.delete(b.name+'|19')}
+ /* 2026-12-04: 지도 소블록 경계로 다시 만든 준비 파일(retag.py, src에 '지도 소블록 경계')을 넣으면 예전 모델 이름 블록(YD35=지도 YD32-2 등)은 지움 — 남겨 두면 같은 자리를 두고 겹침 */
+ const shp=/지도 소블록 경계/.test(d.src||'');if(shp){const old=meta.blocks.filter(x=>x.mk!=='shp');for(const x of old){if(!d.blocks.some(b=>b.name===x.name))try{await IDB.del('lqS:'+x.name)}catch(_){}}meta.blocks=meta.blocks.filter(x=>x.mk==='shp');meta.src=d.src;meta.made=d.made;LQ._pbm=null}
+ for(const b of d.blocks){await IDB.set('lqS:'+b.name,b.S);const lb={...b};delete lb.S;if(shp)lb.mk='shp';const i=meta.blocks.findIndex(x=>x.name===b.name);if(i>=0)meta.blocks[i]=lb;else meta.blocks.push(lb);LQ.S.delete(b.name+'|3');LQ.S.delete(b.name+'|19')}
  return meta}
 async function lqEnsureS(nm){const b=lqPB(nm);if(!b||b.S)return b;const bn=b.name;/* IDB·표 기억은 준비 파일 원래 이름(지도 이름과 다를 수 있음) */let S=null;try{S=await IDB.get('lqS:'+bn)}catch(_){}
  if(S){LQ.prep.blocks.forEach(x=>{if(x!==b&&x.S)x.S=null});[...LQ.S.keys()].forEach(k=>{if(!k.startsWith(bn+'|'))LQ.S.delete(k)});b.S=S}return b}
