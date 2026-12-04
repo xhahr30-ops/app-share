@@ -17982,7 +17982,20 @@ function lqMid(f){const p=lineParts(f.geometry)[0];if(!p||!p.length)return null;
 /* ---- 준비 파일 ---- */
 let LQ_F16=null;function lqF16(b64){if(!LQ_F16){LQ_F16=new Float32Array(65536);for(let h=0;h<65536;h++){const e=(h>>10)&31,m=h&1023,s=h&32768?-1:1;LQ_F16[h]=s*(e===0?m*5.960464477539063e-8:e===31?(m?NaN:Infinity):Math.pow(2,e-15)*(1+m/1024))}}
  const t=atob(b64),n=t.length>>1,o=new Float32Array(n);for(let i=0;i<n;i++)o[i]=LQ_F16[t.charCodeAt(2*i)|(t.charCodeAt(2*i+1)<<8)];return o}
-function lqPB(name){return LQ.prep&&LQ.prep.blocks.find(b=>b.name===name)||null}
+/* 2026-12-04 사용자 '수압추천자리 YD35인데 다른 블록으로 추천': 준비 파일 블록 이름은 관망 모델 dma_name이라 지도 소블록과 28개가 어긋남(모델 YD35 = 지도 YD32-2 절점 100%).
+   → 준비 파일 블록마다 절점 위치로 지도 소블록을 다시 정해(LQ_PB_PCT% 넘게 한 블록 안, 이름이 같으면 50%) 그 지도 이름으로 씀. 섞인 블록·자리가 없는 블록은 '준비 파일 없음'. 지도 경계가 없으면 이름 그대로 */
+const LQ_PB_PCT=80;
+function lqPBMap(){const P=LQ.prep;if(!P)return null;let fs=null;try{fs=poly&&poly.features&&poly.features.length?poly.features:null}catch(_){}const key=P.at+'|'+P.blocks.length+'|'+(fs?fs.length+'|'+$('blkField').value:0);if(LQ._pbm&&LQ._pbm.key===key)return LQ._pbm;
+ const m={key,by:new Map(),of:new Map()};if(!fs){P.blocks.forEach(b=>{m.by.set(b.name,b);m.of.set(b,{nm:b.name,pct:100,mix:''})});return LQ._pbm=m}
+ const cand=new Map();
+ for(const b of P.blocks){const n=b.ids.length,st=Math.max(1,Math.floor(n/80)),c={};let tt=0;for(let i=0;i<n;i+=st){const v=blkAt(+b.lng[i],+b.lat[i])||'';c[v]=(c[v]||0)+1;tt++}
+  const es=Object.entries(c).filter(([k])=>k).sort((x,y)=>y[1]-x[1]),pct=es.length?Math.round(100*es[0][1]/tt):0,o={nm:es.length&&(pct>=LQ_PB_PCT||(es[0][0]===b.name&&pct>=50))?es[0][0]:'',pct,mix:es.slice(0,3).map(([k,v])=>k+' '+Math.round(100*v/tt)+'%').join(' · ')};m.of.set(b,o);
+  if(o.nm){const e=cand.get(o.nm);if(!e||e.o.pct<pct||(e.o.pct===pct&&b.name===o.nm))cand.set(o.nm,{b,o})}}
+ cand.forEach((v,k)=>m.by.set(k,v.b));return LQ._pbm=m}
+function lqPB(name){const m=lqPBMap();return m&&m.by.get(name)||null}
+function lqPBName(b){const m=lqPBMap(),o=m&&m.of.get(b);return o&&o.nm||''}
+/* 고른 지도 소블록에 준비 파일이 없을 때 까닭: 같은 이름 모델 블록이 다른 자리에 있으면 알려 줌 */
+function lqPBWhy(nm){const m=lqPBMap();if(!m||!nm)return'';const b=LQ.prep.blocks.find(x=>x.name===nm),o=b&&m.of.get(b);if(!o||o.nm===nm)return'';return ` 준비 파일의 '${esc(nm)}'(관망 모델 이름)은 지도에서 ${o.nm?'<b>'+esc(o.nm)+'</b> 자리':'여러 블록에 걸친 자리('+esc(o.mix||'경계 밖')+')'}라서 쓰지 않습니다. 지도 소블록 경계로 다시 만든 준비 파일을 넣으세요.`}
 function lqTab(b,h){const k=b.name+'|'+h;let S=LQ.S.get(k);if(!S){S=lqF16(b.S[h]);LQ.S.set(k,S)}return S}
 /* 준비 파일: 소블록 하나 또는 전 소블록(zip 안 json 여러 개). 수압표(S)는 소블록별 IDB 'lqS:이름'에 따로 두고, 고른 소블록 것만 메모리에 올림 */
 async function lqPrepRead(f,each){if(/\.zip$/i.test(f.name)){if(typeof JSZip==='undefined')throw new Error('ZIP(JSZip) 라이브러리를 불러오지 못했습니다.');const z=await JSZip.loadAsync(f),es=Object.values(z.files).filter(x=>!x.dir&&/\.json$/i.test(x.name));if(!es.length)throw new Error('ZIP 안에 .json이 없습니다.');
@@ -17995,16 +18008,19 @@ async function lqPrepPut(meta,d){/* 소블록마다 수압표는 따로 저장, 
  if(!meta){meta={...d,blocks:[]};delete meta.name}
  for(const b of d.blocks){await IDB.set('lqS:'+b.name,b.S);const lb={...b};delete lb.S;const i=meta.blocks.findIndex(x=>x.name===b.name);if(i>=0)meta.blocks[i]=lb;else meta.blocks.push(lb);LQ.S.delete(b.name+'|3');LQ.S.delete(b.name+'|19')}
  return meta}
-async function lqEnsureS(nm){const b=lqPB(nm);if(!b||b.S)return b;let S=null;try{S=await IDB.get('lqS:'+nm)}catch(_){}
- if(S){LQ.prep.blocks.forEach(x=>{if(x!==b&&x.S)x.S=null});[...LQ.S.keys()].forEach(k=>{if(!k.startsWith(nm+'|'))LQ.S.delete(k)});b.S=S}return b}
+async function lqEnsureS(nm){const b=lqPB(nm);if(!b||b.S)return b;const bn=b.name;/* IDB·표 기억은 준비 파일 원래 이름(지도 이름과 다를 수 있음) */let S=null;try{S=await IDB.get('lqS:'+bn)}catch(_){}
+ if(S){LQ.prep.blocks.forEach(x=>{if(x!==b&&x.S)x.S=null});[...LQ.S.keys()].forEach(k=>{if(!k.startsWith(bn+'|'))LQ.S.delete(k)});b.S=S}return b}
 async function lqPrepLoad(f,opt){opt=opt||{};const m=$('lqPrepMsg');m.textContent=f.name+' 읽는 중…';
  try{let meta=LQ.prep?{...LQ.prep,blocks:LQ.prep.blocks.map(b=>{const x={...b};delete x.S;return x})}:null,n=0;
   await lqPrepRead(f,async(d,i,N)=>{if(meta&&String(meta.hours)!==String(d.hours))throw new Error('시점이 다른 준비 파일입니다 ('+d.hours+'시). 같은 계산 도구로 만든 파일을 넣으세요.');meta=await lqPrepPut(meta,d);n+=d.blocks.length;m.textContent=`${f.name} 넣는 중… ${i+1}/${N} (${d.blocks.map(b=>b.name).join(', ')})`});
   meta.name=f.name;meta.at=opt.at||Date.now();if(opt.at)meta.shv=opt.at;else delete meta.shv;await IDB.set('leak_prep',meta);LQ.prep=meta;LQ.S.clear();LQ.an.clear();lqBlkOpts();lqPrepShow();lqRenderTbl();m.innerHTML=`✅ 소블록 ${n}개를 ${opt.at?'공유 서버에서 받았습니다':'넣었습니다'} (모두 ${meta.blocks.length}개). `+m.innerHTML;
   if(!opt.at&&typeof SH==='object'&&SH.on&&SH.on())setTimeout(()=>lqpUp(true),500)}
  catch(e){m.textContent='준비 파일 읽기 실패: '+((e&&e.message)||e)}}
+/* 준비 파일 블록 이름 ≠ 지도 소블록 요약 (2026-12-04) */
+function lqPBDiff(){const m=lqPBMap();if(!m||!LQ.prep)return'';const mv=[],no=[];LQ.prep.blocks.forEach(b=>{const o=m.of.get(b);if(!o||o.nm===b.name)return;if(o.nm&&m.by.get(o.nm)===b)mv.push(esc(b.name)+'→'+esc(o.nm));else no.push(esc(b.name)+(o.mix?'('+esc(o.mix)+')':''))});if(!mv.length&&!no.length)return'';
+ return `<br><span class="c-am">⚠ 준비 파일 블록 이름(관망 모델)이 지도 소블록과 다른 ${mv.length+no.length}개: 절점 위치로 지도 이름에 맞춰 씀 ${mv.length}개${mv.length?' ('+mv.slice(0,12).join(', ')+(mv.length>12?' …':'')+')':''}${no.length?` · 여러 블록에 걸치거나 겹쳐서 안 씀 ${no.length}개 (${no.slice(0,8).join(', ')}${no.length>8?' …':''})`:''}. 지도 경계로 다시 만든 준비 파일을 넣으면 없어집니다.</span>`}
 function lqPrepShow(){const m=$('lqPrepMsg');if(!m)return;const d=LQ.prep;lqpLine();if(!d){m.innerHTML='준비 파일이 없습니다. 위치 계산(L2)과 수압계 추천 자리에 필요합니다. 야간최소유량·파손 의심·관로 점검 순서(L1)는 없어도 됩니다.';return}
- const nb=d.blocks.length;m.innerHTML=`준비 파일: <b>${esc(d.name||'')}</b> · ${esc(d.made||'')} · 소블록 ${nb}개${nb>8?' ('+d.blocks.slice(0,8).map(b=>esc(b.name)).join(', ')+' …)':': '+d.blocks.map(b=>`${esc(b.name)}(절점 ${b.ids.length})`).join(', ')}<br><small>${esc(d.src||'')} · 시점 ${d.hours.map(h=>h+'시').join('·')} · 가상 누수 ${d.leakCmh}㎥/h · 모델 계산 참고값</small>`}
+ const nb=d.blocks.length;m.innerHTML=`준비 파일: <b>${esc(d.name||'')}</b> · ${esc(d.made||'')} · 소블록 ${nb}개${nb>8?' ('+d.blocks.slice(0,8).map(b=>esc(b.name)).join(', ')+' …)':': '+d.blocks.map(b=>`${esc(b.name)}(절점 ${b.ids.length})`).join(', ')}${lqPBDiff()}<br><small>${esc(d.src||'')} · 시점 ${d.hours.map(h=>h+'시').join('·')} · 가상 누수 ${d.leakCmh}㎥/h · 모델 계산 참고값</small>`}
 /* ☁ 누수 예측 준비 파일 직원 공유 (B안, 2026-11-28): 공유 서버 기준자료 'lqp'(공유 키 필요, 공개 저장소에 안 둠).
    이 기기에서 준비 파일을 넣으면 소블록별 json을 zip으로 다시 묶어 3MB 조각으로 올림(서버가 같거나 새것이면 안 올림).
    직원 기기는 앱을 열 때 받지 않고(34MB), ②-4가 확인해서 준비 파일이 없으면 PC는 저절로·폰은 ⬇ 받기 단추로 받음.
@@ -18065,7 +18081,7 @@ function lqQmul(h){const s=String(h);return /㎥\/일|m3\/d|CMD/i.test(s)?1/24:/
 function lqPmul(h,arr){const s=String(h);if(/MPa/i.test(s))return[101.97,'MPa'];if(/kgf|kg\/|㎏/i.test(s))return[10,'kgf/㎠'];if(/bar/i.test(s))return[10.2,'bar'];if(/\(m\)|\bm$|mH2O|수두/i.test(s))return[1,'m'];
  const v=[];for(let i=0;i<arr.length&&v.length<2000;i+=Math.max(1,arr.length/2000|0))if(isFinite(arr[i]))v.push(arr[i]);v.sort((a,b)=>a-b);const md=v[v.length>>1]||0;return md<1.5?[101.97,'MPa (값으로 추정)']:md<15?[10,'kgf/㎠ (값으로 추정)']:[1,'m (값으로 추정)']}
 function lqBlkFromName(fn){const s=String(fn||'').normalize('NFC').toUpperCase(),c=lqBlkNames().sort((a,b)=>b.length-a.length);return c.find(n=>n&&s.includes(String(n).toUpperCase()))||''}
-function lqBlkNames(){const s=new Set();if(LQ.prep)LQ.prep.blocks.forEach(b=>s.add(b.name));LQ.data.forEach((_,k)=>s.add(k));try{if(poly&&poly.features){const fld=$('blkField').value;poly.features.forEach(f=>{const v=String(f.properties[fld]??'').trim();if(v)s.add(v)})}}catch(_){}return [...s].sort((a,b)=>a.localeCompare(b,'ko',{numeric:true}))}
+function lqBlkNames(){const s=new Set(),m=lqPBMap();if(m)m.by.forEach((_,k)=>s.add(k));LQ.data.forEach((_,k)=>s.add(k));try{if(poly&&poly.features){const fld=$('blkField').value;poly.features.forEach(f=>{const v=String(f.properties[fld]??'').trim();if(v)s.add(v)})}}catch(_){}return [...s].sort((a,b)=>a.localeCompare(b,'ko',{numeric:true}))}
 async function lqDataLoad(files){const m=$('lqMsg'),out=[];for(const f of files){try{m.textContent=f.name+' 읽는 중…';let hdr,t,cols;
   if(/\.(csv|txt)$/i.test(f.name)){const buf=await f.arrayBuffer();let text=new TextDecoder('utf-8').decode(buf);if(text.includes('�'))try{text=new TextDecoder('euc-kr').decode(buf)}catch(_){}const d=await lqCsv(text,p=>{m.textContent=`${f.name} 읽는 중… ${p.toLocaleString()}행`});hdr=d.hdr;t=d.t;cols=d.cols}
   else if(/\.xls[xmb]?$/i.test(f.name)&&(L0=>L0)(await lqLedger(f).then(L=>{if(L){hdr=L.hdr;t=L.t;cols=L.cols;f._blk=L.blk;f._note=L.note;f._meta=L.meta}return !!L}))){/* 수압측정 대장 서식 */}
@@ -18173,7 +18189,7 @@ function lqRank(name,loc){if(!PIPE.feats||!PIPE.feats.length)return [];lqRiskEns
 const LQC={k:'geo-lqconf',a:[]};try{const v=JSON.parse(localStorage.getItem('geo-lqconf')||'[]');if(Array.isArray(v))LQC.a=v}catch(_){}
 const lqcSave=()=>{try{localStorage.setItem(LQC.k,JSON.stringify(LQC.a))}catch(_){}};
 const lqWL=()=>{const v=+LQ.cfg.wL;return isFinite(v)&&v>=0&&v<=1?v:.7};
-function lqcBlk(lat,lng){let bn='',bd=1e9;for(const b of (LQ.prep?LQ.prep.blocks:[])){for(let i=0;i<b.ids.length;i+=1){const d=Math.hypot((b.lng[i]-lng)*88800,(b.lat[i]-lat)*111000);if(d<bd){bd=d;bn=b.name}}}return bd<=300?bn:''}
+function lqcBlk(lat,lng){let bn='',bd=1e9;for(const b of (LQ.prep?LQ.prep.blocks:[])){for(let i=0;i<b.ids.length;i+=1){const d=Math.hypot((b.lng[i]-lng)*88800,(b.lat[i]-lat)*111000);if(d<bd){bd=d;bn=lqPBName(b)}}}return bd<=300?bn:''}
 function lqcAdd(){const m=/(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)/.exec($('lqcLL').value||'');if(!m){alert('좌표를 "위도, 경도"로 넣으세요 (예: 36.111748, 129.341274)');return}
  let lat=+m[1],lng=+m[2];if(lat>90){[lat,lng]=[lng,lat]}const d=$('lqcD').value||fmtD(Date.now());LQC.a.push({id:Date.now(),lat,lng,d,m:($('lqcM').value||'').trim().slice(0,80),rep:false,blk:lqcBlk(lat,lng)});lqcSave();$('lqcLL').value='';$('lqcM').value='';LQ.rkKey='';lqcRender()}
 function lqcMarks(g){LQC.a.forEach(c=>L.marker([c.lat,c.lng],{pane:'leak',icon:L.divIcon({className:'',html:`<div class="lqrk" style="background:${c.rep?'#64748b':'#059669'};width:20px;height:20px;line-height:20px">✓</div>`,iconSize:[24,24],iconAnchor:[12,12]})}).bindTooltip(`✅ 누수 확인 ${esc(c.d)}${c.rep?' · 수리 완료':' · 수리 전'}${c.m?' · '+esc(c.m):''}`).addTo(g))}
@@ -18420,7 +18436,7 @@ function lqBvShow(nm){const info=$('lqCand');lqClear();const r=lqBvCalc(nm);LQ.b
 lqBvSee(`🔴 ${nm} 경계밸브 추적: 기준보다 높은 지점 ${ab.length}곳${ab.length&&C.length?' · 1위 '+C[0].nm:''}`);
  const xb=$('lqBvXl');if(xb)xb.onclick=()=>xlsxSave([['지점',S.map(s=>({'소블록':nm,'지점':s.k,'대장G.L':isFinite(s.gl)?s.gl:'','모델표고':+f2(s.ze),'수압m':+f2(s.pm),'동수두m':+f2(s.hm),'넘침m':+f2(s.ex),'기준':r.ref.replace(/<[^>]+>/g,'')}))],['경계밸브 후보',C.map((c,j)=>({'순위':j+1,'이름':c.nm,'시설물':c.fac||'','건너편':c.to||'','관경':c.dia??'','모델상태':c.st||'','시설물상태':c.fst||'','가까운이상지점':c.near>=0?S[c.near].k:'','거리m':c.near>=0?Math.round(c.nd):'','혐의':c.p}))]],`경계밸브추적_${nm}_${fmtD(Date.now())}.xlsx`)}
 /* ---- 화면: 표 ---- */
-function lqBlkOpts(){const s=$('lqBlk');if(!s)return;const v=s.value||LQ.sel,ns=lqBlkNames(),pb=new Set(LQ.prep?LQ.prep.blocks.map(b=>b.name):[]);s.innerHTML='<option value="">— 소블록 고르기 —</option>'+ns.map(n=>`<option value="${esc(n)}">${esc(n)}${pb.has(n)?' 🧮':''}${LQ.data.has(n)?' 📈':''}</option>`).join('');if(ns.includes(v))s.value=v}
+function lqBlkOpts(){const s=$('lqBlk');if(!s)return;const v=s.value||LQ.sel,ns=lqBlkNames(),pb=new Set(lqPBMap()?[...lqPBMap().by.keys()]:[]);s.innerHTML='<option value="">— 소블록 고르기 —</option>'+ns.map(n=>`<option value="${esc(n)}">${esc(n)}${pb.has(n)?' 🧮':''}${LQ.data.has(n)?' 📈':''}</option>`).join('');if(ns.includes(v))s.value=v}
 const lqF=(v,d=1)=>isFinite(v)?(+v).toFixed(d):'-';
 function lqRenderTbl(){const el=$('lqTbl');if(!el)return;if(!LQ.data.size){el.innerHTML='';return}
  const rows=[...LQ.data.keys()].sort((a,b)=>a.localeCompare(b,'ko',{numeric:true})).map(nm=>{const a=lqAnalyze(nm);if(!a)return '';const b=lqPB(nm),ev=a.ev.slice(-3);
@@ -18443,7 +18459,7 @@ function lqActPts(nm,b){const D=LQ.data.get(nm);if(!D||!D.P)return[];const ks=Ob
   o.push({k,i,lat:ll?la:b.lat[i],lng:ll?ln:b.lng[i],src:ll?(x.llSrc||'대장 좌표'):'연결 절점',inl:D.meta&&D.meta.inK===k})});return o}
 function lqActMarks(b,act){const g=lqLayer();if(!g)return;act.forEach(a=>{const nm=lqSnm(a.k);L.marker([a.lat,a.lng],{pane:'leak',icon:L.divIcon({className:'',html:`<div class="lqsn on" style="width:auto;padding:0 5px;white-space:nowrap">${a.inl?'🚰':''}${esc(nm)}</div>`,iconSize:[54,20],iconAnchor:[27,10]})})
   .bindPopup(`<b>🟢 실제 측정 지점 ${esc(nm)}</b>${a.inl?' (유입점)':''}<br>위치: ${esc(a.src)}${a.i>=0?`<br>연결 절점 ${esc(b.ids[a.i])} · 표고 ${lqF(b.elev[a.i])}m<br>모델 수압 ${LQ.prep.hours.map(h=>b.p0&&b.p0[h]?`${h}시 ${lqF(b.p0[h][a.i])}m`:'').filter(Boolean).join(' · ')}`:'<br>⚠ 절점 연결 없음(위치 계산에서 빠짐)'}`).addTo(g)})}
-function lqShowRec(){const nm=$('lqBlk').value,b=lqPB(nm),k=+$('lqK').value||6,info=$('lqCand');if(!b){info.innerHTML=`<p class="hint c-am">${nm?esc(nm)+'은(는) 준비 파일에 없습니다.':'소블록을 고르세요.'} 준비 파일에 있는 소블록에는 🧮 표시가 있습니다.</p>`;return}
+function lqShowRec(){const nm=$('lqBlk').value,b=lqPB(nm),k=+$('lqK').value||6,info=$('lqCand');if(!b){info.innerHTML=`<p class="hint c-am">${nm?esc(nm)+'은(는) 준비 파일에 없습니다.'+lqPBWhy(nm):'소블록을 고르세요.'} 준비 파일에 있는 소블록에는 🧮 표시가 있습니다.</p>`;return}
  const F=lqFixedIdx(nm,b);if(F.length||lqHyd(b).n||(b.inlet&&b.inlet.length)){lqShowRecFixed(nm,b,F,k);return}LQ.recFix=null;
  lqClear();lqSensorMarks(b,k,null);if(map)map.fitBounds(L.latLngBounds(b.rec.slice(0,k).map(r=>[b.lat[r.i],b.lng[r.i]])).pad(.4));
  const er=LQ.prep.hours.map(h=>{const e=(b.err[h]||{})[k];return e?`${h}시 중앙값 ${e[0]}m·평균 ${e[1]}m`:''}).filter(Boolean).join(' / ');
