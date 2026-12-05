@@ -14497,8 +14497,10 @@ const pedGs=f=>f._gs||(f._gs=geoSig(f.geometry));
 const pedBy=()=>(typeof SH!=='undefined'&&SH.cfg&&SH.cfg.by)||'';
 const pedLive=()=>PED.recs.filter(r=>!r.rv);
 function pedLen(g){let L=0;lineParts(g).forEach(p=>{for(let k=1;k<p.length;k++){const a=toM(p[k-1][0],p[k-1][1]),b=toM(p[k][0],p[k][1]);L+=Math.hypot(b[0]-a[0],b[1]-a[1])}});return L}
-async function pedLoad(){if(PED.loaded)return;PED.loaded=true;let v=null;try{v=await IDB.get('pedit')}catch(_){}
- if(v&&Array.isArray(v.hop))PED.hop=v.hop;if(v&&Array.isArray(v.recs)){PED.recs=v.recs;PED.at=v.at||0;PED.sv=v.sv||0;PED.dirty=!!v.dirty}}
+/* 여러 곳(관로 복원·변경 기록·백업…)이 동시에 불러도 IDB를 다 읽을 때까지 함께 기다림.
+   (예전: 먼저 부른 쪽이 loaded=true만 세우고 읽는 중이면 뒤에 부른 관로 복원이 빈 수정 목록으로 지도를 그려 현장 수정이 안 보였음 — 새로고침하면 나옴) */
+function pedLoad(){if(PED.lp)return PED.lp;PED.loaded=true;return PED.lp=(async()=>{let v=null;try{v=await IDB.get('pedit')}catch(_){}
+ if(v&&Array.isArray(v.hop))PED.hop=v.hop;if(v&&Array.isArray(v.recs)){PED.recs=v.recs;PED.at=v.at||0;PED.sv=v.sv||0;PED.dirty=!!v.dirty}})()}
 async function pedStore(){try{await IDB.set('pedit',{v:1,at:PED.at,sv:PED.sv,dirty:PED.dirty,recs:PED.recs,hop:PED.hop||[]});stoKeep()}catch(e){feMsg('<span class="c-rd">관로 수정 저장 실패: '+esc((e&&e.message)||e)+'</span>')}}
 /* 이 기기에서 고친 뒤 저장 (+ 자동 동기화가 켜져 있으면 20초 뒤 받기 → 올리기) */
 async function pedSave(){PED.at=Date.now();PED.dirty=true;await pedStore();pedInfo();
