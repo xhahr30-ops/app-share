@@ -2726,7 +2726,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v47 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v48 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -4436,6 +4436,41 @@ const add=()=>{const q=pop.querySelector('.qe'),p=S.pop;if(!q||!p||!S.net||q.que
   batchApply('n',ids,'blk','=',v);try{requestDraw()}catch(e){}};
  d.querySelector('#qeBlkGo').onclick=ap;d.querySelector('#qeBlk').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();ap()}}};
 const ob=new MutationObserver(()=>{try{add()}catch(e){console.error(e)}});ob.observe(pop,{childList:true,subtree:true});
+})()}catch(e){console.error(e)}
+/* ════ v48: 관로 말풍선 빠른 편집에 상류·하류(시점·종점) 절점 번호 — 📍 그 절점으로 가기 · 번호 고치면 관로 끝을 그 절점에 다시 붙임 ════ */
+try{(()=>{
+const pop=$('pop');if(!pop)throw new Error('말풍선이 없습니다');
+const ends=l=>{const R=S.res;let q=null;try{if(R)q=R.Q[S.k][l.i-1]}catch(e){}const rev=q!=null&&q<-1e-3;
+ return{lab:q!=null&&Math.abs(q)>1e-3?['상류','하류']:['시점','종점'],rev,ix:rev?[l.n2,l.n1]:[l.n1,l.n2],q}};
+const goNode=ni=>{const n=S.net.nodes[ni];if(!n)return;focusEl('n',ni);S.pop={t:'n',i:ni,x:n.x,y:n.y};renderPop();requestDraw()};
+const relink=(li,j,v)=>{const l=S.net.links[li],N=S.net.nodes,p=S.prj,E=ends(l);v=String(v||'').trim();
+ const cur=N[E.ix[j]-1].id;if(!v||v===cur)return;const ni=nidx(v);if(!ni){toast(`'${v}' 절점이 모델에 없습니다.`);return}
+ const oth=E.ix[1-j];if(ni===oth){toast('두 끝이 같은 절점이 됩니다. 다른 절점 번호를 넣어 주세요.');return}
+ const old=E.ix[j],isN1=old===l.n1,n1=isN1?ni:l.n1,n2=isN1?l.n2:ni;
+ if(S.net.links.some(o=>o!==l&&((o.n1===n1&&o.n2===n2)||(o.n1===n2&&o.n2===n1)))&&!confirm('그 두 절점 사이에 이미 다른 관로가 있습니다. 그래도 붙일까요?'))return;
+ const A=N[n1-1],B=N[n2-1],xs=[A.x,...l.vs.map(q=>q[0]),B.x],ys=[A.y,...l.vs.map(q=>q[1]),B.y],len=polyLen(xs,ys),u=S.net.u;
+ const oldN=N[old-1],orphan=oldN.type===0&&!S.net.links.some(o=>o!==l&&(o.n1===old||o.n2===old))&&!(oldN.base>0);
+ snapUndo(l.id+' 끝 절점 바꿈');p.setLinkNodes(l.i,n1,n2);
+ let lm='';if(l.type<=1&&len>0.05){try{p.setLinkValue(l.i,1,len/u.lf);lm=` · 연장 ${fmt(l.len,1)} → ${fmt(len,1)} m`}catch(e){}}
+ let dm='';if(orphan){try{p.deleteNode(old,0);dm=` · 혼자 남은 절점 ${oldN.id} 지움`}catch(e){}}
+ afterStruct(`${l.id} ${E.lab[j]} 절점 ${cur} → ${v}${lm}${dm}`,l.id,'l');
+ const i2=S.net.links.findIndex(o=>o.id===l.id);if(i2>=0){const a=S.net.nodes[S.net.links[i2].n1-1],b=S.net.nodes[S.net.links[i2].n2-1];S.pop={t:'l',i:i2,x:(a.x+b.x)/2,y:(a.y+b.y)/2};renderPop()}
+ requestDraw();toast(`${l.id}의 ${E.lab[j]} 끝을 ${v} 절점에 붙였습니다${lm}${dm}. 해석을 다시 실행하세요. (↶ 되돌리기 가능)`,5000)};
+const add=()=>{const q=pop.querySelector('.qe'),pp=S.pop;if(!q||!pp||pp.t!=='l'||!S.net||q.querySelector('#qeEnd0'))return;
+ const l=S.net.links[pp.i];if(!l)return;const E=ends(l),N=S.net.nodes,ids=E.ix.map(x=>N[x-1].id),ni=E.ix.map(x=>x-1);
+ const d=document.createElement('div');d.className='qe-ends';d.style.cssText='margin:2px 0 6px';
+ const row=j=>`<div class="qe-r" style="margin-top:3px"><span title="${E.lab[0]==='상류'?'지금 시각 유량 방향 기준':'유량 결과가 없거나 0이라 INP 시점·종점 기준'}">${E.lab[j]} 절점</span><span><input id="qeEnd${j}" list="qeEndL" value="${esc(ids[j])}" class="qe-i" style="width:76px" title="다른 절점 번호를 넣고 붙이기를 누르면 이 관로 끝을 그 절점으로 옮겨 붙입니다"><button type="button" class="qe-b" data-eg="${j}" title="${esc(ids[j])} 절점으로 가기">📍</button><button type="button" class="qe-b" data-es="${j}" title="넣은 절점에 이 관로 끝을 다시 붙입니다">붙이기</button></span></div>`;
+ d.innerHTML=row(0)+row(1)+(l.n1===l.n2?'':'')+`<datalist id="qeEndL"></datalist>`;
+ const h=q.querySelector('h6');(h?h:q.firstElementChild).after(d);
+ d.addEventListener('click',e=>{const g=e.target.closest('[data-eg]'),s=e.target.closest('[data-es]');
+  if(g){e.preventDefault();const j=+g.dataset.eg,v=d.querySelector('#qeEnd'+j).value.trim(),k=nidx(v);goNode(k&&v!==ids[j]?k-1:ni[j])}
+  else if(s){e.preventDefault();const j=+s.dataset.es;relink(pp.i,j,d.querySelector('#qeEnd'+j).value)}});
+ d.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.id&&/^qeEnd/.test(t.id)){e.preventDefault();e.stopPropagation();relink(pp.i,+t.id.slice(5),t.value)}});
+ // 번호를 칠 때 가까운 절점 후보(이 관로 끝에서 가까운 순 20개)
+ d.addEventListener('focusin',e=>{const t=e.target;if(!t.id||!/^qeEnd/.test(t.id))return;const j=+t.id.slice(5),o=N[ni[j]];const c=N.map((n,i)=>[i,Math.hypot(n.x-o.x,n.y-o.y)]).sort((a,b)=>a[1]-b[1]).slice(0,20);
+  d.querySelector('#qeEndL').innerHTML=c.map(([i,dd])=>`<option value="${esc(N[i].id)}">${fmt(dd*geoK(),1)} m</option>`).join('')})};
+const ob=new MutationObserver(()=>{try{add()}catch(e){console.error(e)}});ob.observe(pop,{childList:true,subtree:true});
+window.__gw48={ends,relink,goNode,open:(li,x,y)=>{const l=S.net.links[li],a=S.net.nodes[l.n1-1],b=S.net.nodes[l.n2-1];S.sel={t:'l',i:li};S.pop={t:'l',i:li,x:x??(a.x+b.x)/2,y:y??(a.y+b.y)/2};renderPop();refreshSel()}};
 })()}catch(e){console.error(e)}
 /* ════ v23: INP 만들기(안 B) — 단계 안내 · 시설 입력표(엑셀) · 수정 대장 · 운전 규칙 표 · 블록 패턴 ════ */
 try{(()=>{
