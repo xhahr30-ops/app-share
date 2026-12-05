@@ -6475,14 +6475,27 @@ function prep(){if(!S.net)return;if(S.net.links.length&&!S.net.links[0].xs)drawS
 function tagIdx(){const m=new Map();if(!S.tags||!S.net)return m;const live=new Set(S.net.links.map(l=>l.id));S.tags.l.forEach((o,id)=>{if(!live.has(id)||!o)return;const k=String(o.pipe||o.sply||o.trans||'').trim();if(!k)return;let a=m.get(k);if(!a)m.set(k,a=[]);a.push(id)});return m}
 const linkIx=()=>new Map(S.net.links.map((l,i)=>[l.id,i]));
 function xyOf(P,c){let r=null;try{r=P.fromLL(+c[0],+c[1])}catch(e){}return r&&isFinite(r[0])&&isFinite(r[1])?r:null}
-function endOf(x,y,tol){const N=S.net.nodes,K=geoK();let bi=-1,bd=tol/K;for(let i=0;i<N.length;i++){const n=N[i],dx=Math.abs(n.x-x);if(dx>=bd)continue;const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;bi=i}}
- if(bi>=0)return{t:'n',ni:bi,d:bd*K};const s=nearSeg(x,y,tol,li=>S.net.links[li].type<=1);return s?{t:'l',li:s.li,d:s.d,px:s.px,py:s.py}:{t:'f'}}
+function endOf(x,y,tol,skipN,skipL){const N=S.net.nodes,K=geoK();let bi=-1,bd=tol/K;for(let i=0;i<N.length;i++){const n=N[i],dx=Math.abs(n.x-x);if(dx>=bd||(skipN&&skipN.has(i)))continue;const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;bi=i}}
+ const s=nearSeg(x,y,tol,li=>S.net.links[li].type<=1&&!(skipL&&skipL.has(S.net.links[li].id))),dn=bi>=0?bd*K:1/0;
+ if(bi>=0&&(dn<=0.5||!s||dn<=s.d+0.3))return{t:'n',ni:bi,d:dn};return s?{t:'l',li:s.li,d:s.d,px:s.px,py:s.py}:{t:'f'}}
 const tagSet=(id,o)=>{if(!S.tags)S.tags={n:new Map(),l:new Map()};const t=Object.assign({},S.tags.l.get(id)||{});Object.keys(o).forEach(k=>{if(o[k]==null||o[k]==='')return;t[k]=String(o[k])});S.tags.l.set(id,t);M.TD.add(id)};
+/* 물길주소 모양(g)과 모델 관로(MG…)의 끝·꼭짓점 비교: 끝이 0.5m 넘게 다르거나 연장이 1m 넘게 다르면 다시 맞춤 */
+function reshapeOf(L,g,P){const xy=g.map(p=>xyOf(P,p));if(xy.length<2||!xy.every(Boolean))return null;const N=S.net.nodes,K=geoK(),a=N[L.n1-1],b=N[L.n2-1],e0=xy[0],e1=xy[xy.length-1];
+ const h=(n,q)=>Math.hypot(n.x-q[0],n.y-q[1])*K,d1=h(a,e0)+h(b,e1),d2=h(a,e1)+h(b,e0),pts=d2<d1?xy.slice().reverse():xy,da=h(a,pts[0]),db=h(b,pts[pts.length-1]);
+ const len=polyLen(pts.map(q=>q[0]),pts.map(q=>q[1])),mv=[endMove(L,0,pts[0]),endMove(L,1,pts[pts.length-1])];if(!mv[0]&&!mv[1]&&Math.abs(len-L.len)<=1)return null;
+ return{id:L.id,xy:pts,da,db,len,msg:(mv[0]||mv[1]?`끝 ${fmt(Math.max(mv[0]?da:0,mv[1]?db:0),1)}m 옮김 · `:'')+`연장 ${fmt(L.len,1)}→${fmt(len,1)}m`}}
+/* 끝 j를 실제 점 P0로 옮겨야 하나: 다른 절점이 더 맞거나, 다른 관로 위가 0.3m 넘게 더 가깝거나, 혼자 달린 관말이면 */
+function endMove(l,j,P0){const K=geoK(),cur=j?l.n2:l.n1,oth=j?l.n1:l.n2,cn=S.net.nodes[cur-1],dc=Math.hypot(cn.x-P0[0],cn.y-P0[1])*K;if(dc<=0.5)return null;
+ const e=endOf(P0[0],P0[1],M.tol,new Set([oth-1]),new Set([l.id]));if(e.t==='n')return e.ni===cur-1?null:e;if(e.t==='l')return e.d+0.3<dc?e:null;
+ return S.net.links.some(o=>o.id!==l.id&&(o.n1===cur||o.n2===cur))?null:{t:'f'}}
 /* 한 줄 판정: c = 물길주소에서 온 변경 하나 */
 function evalRow(c,P,tix,li,tol){const r={c,on:true,st:'go',why:'',ids:[],bef:'',aft:'',kind:c.sel?'sel':c.t};
  const tmpIds=c.tmp&&tix.get(c.tmp)?tix.get(c.tmp):(c.sel&&c.k&&tix.get(c.k))?tix.get(c.k):[];
  if((c.t==='add'||c.t==='split')&&tmpIds.length){const L=S.net.links[li.get(tmpIds[0])];const c2={...c,t:'mod',k:c.tmp&&tix.get(c.tmp)?c.tmp:c.k,chD:c.dia?1:0,chM:!c.sel&&(c.mat||c.yr)?1:0,chY:0,g:null};
-  const q=evalRow(c2,P,tix,li,tol);q.c=c;q.kind=c.sel?'sel':c.t;if(q.st==='same'){q.st='done';q.why='이미 모델에 있음 ('+(c2.k)+')'}else q.why='이미 모델에 있음 → 값만 맞춤'+(q.why?' · '+q.why:'');return q}
+  const q=evalRow(c2,P,tix,li,tol);q.c=c;q.kind=c.sel?'sel':c.t;
+  const rsh=c.g&&tmpIds.length===1&&/^MG/.test(tmpIds[0])?reshapeOf(L,c.g,P):null;
+  if(rsh){q.reshape=rsh;q.st='go';q.on=true;q.why='이미 모델에 있음 → 끝 위치·모양을 실제 관망에 맞춤 ('+rsh.msg+')'+(q.bef&&q.bef!==q.aft?' · 관경도':'');return q}
+  if(q.st==='same'){q.st='done';q.why='이미 모델에 있음 ('+(c2.k)+')'}else q.why='이미 모델에 있음 → 값만 맞춤'+(q.why?' · '+q.why:'');return q}
  if(c.t==='mod'||c.t==='del'||c.t==='geo'){const ids=tix.get(c.k)||[];r.ids=ids;if(!ids.length){r.st='miss';r.on=false;r.why='모델에 이 관리번호 관로가 없음';return r}
   const L=S.net.links[li.get(ids[0])];
   if(c.t==='del'){r.bef=L.init===0?'닫힘':'열림';r.aft='닫힘 (폐관)';if(ids.every(id=>S.net.links[li.get(id)].init===0)){r.st='same';r.on=false;r.why='이미 닫혀 있음'}}
@@ -6540,6 +6553,16 @@ async function apply(){const rs=(M.rows||[]).filter(r=>r.on&&r.st==='go');if(!rs
    let best=null,bd=1/0;S.net.links.forEach(l=>{if(l.n1!==xi&&l.n2!==xi)return;const o=S.net.nodes[(l.n1===xi?l.n2:l.n1)-1],d=Math.hypot(o.x-last[0],o.y-last[1]);if(d<bd){bd=d;best=l}});
    if(!best)throw new Error('나눈 쪽 관로를 찾지 못함');const k=lidx(best.id);if(c.dia)p.setLinkValue(k,0,c.dia/u.df);if(c.mat||c.yr)p.setLinkValue(k,2,cEst(c.mat||c.mr,c.yr,best.c));
    S.tags.l.set(best.id,Object.assign({},S.tags.l.get(best.id)||{}));tagSet(best.id,{pipe:c.tmp||c.k||'',kind:c.mat||'',inst_ymd:c.yr||''});ok++}catch(e){bad.push((c.tmp||c.pk)+': '+(e.message||e))}}
+  // ④ 이미 넣은 MG 관로: 끝을 실제 자리로 다시 붙이고 꼭짓점·연장 맞춤
+  for(const r of rs){if(!r.reshape)continue;const R=r.reshape;try{for(let j=0;j<2;j++){fresh();const li0=lidx(R.id);if(!li0)throw new Error('관로가 없음');const l=S.net.links[li0-1],P0=j?R.xy[R.xy.length-1]:R.xy[0],cur=j?l.n2:l.n1,oth=j?l.n1:l.n2,cn=S.net.nodes[cur-1];
+    const e=endMove(l,j,P0);if(!e)continue;let nid;
+    if(e.t==='n')nid=S.net.nodes[e.ni].id;else if(e.t==='l'){const q=splitPipe(e.li,e.px,e.py,null);if(!q)throw new Error('붙일 관로를 나누지 못함');nid=q.X;fresh()}
+    else{p.setCoordinates(cur,P0[0],P0[1]);continue}
+    const l2=S.net.links[lidx(R.id)-1],old=j?l2.n2:l2.n1,oldN=S.net.nodes[old-1],ni=nidx(nid);if(ni===old)continue;
+    p.setLinkNodes(l2.i,j?l2.n1:ni,j?ni:l2.n2);
+    if(oldN.type===0&&!(oldN.base>0)&&!S.net.links.some(o=>o.id!==R.id&&(o.n1===old||o.n2===old)))try{p.deleteNode(old,0)}catch(_){}}
+   fresh();const k=lidx(R.id),l3=S.net.links[k-1],fwd=Math.hypot(S.net.nodes[l3.n1-1].x-R.xy[0][0],S.net.nodes[l3.n1-1].y-R.xy[0][1])<=Math.hypot(S.net.nodes[l3.n2-1].x-R.xy[0][0],S.net.nodes[l3.n2-1].y-R.xy[0][1]),vx=(fwd?R.xy:R.xy.slice().reverse()).slice(1,-1);
+   try{p.setVertices(k,vx.map(q=>q[0]),vx.map(q=>q[1]))}catch(_){}p.setLinkValue(k,1,Math.max(R.len,0.1)/u.lf);ok++}catch(e){bad.push((r.c.k||R.id)+': 모양 맞춤 '+(e.message||e))}}
   // ③ 추가 관로: 끝을 붙이고(절점 → 관로 나눔 → 새 절점) 관로 넣기. 두 끝이 다 떨어진 것은 다른 추가 관로가 먼저 들어간 뒤 다시 시도(여러 바퀴)
   const addOne=r=>{const c=r.c;fresh();const xy=r.xy,P2=[xy[0],xy[xy.length-1]],nid=[null,null];
    const E=P2.map(q=>endOf(q[0],q[1],tol));if(E[0].t==='f'&&E[1].t==='f')return false;
