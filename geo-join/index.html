@@ -1503,6 +1503,7 @@ html.gwOn header,html.gwOn main.dash,html.gwOn #sideTab{display:none!important}
 #gwLay td:first-child{width:26px;text-align:center}#gwLay td.n{text-align:right;color:var(--gw-tx2);font-size:11px;font-variant-numeric:tabular-nums}
 #gwLay tr.g td{background:var(--gw-ch2);color:var(--gw-tx2);font-size:11px;font-weight:600}
 #gwLay tr.dis td{color:var(--gw-tx2);opacity:.6}
+#gwLay tr.emp td{padding:6px 8px;background:transparent}.gwl-emp{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1.5px solid #f59e0b;border-radius:10px;background:#fffbeb;color:#78350f;font-size:12px;line-height:1.5;white-space:normal}.gwl-emp>b{font-size:13px;color:#92400e}html.dark .gwl-emp{background:#422006;color:#fde68a;border-color:#d97706}html.dark .gwl-emp>b{color:#fcd34d}.gwl-emp .gwl-bb{margin-top:2px}
 #gwLay label{display:flex;align-items:center;gap:6px;cursor:pointer}
 #gwLay input{width:14px;height:14px;margin:0;accent-color:var(--gw-ac)}
 .gwl-s{display:inline-block;width:16px;height:10px;border-radius:2px;flex:none}
@@ -2809,11 +2810,17 @@ function layMw(){const C=F('mwCnt'),S=G('MW_ST'),K=G('MW_SK'),U=G('UI')||{};if(!
  return `<div class="tip">📷 민원 원인 (📒 대장 · 체크 = 지도에 보이기)</div>`+K.filter(k=>C.get(k)).map(k=>{const off=h.includes(k);return `<label class="gwl-ck${off?' off':''}"><input type="checkbox" data-mws="${k}"${off?'':' checked'}><i style="flex:none;display:inline-block;width:11px;height:11px;border-radius:50%;background:${S[k].c};border:1px solid #fff;box-shadow:0 0 0 1px #0003"></i><span class="nm">${escH(S[k].n)}</span><small>${C.get(k).toLocaleString()}장</small></label>`}).join('')}
 function layTs(){const C=F('tsCnt'),S=G('TS_ST'),K=G('TS_SK'),U=G('UI')||{};if(!C||!C.size||!S)return'';const h=U.tsHid||[];
  return `<div class="tip">⭐ 누수탐사 상태 (체크 = 지도에 보이기)</div>`+K.filter(k=>C.get(k)).map(k=>{const off=h.includes(k);return `<label class="gwl-ck${off?' off':''}"><input type="checkbox" data-tss="${k}"${off?'':' checked'}>${F('tsStar',S[k].c,'gwl-y')||''}<span class="nm">${escH(S[k].n)}</span><small>${C.get(k).toLocaleString()}장</small></label>`}).join('')}
+/* 2026-12-05 폰 레이어 창 전부 0개·회색 신고: 체크 고장이 아니라 이 기기에 기준자료(소블록·관로·시설물)가 하나도 없을 때.
+   맨 위에 까닭과 ⬇️ 공유 서버에서 받기 · 📂 백업 불러오기 단추를 보여 줌 (공유 키 없으면 넣는 곳 안내) */
+function layEmpty(){try{const p=G('poly'),P=G('PIPE'),f=G('FAC');if((p&&p.features&&p.features.length)||(P&&P.feats&&P.feats.length)||(f&&f.feats&&f.feats.length))return 0;const sh=G('SH');return sh&&sh.on&&sh.on()?(G('REF')&&G('REF').busy?3:1):2}catch(_){return 0}}
+function layEmptyH(e){if(!e)return'';
+ const t=e===3?'⬇️ 공유 서버에서 기준자료를 받는 중입니다… 다 받으면 레이어가 켜집니다.':e===1?'공유 서버에서 받지 못했거나 아직 받기 전입니다. 아래 <b>⬇️ 지금 받기</b>를 눌러 주세요.':'이 기기에 <b>공유 키</b>가 없어 공유 서버에서 자료를 못 받았습니다. 관리자에게 받은 공유 키를 넣거나 <b>💾 백업 파일</b>을 불러오세요.';
+ return `<tr class="emp"><td colspan="3"><div class="gwl-emp"><b>⚠️ 이 기기에 지도 자료가 없습니다</b><span>소블록·관로·시설물이 0개라 레이어를 켤 수 없습니다. ${t}</span><div class="gwl-bb">${e===2?'<button type="button" data-lemp="key">🔑 공유 키 넣기</button>':`<button type="button" data-lemp="get"${e===3?' disabled':''}>⬇️ 지금 받기</button>`}<button type="button" data-lemp="bk">📂 백업 불러오기</button></div></div></td></tr>`}
 function layRender(){const tb=$('gwLayB');if(!tb||$('gwLay').hidden)return;
  const rows=LAY.filter(r=>r.g||!window.FEAT||!FEAT.layOk||FEAT.layOk(r.k)).map(r=>{if(r.g)return{g:r.g};/* 관리자가 끈 기능의 레이어 항목은 뺌 */let c=null,on=false,ok=true;try{c=r.c();on=r.on();ok=r.ok?r.ok():(c==null||c>0)}catch(_){ok=false}
   const z2=r.k==='p2'&&!ok;if(z2)ok=true;/* 최근 관로 0개: 흐리게 막지 않고 누르면 받기 안내 */const can=LX_K.has(r.k)&&ok,sub=can&&LX.has(r.k)?laySub(r.k):'';return{r,c,on,ok,can,sub,sym:laySym(r.k),z2}});
- const key=JSON.stringify(rows.map(x=>x.g||[x.r.k,x.c,x.on,x.ok,x.can,LX.has(x.r.k),x.sub,x.sym]));if(key===layKey)return;layKey=key;
- tb.innerHTML=rows.map(x=>x.g?`<tr class="g"><td colspan="3">${x.g}</td></tr>`:`<tr class="${x.ok&&!x.z2?'':'dis'}"><td><input type="checkbox" data-l="${x.r.k}" ${x.on&&x.ok?'checked':''} ${x.ok?'':'disabled'} aria-label="${x.r.n}"></td><td class="sy"><button type="button" class="gwl-x" data-x="${x.r.k}" ${x.can?'':'hidden'} title="항목별 범례 ${LX.has(x.r.k)?'접기':'펼치기'}" aria-expanded="${LX.has(x.r.k)}">${LX.has(x.r.k)?'▾':'▸'}</button><label>${x.sym}${x.r.n}</label></td><td class="n">${x.c==null?'':num(x.c)}</td></tr>`+(x.sub?`<tr class="sub"><td colspan="3"><div class="gwl-lg">${x.sub}</div></td></tr>`:'')).join('');
+ const emp=layEmpty(),key=JSON.stringify([emp].concat(rows.map(x=>x.g||[x.r.k,x.c,x.on,x.ok,x.can,LX.has(x.r.k),x.sub,x.sym])));if(key===layKey)return;layKey=key;
+ tb.innerHTML=layEmptyH(emp)+rows.map(x=>x.g?`<tr class="g"><td colspan="3">${x.g}</td></tr>`:`<tr class="${x.ok&&!x.z2?'':'dis'}"><td><input type="checkbox" data-l="${x.r.k}" ${x.on&&x.ok?'checked':''} ${x.ok?'':'disabled'} aria-label="${x.r.n}"></td><td class="sy"><button type="button" class="gwl-x" data-x="${x.r.k}" ${x.can?'':'hidden'} title="항목별 범례 ${LX.has(x.r.k)?'접기':'펼치기'}" aria-expanded="${LX.has(x.r.k)}">${LX.has(x.r.k)?'▾':'▸'}</button><label>${x.sym}${x.r.n}</label></td><td class="n">${x.c==null?'':num(x.c)}</td></tr>`+(x.sub?`<tr class="sub"><td colspan="3"><div class="gwl-lg">${x.sub}</div></td></tr>`:'')).join('');
  layFill(tb)}
 /* 시설물 목록: 설정 창과 같은 함수(facKindsUi)로 그리고, 바꾸면 설정 창·레이어 창 둘 다 다시 그림 */
 function layFill(tb){tb.querySelectorAll('.gwl-fk').forEach(el=>{F('facKindsUi',el);el.classList.add('fkinds');el.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'))})}
@@ -2825,6 +2832,10 @@ $('gwLayB').addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.data
 $('gwLayB').addEventListener('click',e=>{if(!e.target.closest('button[data-lblm]'))return;e.preventDefault();e.stopPropagation();const m=G('LBLM');if(m&&m.open)m.open()},true);
 $('gwLayB').addEventListener('click',e=>{const b=e.target.closest('button[data-rpw]');if(!b)return;e.preventDefault();e.stopPropagation();F('rpWStep',+b.dataset.rpw);layKey='';setTimeout(layRender,40)},true);
 $('gwLayB').addEventListener('click',e=>{const b=e.target.closest('button[data-psz]');if(!b)return;e.preventDefault();e.stopPropagation();const k=b.dataset.psz;if(k==='0'){const u=G('UI');if(u){u.phKs=undefined}F('phSzSet','L',1);F('phSzSet','*',1)}else F('phSzStep',k,+b.dataset.d);layKey='';setTimeout(layRender,40)},true);
+$('gwLayB').addEventListener('click',e=>{const b=e.target.closest('button[data-lemp]');if(!b)return;e.preventDefault();e.stopPropagation();const k=b.dataset.lemp;
+ if(k==='bk')clk('bkLoad');
+ else if(k==='get'){b.disabled=true;Promise.resolve(F('refChipGo',b)).finally(()=>{layKey='';layRender()});setTimeout(()=>{layKey='';layRender()},400)}
+ else{/* 📭 복구 카드(rcvCard)와 같은 방법: 키만 묻고 바로 받기 */const ki=$('shKey'),v=prompt('관리자에게 받은 공유 키를 넣으세요.',ki&&ki.value||'');if(!v||!v.trim()||!ki)return;ki.value=v.trim();ki.dispatchEvent(new Event('change'));const r=$('shRefDn');if(r)r.click();setTimeout(()=>{layKey='';layRender()},400)}},true);
 $('gwLayB').addEventListener('click',e=>{const b=e.target.closest('button[data-p2get]');if(!b)return;e.preventDefault();e.stopPropagation();F('p2Fetch',()=>{layKey='';layRender()});layKey='';setTimeout(layRender,40)},true);
 $('gwLayB').addEventListener('click',e=>{const b=e.target.closest('button[data-mka],button[data-mkw]');if(!b)return;e.preventDefault();e.stopPropagation();if(b.dataset.mkw!=null)F('mkGrpOpen');else F('mkGrpAll',b.dataset.mka==='1');layKey='';setTimeout(layRender,40)},true);
 $('gwLayB').addEventListener('click',e=>{const b=e.target.closest('.gwl-bb button[data-ba]');if(!b)return;F('blkHidSet',F('blkNames')||[],b.dataset.ba==='1');layKey='';setTimeout(layRender,40)});
@@ -18451,7 +18462,11 @@ function lqSparkline(a){const v=a.days.map(x=>x.mnf),f=v.filter(isFinite);if(f.l
 /* 2026-12-04 '누수·민원 아이콘 선택 안 됨': 누수 예측 칸(캔버스)이 640으로 사진 아이콘(markerPane 600) 위를 통째로 덮어 누르기를 먹던 것 → 595(사진 아이콘 바로 아래, 시설물·관로보다는 위). 원·수압계 표시는 그대로 누를 수 있음 */
 function lqLayer(){if(!map)return null;if(!LQ.L){if(!map.getPane('leak')){const p=map.createPane('leak');p.style.zIndex=595}LQ.L=L.layerGroup().addTo(map);LQ.cv=L.canvas({pane:'leak',padding:.3})}else if(!map.hasLayer(LQ.L))LQ.L.addTo(map);return LQ.L}
 function lqClear(){if(LQ.L)LQ.L.clearLayers()}
-function lqSensorMarks(b,k,inst,list){const g=lqLayer();if(!g)return;(list||b.rec.slice(0,k)).forEach((r,j)=>{const ok=r.fixed||(inst&&inst.has(r.i));L.marker([b.lat[r.i],b.lng[r.i]],{pane:'leak',icon:L.divIcon({className:'',html:`<div class="lqsn${ok?' on':''}">${esc(r.name)}</div>`,iconSize:[30,20],iconAnchor:[15,10]})})
+/* 2026-12-05 사용자 '위성지도 브이월드 지도 활용': 수압계 추천 자리를 처음 찍을 때 배경을 브이월드 위성으로 바꿈(인증키가 있을 때만, 배경 끔이면 그대로).
+   한 번만 바꾸므로 뒤에 레이어 메뉴에서 다른 배경을 고르면 그대로 둠. 보고서 삽도(mapShotBase)도 화면 배경을 쓰므로 같이 위성이 됨 */
+function lqSatBase(){if(LQ._sat||!map||!lyrCtl)return;const sat=vwL&&vwL[1];if(!sat||(typeof BG==='object'&&BG.off))return;LQ._sat=true;if(map.hasLayer(sat))return;
+ try{(lyrCtl._layers||[]).forEach(x=>{if(!x.overlay&&x.layer!==sat&&map.hasLayer(x.layer))map.removeLayer(x.layer)});sat.addTo(map);map.fire('baselayerchange',{layer:sat,name:'브이월드 위성'});if(lyrCtl._update)lyrCtl._update()}catch(_){}}
+function lqSensorMarks(b,k,inst,list){const g=lqLayer();if(!g)return;lqSatBase();(list||b.rec.slice(0,k)).forEach((r,j)=>{const ok=r.fixed||(inst&&inst.has(r.i));L.marker([b.lat[r.i],b.lng[r.i]],{pane:'leak',icon:L.divIcon({className:'',html:`<div class="lqsn${ok?' on':''}">${esc(r.name)}</div>`,iconSize:[30,20],iconAnchor:[15,10]})})
   .bindPopup(`<b>${r.fixed?'🟢 이미 잰 측정 지점':'🔵 수압계 추천 자리'} ${esc(r.name)}</b> (${r.fixed?'고정':'설치 순서 '+(j+1)})<br>절점 ${esc(b.ids[r.i])} · 표고 ${lqF(b.elev[r.i])}m${r.hyd?'<br>'+esc(r.hyd):''}<br>모델 수압 ${LQ.prep.hours.map(h=>`${h}시 ${lqF(b.p0[h][r.i])}m`).join(' · ')}<br><small>${ok?'✅ 1분 자료에 이 수압계가 있음':'1분 자료 머리글을 '+esc(r.name)+'로 쓰면 이 자리로 연결됩니다'}</small>`).addTo(g)})}
 /* 실제 측정 지점(1분 자료·대장 열) 표시 (2026-12-02 YD20 "수압측정지점을 실제 측정지점으로"):
    예전엔 준비 파일 추천 자리 P1~Pk를 그리고 맞는 것만 초록으로 칠해서, 추천 자리가 아닌 실제 지점은 지도·보고서에 안 나옴.
