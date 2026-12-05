@@ -2157,6 +2157,7 @@ html.qzon,html.qzon body{overflow:hidden!important}
   <label class="drop"><input type="file" id="f5" accept=".inp,.txt,.json,.zip"><div class="ic">⛰️</div><b id="eDropT">관망해석 입력 파일(.inp) 또는 결과 파일(.zip)</b><span>.inp: [JUNCTIONS] 표고 + [COORDINATES] 좌표만 읽음 · 결과 파일(.zip/.json): 표고 + 절점 수압 + 관로 유속·유량 · 수요량·수용가 정보는 읽지 않음 · 한 번 올리면 이 PC에 저장</span></label>
   <label class="f">원본 좌표계 <small style="font-weight:400">(파일 [TITLE]에 좌표계가 없을 때 사용)</small><select id="eCrs"><option>EPSG:5187</option><option>EPSG:5186</option><option>EPSG:5185</option><option>EPSG:5179</option><option>EPSG:4326</option></select></label>
   <p class="hint" id="eMsg">올리면 단수구역 캡처의 지반고, 주소 결과표·결과 엑셀의 표고 칸, 블록별 현황의 표고(평균·최저~최고)에 쓰입니다. 표고는 가까운 절점 3개(150m 안)의 거리 가중 평균이며 참고값입니다. 결과 파일을 올리면 수압 색 점, 관로 팝업 유속·유량, 블록별 최저 수압·저압 절점 수, 단수구역 최저 수압도 함께 나옵니다(모델 계산 참고값). 결과는 한 번 올리면 결과 파일을 새로 올릴 때까지 계속 쓰입니다(.inp로 표고만 바꿔도 유지).</p>
+  <div class="sbtns"><button id="mgSendBtn" type="button" class="btn ol" title="🛠 편집으로 고친 관로(관경·재질·교체 완료·폐관·추가·나눔)와 수용가 부과량(관리번호·소블록·좌표·월평균)을 스마트 물길해석 모델로 보냅니다">🌊 고친 관로·부과량 → 물길해석으로 보내기</button></div>
   <div id="ePanel" hidden>
    <label class="f">⛰️ 표고·수압 지도 표시<select id="eShow"><option value="off">숨김 (기본)</option><option value="auto">표시 (줌 15부터)</option><option value="on">항상 표시</option></select></label>
    <label class="f" id="eByL" hidden>점 색 기준<select id="eBy"><option value="z">⛰️ 표고</option><option value="p">💧 최저 수압 (관망해석 결과)</option></select></label>
@@ -2567,6 +2568,7 @@ const TABS=[
  {k:'data',n:'자료',g:[
   {n:'파일 넣기',b:[['uni','open','파일 넣기',1]]},
   {n:'자료 등록 (기준자료)',b:[['win:addr','user','① 주소',1],['win:blk','poly','② 소블록',1],['win:pipe','pipe','②-1 관로',1],['win:p2','pipe','②-1b 관로(별도)',1],['win:fac','valve','②-2 시설물',1],['win:elev','mnt','②-3 표고·수압',1],['win:leak','leak','②-4 누수 예측',1]]},
+  {n:'물길해석',b:[['mgSend','up','고친 관로·부과량 보내기',1]]},
   {n:'부과량',b:[['win:bill','bill','부과량 연동',1]]},
   {n:'누수 자료',b:[['lrIn','xls','누수·민원 대장',1]]},
   {n:'변환 · 공간결합',b:[['af','srch','주소찾기 설정',1],['start','bolt','변환 시작',1,'run'],['stop','stop','변환 중지']]}]},
@@ -2647,6 +2649,7 @@ function A(k){const d=k.indexOf(':'),h=d>0?k.slice(0,d):k,v=d>0?k.slice(d+1):'';
   ck:()=>{const a=document.querySelector('[data-ck="'+v+'"]>a');if(a){a.click();return}const f={ref:'refChipGo',up:'upGo',trk:'trkOpen',chg:'chgOpen',help:'hlpOpen'}[v];if(f)F(f,v==='ref'?document.createElement('a'):undefined)},
   tp:()=>{const t=G('TP');if(!t)return;F('tpSetOn',!t.on);msg(!t.on?'👥 팀 탐사 관로 색 끔':'👥 팀 탐사 관로 색 켬 (공유 서버에서 받은 탐사기록 기준)');setTimeout(sync,0)},
   /* 검토 탭: 경계밸브 추적 = ②-4 창 열고 🔴 버튼, 혼탁수 주의 = 레이어 창 '혼탁수 주의 (평소 표시)'와 같은 값 */
+  mgSend:()=>F('mgOpen'),
   lqBv:()=>{if(!(S.win==='leak'&&!$('gwWin').hidden))winOpen('leak');setTimeout(()=>{const b=$('lqBvBtn');if(b){try{b.scrollIntoView({block:'center',behavior:'smooth'})}catch(_){}b.click()}},80)},
   tb:()=>{const t=LAY.find(x=>x.k==='tb');if(!t)return;if(!t.ok()){msg('혼탁수 주의는 ②-1 관로를 먼저 넣어야 합니다');return}const o=!t.on();t.set(o);try{layKey='';layRender()}catch(_){}msg(o?'혼탁수 주의 구간 표시 켬 (관망해석 유속이 있어야 보입니다)':'혼탁수 주의 구간 표시 끔');setTimeout(sync,0)},
   bp:()=>bpOpen(),lo:()=>F('loOpen'),loW:()=>F('loOpen',1),fld:()=>F('fldOpen'),ldv:()=>F('ldvOpen',null,'mw'),lkv:()=>F('ldvOpen',null,'lk'),prl:()=>F('prlOpen'),prlPk:()=>F('prlOpen','pk'),lkPk:()=>F('lkPack',null),ldgPk:()=>F('ldgPack',null),ldgDir:()=>F('lddRun','mw',null),lkDir:()=>F('lddRun','lk',null),ldvChk:()=>{F('ldvOpen',null,'mw');setTimeout(()=>{const d=document.querySelector('#ldvW .ldvChk');if(d){d.open=true;try{d.scrollIntoView({block:'start',behavior:'smooth'})}catch(_){}}},150)},
@@ -4839,6 +4842,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  <p id="hbM" style="margin:6px 2px;line-height:1.65"></p>
  <p class="hint" style="margin:6px 2px">반영하면 ②-3 표고·수압·유속 결과가 이 판으로 바뀝니다. 바꾸기 전 미리보기가 한 번 더 나오고, 바꾼 뒤에도 ↩ 되돌리기로 이전 판으로 돌아갈 수 있습니다.</p>
  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px"><button id="hbDel" type="button" class="btn ol" style="width:auto">버리기</button><button id="hbN" type="button" class="btn ol" style="width:auto">나중에</button><button id="hbSite" type="button" class="btn ol" style="width:auto" hidden>🔁 현장 바꾸기</button><button id="hbGo" type="button" class="btn" style="width:auto">✅ 반영하기</button></div></div></div>
+<div id="mgDlg" class="pcm np" hidden role="dialog" aria-modal="true" aria-labelledby="mgT"><div class="pcbox" style="width:min(520px,100%);height:auto;max-height:92vh">
+ <div class="pchd"><div><b id="mgT">🌊 물길해석으로 보내기</b><small>고친 관로와 수용가 부과량을 스마트 물길해석 모델에 반영합니다</small></div><button id="mgX" type="button" class="hbtn" aria-label="닫기">✕</button></div>
+ <label style="display:flex;gap:6px;align-items:center;margin:10px 2px 2px;cursor:pointer"><input type="checkbox" id="mgP"> <b>🛠 고친 관로</b> <span id="mgPN"></span></label><p id="mgPD" class="hint" style="margin:0 2px 0 24px"></p>
+ <label style="display:flex;gap:6px;align-items:center;margin:10px 2px 2px;cursor:pointer"><input type="checkbox" id="mgC"> <b>👥 수용가 부과량</b> <span id="mgCN"></span></label><p id="mgCD" class="hint" style="margin:0 2px 0 24px"></p>
+ <p class="hint" style="margin:10px 2px 0">고객 이름·주소·연락처는 보내지 않습니다(관리번호·소블록·좌표·월평균 부과량만). 물길해석이 관리번호로 모델 관로와 짝을 맞춘 뒤 미리보기 → 적용 → ↶ 되돌리기로 반영합니다. 새 관로는 끝점 가까운 절점(기본 3m)에 붙이고, 관로 위면 그 관로를 나눠 붙입니다.</p>
+ <p id="mgW" class="hint c-am" style="margin:6px 2px 0"></p>
+ <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px"><button id="mgN" type="button" class="btn ol" style="width:auto">취소</button><button id="mgFile" type="button" class="btn ol" style="width:auto">💾 파일로 저장</button><button id="mgGo" type="button" class="btn" style="width:auto">🌊 물길해석으로 보내기</button></div></div></div>
 <div id="bkPick" class="pcm np" hidden role="dialog" aria-modal="true" aria-labelledby="bkPickT"><div class="pcbox" style="width:min(520px,100%);height:auto;max-height:92vh">
  <div class="pchd"><div><b id="bkPickT">💾 저장(백업)할 항목 고르기</b><small>체크한 항목만 백업 파일에 담습니다. 고른 항목은 이 기기에 기억해 두고 다음에도 그대로 보여 줍니다.</small></div><button id="bkPickX" type="button" class="hbtn" aria-label="닫기">✕</button></div>
  <div class="bkqk"><button type="button" data-q="all">모두 고르기</button><button type="button" data-q="nophoto">사진·동영상 빼고</button><button type="button" data-q="base">기준자료만</button><button type="button" data-q="none">모두 해제</button></div>
@@ -9927,6 +9937,71 @@ $('eForget').onclick=async()=>{if(!confirm('이 PC에 저장된 표고 기준자
 $('eShow').onchange=()=>{elevCfgSave();elevDraw();uiPanelSync()};$('eBy').onchange=()=>{elevCfgSave();elevLeg();elevDraw()};$('eCrs').onchange=elevCfgSave;
 try{elevInit()}catch(e){console.warn('표고 지도',e)}
 setTimeout(()=>{elevRestore().catch(()=>{})},450);
+
+/* ===== 🌊 물길해석으로 보내기 — 고친 관로·수용가 부과량 (2026-12-05 관로 B안 · 부과량 가안) =====
+   🛠 편집으로 고친 관로(관경·재질·설치일자 → ✅ 교체 완료 포함, 폐관, 모양, 추가, 나눔)와 위치를 찾은 수용가의 관리번호·소블록·좌표·월평균 부과량을
+   스마트 물길해석(pipe-network)으로 보냄. 같은 주소(github.io)면 공용 보관함 IndexedDB 'mulgil-chg-box' kv['c'+보낸 시각] + BroadcastChannel 'mulgil-chg',
+   아니면 .json 파일(app:'geo-addr-chg'). 물길해석이 관리번호([TAGS] pipe:)로 모델 관로와 짝을 맞춰 미리보기 → 적용 → ↶ 되돌리기.
+   고객 이름·주소·연락처는 담지 않음(관리번호·소블록·좌표·부과량만). */
+const MGC={db:'mulgil-chg-box',ch:null,wait:0,o:null};
+const mgR7=v=>Math.round(v*1e7)/1e7;
+function mgCoords(f){const c2=[];lineParts(f.geometry).forEach(p=>p.forEach(c=>{const x=mgR7(c[0]),y=mgR7(c[1]),l=c2[c2.length-1];if(l&&l[0]===x&&l[1]===y)return;c2.push([x,y])}));return c2}
+/* 고친 관로 목록: 기준자료(SHP) 값과 지금 값을 견줘 바뀐 것만 */
+function mgPipes(){const L=[],cnt={mod:0,del:0,geo:0,add:0,split:0,same:0,noid:0,orph:(PED.orph||[]).length};if(!PIPE.feats||!PIPE.feats.length)return{L,cnt};
+ const byId=new Map(PED.recs.map(r=>[r.id,r]));
+ for(const r of pedLive()){const fi=PED.fi.get(r.id);if(fi==null)continue;const f=PIPE.feats[fi];if(!f)continue;const a=attrOf(f),P=f.properties||{};
+  const o={r:r.id,ts:r.t||0,by:r.by||'',lb:r.lb||'',dia:a.dia||null,mat:a.mat&&a.mat!=='미상'?a.mat:'',mr:String(a.matRaw||''),yr:a.year||null};
+  if(P['교체완료'])o.rp=String(P['교체완료']);if(P['교체공사명'])o.wk=String(P['교체공사명']).slice(0,60);
+  if(r.add){o.g=mgCoords(f);o.tmp=String(P._임시번호||'');o.k=String(a.id||'').trim();if(o.g.length<2)continue;
+   if(r.from){const pr=byId.get(r.from),pfi=pr?PED.fi.get(pr.id):null;let pk='';if(pfi!=null){const raw=PIPE.raw[pfi];if(raw&&!pr.add)pk=String(attrOf(raw).id||'').trim();else{const pf=PIPE.feats[pfi];pk=pf?String((pf.properties||{})._임시번호||attrOf(pf).id||'').trim():''}}
+    o.t='split';o.pk=pk;if(pfi!=null&&PIPE.feats[pfi]){const pa=attrOf(PIPE.feats[pfi]);o.pd=pa.dia||null;o.pm=pa.mat&&pa.mat!=='미상'?pa.mat:''}cnt.split++}
+   else{o.t='add';cnt.add++}}
+  else{const rf=PIPE.raw[fi],a0=rf?attrOf(rf):a;o.k=String(a0.id||a.id||'').trim();if(!o.k){cnt.noid++;continue}
+   if(r.del){o.t='del';cnt.del++}
+   else{const chD=a0.dia!==a.dia,chM=String(a0.matRaw)!==String(a.matRaw),chY=a0.year!==a.year,chG=!!r.g;
+    if(!chD&&!chM&&!chY&&!chG){cnt.same++;continue}
+    o.t=chG&&!chD&&!chM&&!chY?'geo':'mod';if(chG)o.g=mgCoords(f);o.d0=a0.dia||null;o.m0=a0.mat&&a0.mat!=='미상'?a0.mat:'';o.y0=a0.year||null;o.chD=chD?1:0;o.chM=chM?1:0;o.chY=chY?1:0;cnt[o.t]++}}
+  L.push(o)}
+ return{L,cnt}}
+/* 위치를 찾은 수용가: [관리번호, 소블록, 위도, 경도, 월평균(㎥/월)] */
+function mgCust(){const pts=[];let tot=0,noXY=0,noQ=0;if(!out.length)return{pts,tot,noXY,noQ,n:0,qk:''};const K=clKeys();
+ for(const o of out){const la=parseFloat(o['_위도']),ln=parseFloat(o['_경도']);if(!isFinite(la)||!isFinite(ln)||(!la&&!ln)){noXY++;continue}
+  const v=K.q?o[K.q]:null,q=typeof v==='number'?v:shutNum(v);if(q==null||!isFinite(q)||q<0){noQ++;continue}
+  pts.push([String((K.mg&&o[K.mg])||'').trim(),String(o['소블록']||o['_결합블록']||'').trim(),mgR7(la),mgR7(ln),Math.round(q*10)/10]);tot+=q}
+ return{pts,tot,noXY,noQ,n:out.length,qk:K.q||''}}
+const mgTs=t=>{const d=new Date(t),z=v=>String(v).padStart(2,'0');return `${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`};
+async function mgOpen(){try{await pedLoad()}catch(_){}const P=mgPipes(),C=mgCust(),c=P.cnt;MGC.P=P;MGC.C=C;
+ const parts=[c.mod?`관경·재질 등 ${c.mod}`:'',c.del?`폐관 ${c.del}`:'',c.geo?`모양만 ${c.geo}`:'',c.add?`추가 ${c.add}`:'',c.split?`나눔 ${c.split}`:''].filter(Boolean);
+ $('mgPN').textContent=P.L.length?`${P.L.length.toLocaleString()}건`:'없음';
+ $('mgPD').innerHTML=!PIPE.feats||!PIPE.feats.length?'②-1 상수관로가 없습니다.':P.L.length?esc(parts.join(' · '))+(c.orph?`<br><span class="c-am">⚠ 기준자료에서 짝을 못 찾은 수정 ${c.orph}건은 빠집니다.</span>`:'')+(c.noid?`<br><span class="c-am">관리번호 없는 관로 수정 ${c.noid}건은 빠집니다.</span>`:''):'🛠 편집으로 고친 관로가 없습니다.'+(c.same?` (되돌린 것 ${c.same}건은 기준자료와 같아 뺐습니다)`:'');
+ $('mgP').checked=!!P.L.length;$('mgP').disabled=!P.L.length;
+ $('mgCN').textContent=C.pts.length?`${C.pts.length.toLocaleString()}곳 · 월평균 합계 ${Math.round(C.tot).toLocaleString()} ㎥/월`:'없음';
+ $('mgCD').innerHTML=!C.n?'① 주소(부과량) 자료가 없습니다.':!C.qk?'수용가 자료에 월평균(㎥) 칸이 없습니다. 부과량 엑셀로 다시 변환하세요.':`위치를 찾은 수용가의 '${esc(C.qk)}' 값(최근 6개월 평균, ㎥/월)을 보냅니다.`+(C.noXY?` 위치 못 찾음 ${C.noXY.toLocaleString()}곳`:'')+(C.noQ?` · 부과량 없음 ${C.noQ.toLocaleString()}곳`:'')+(C.noXY||C.noQ?'은 빠집니다.':'');
+ $('mgC').checked=!!C.pts.length;$('mgC').disabled=!C.pts.length;
+ const gh=/\.github\.io$/i.test(location.hostname);$('mgGo').hidden=!gh;$('mgW').textContent=gh?'':'이 주소(Apps Script 등)에서는 바로 보낼 수 없어 파일로 저장합니다. 물길해석 리본 파일 › 물길주소 변경 받기에서 그 파일을 고르세요.';
+ $('mgDlg').hidden=false}
+function mgBuild(){const P=$('mgP').checked&&MGC.P?MGC.P.L:[],C=$('mgC').checked&&MGC.C?MGC.C:null;if(!P.length&&!(C&&C.pts.length)){alert('보낼 것을 하나 이상 고르세요.');return null}
+ const at=Date.now();return{app:'geo-addr-chg',ver:1,at,site:{id:SITE.id,name:SITE.name,short:SITE.short},by:pedBy(),pipes:P,
+  cust:C&&C.pts.length?{unit:'㎥/월',basis:C.qk+' (최근 6개월 평균)',f:['관리번호','소블록','위도','경도','월평균'],pts:C.pts,tot:Math.round(C.tot*10)/10}:null}}
+function mgFileName(o){return `물길주소_변경분_${SITE.short||SITE.name||''}_${mgTs(o.at)}.json`}
+function mgFile(){const o=mgBuild();if(!o)return;dlBlob(new Blob([JSON.stringify(o)],{type:'application/json'}),mgFileName(o));$('mgDlg').hidden=true;
+ pnToast(`💾 물길해석용 파일을 저장했습니다(관로 ${o.pipes.length}건${o.cust?` · 수용가 ${o.cust.pts.length.toLocaleString()}곳`:''}). 물길해석 › 파일 › 물길주소 변경 받기에서 고르세요.`)}
+function mgPut(v){return new Promise((ok,no)=>{let r;try{r=indexedDB.open(MGC.db,1)}catch(e){no(e);return}r.onupgradeneeded=()=>{try{r.result.createObjectStore('kv')}catch(_){}};r.onerror=()=>no(r.error);
+ r.onsuccess=()=>{const d=r.result;try{const t=d.transaction('kv','readwrite'),os=t.objectStore('kv');os.put(v,'c'+v.at);const kq=os.getAllKeys();kq.onsuccess=()=>{kq.result.filter(k=>k!=='c'+v.at).sort().reverse().slice(5).forEach(k=>os.delete(k))};
+  t.oncomplete=()=>{d.close();ok()};t.onerror=t.onabort=()=>{d.close();no(t.error)}}catch(e){d.close();no(e)}}})}
+async function mgGo(){const o=mgBuild();if(!o)return;$('mgDlg').hidden=true;
+ try{await mgPut(o)}catch(e){alert('브라우저 보관함에 넣지 못했습니다: '+((e&&e.message)||e)+'\n파일로 저장합니다.');dlBlob(new Blob([JSON.stringify(o)],{type:'application/json'}),mgFileName(o));return}
+ let ack=false;MGC.wait=o.at;try{MGC.ch&&MGC.ch.postMessage({sent:o.at,site:SITE.id})}catch(_){}
+ await new Promise(r=>{const t0=Date.now(),iv=setInterval(()=>{if(MGC.wait!==o.at){ack=true;clearInterval(iv);r()}else if(Date.now()-t0>900){clearInterval(iv);r()}},100)});MGC.wait=0;
+ const what=`관로 ${o.pipes.length}건${o.cust?` · 수용가 ${o.cust.pts.length.toLocaleString()}곳`:''}`;
+ if(ack){pnToast(`🌊 ${what}을(를) 열려 있는 물길해석으로 보냈습니다. 그 탭의 도착 창에서 미리보기 → 적용하세요.`);return}
+ if(confirm(`${what}을(를) 이 기기의 물길해석으로 보냈습니다.\n\n열려 있는 물길해석이 없습니다. 지금 새 탭으로 열까요?\n마지막으로 연 모델이 열리면 '물길주소에서 변경분이 왔습니다' 창이 뜹니다.`)){try{window.open(pnUrl('from=mulgil&chg='+o.at),'mulgil-pn')}catch(_){}}
+ else pnToast(`🌊 ${what}을(를) 보냈습니다. 물길해석을 열면 도착 창이 뜹니다.`)}
+(function(){const g=$('mgDlg');if(!g)return;$('mgX').onclick=$('mgN').onclick=()=>{g.hidden=true};$('mgGo').onclick=mgGo;$('mgFile').onclick=mgFile;$('mgSendBtn').onclick=mgOpen;
+ g.addEventListener('keydown',e=>{if(e.key==='Escape')g.hidden=true});
+ try{MGC.ch=new BroadcastChannel('mulgil-chg');MGC.ch.onmessage=e=>{const d=e.data||{};if(d.ack&&d.ack===MGC.wait){MGC.wait=-1;return}
+  if(d.done)pnToast(`✅ 물길해석 모델(${d.model||''})에 물길주소 변경분 ${d.n||0}건이 반영되었습니다.`)}}catch(_){}})();
+window.mgOpen=mgOpen;
 
 /* ===== 상단 중앙 🔎 주소찾기설정 창 ===== */
 function afPos(){const h=document.querySelector('header');const t=h?Math.max(8,h.getBoundingClientRect().bottom+6):64;const p=$('afPanel');p.style.top=t+'px';p.style.maxHeight=`calc(100vh - ${t+12}px)`}
