@@ -2726,7 +2726,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v46 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v47 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -3502,7 +3502,9 @@ document.addEventListener('drop',e=>{FS.dropH=null;try{const it=[...(e.dataTrans
 
 /* ── 저장용 INP 만들기: 엔진이 빼는 [TAGS]·좌표계 표시를 되살림 ── */
 /* v21: 앱에서 바꾼 소블록(일괄입력·블록 경계 SHP)도 [TAGS]에 저장. 전에는 처음 연 INP의 [TAGS] 줄만 되살려 바꾼 블록이 빠졌음 */
-function inpOut(){let t=inpOut0();if(!S.net)return t;
+/* v47: 다른 블록이 저장 INP를 손볼 수 있게(window.__gwInpHook) — 물길주소에서 만든·바꾼 관로 태그 */
+function inpOut(){let t=inpOut1();try{if(typeof window.__gwInpHook==='function')t=window.__gwInpHook(t)}catch(e){console.warn('inpHook',e)}return t}
+function inpOut1(){let t=inpOut0();if(!S.net)return t;
  const tags=S.tags&&S.tags.n,ser=o=>{const k=Object.keys(o).filter(x=>o[x]!=null&&String(o[x])!=='');if(k.length===1&&k[0]==='tag')return String(o.tag);return k.filter(x=>x!=='tag'||!o.dma_name).map(x=>x+':'+String(o[x]).replace(/[|\s]+/g,'_')).join('|')};
  const lines=[];S.net.nodes.forEach(n=>{const o=Object.assign({},tags&&tags.get(n.id)||{});if(n.blk)o.dma_name=n.blk;else delete o.dma_name;const v=ser(o);if(v)lines.push(`NODE \t${n.id}\t${v}`)});
  const re=/^[ \t]*\[TAGS\][^\n]*\n([\s\S]*?)(?=^[ \t]*\[|(?![\s\S]))/im,m=t.match(re);
@@ -6413,6 +6415,189 @@ const _gl46=gpLayers;gpLayers=function(){_gl46.apply(this,arguments);const box=$
  cb.onchange=()=>{if(!cb.checked)setBm('none');else{const l=lsGet(KL);setBm(l&&BL.some(x=>x[0]===l)?l:'esri')}requestDraw();gpLayers();try{gpSync()}catch(e){}}};
 window.__gw46={setBm,setOv,OV};try{gpLayers()}catch(e){}
 })()}catch(e){console.warn('v46',e)}
+/* ════ v47 물길주소에서 고친 관로·수용가 부과량 받기 (2026-12-05 관로 B안 · 부과량 가안) ════
+   스마트 물길주소 '🌊 고친 관로·부과량 → 물길해석으로 보내기' → 같은 주소(github.io) 공용 보관함 IndexedDB 'mulgil-chg-box' kv['c'+보낸 시각]
+   + BroadcastChannel 'mulgil-chg' {sent} → 여기서 {ack} 답하고 도착 띠 → 🌊 받기 창. 다른 주소면 .json 파일(app:'geo-addr-chg')을 리본 파일 › 물길주소 변경 받기로.
+   관로: 관리번호([TAGS] LINK pipe:/sply:/trans:)로 짝 → 관경 · 재질·설치연도 → 조도 C(cEst) · 폐관 → 닫힘 · 모양 → 길이·꺾은점.
+         추가 관로는 끝점 tol(기본 3m) 안 절점에 붙이고, 없으면 관로 위면 splitPipe로 나눠 붙이고, 둘 다 없으면 새 절점(관말, 표고 = 가까운 절점).
+         두 끝 모두 못 붙이면 '확인 필요'로 건너뜀. 나눈 관로는 관경·재질이 원래와 다를 때만 모델 관로를 나눔.
+         이미 반영했는지는 모델 내용으로 봄(값이 같으면 '같음', 임시번호 태그가 있으면 '이미 있음') → 저장 안 하고 다시 열어도 다시 반영 가능.
+         적용은 한 번의 ↶ 되돌리기. 새로 만든·바꾼 관로 태그는 INP 저장 때 [TAGS]에 씀(inpOut 감쌈).
+   수용가: [관리번호, 소블록, 위도, 경도, 월평균 ㎥/월] → 모델 좌표 점 → 기존 💧 수요 할당(계량기) 창에 넣고 미리보기(가까운 관로 끝 절점, 급수관 SHP 있으면 그것 따라).
+   고객 이름·주소·연락처는 오지 않음. */
+try{(()=>{
+const DB='mulgil-chg-box',SEEN='gw-mgchg-seen',M={v:null,k:null,rows:null,tol:3,ch:null,TD:new Set(),pend:false};
+const r1=v=>Math.round(v*10)/10;
+function boxOpen(){return new Promise((ok,no)=>{let r;try{r=indexedDB.open(DB,1)}catch(e){no(e);return}r.onupgradeneeded=()=>{try{r.result.createObjectStore('kv')}catch(e){}};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function boxAll(){const d=await boxOpen();try{return await new Promise((ok,no)=>{const t=d.transaction('kv','readonly'),c=t.objectStore('kv').openCursor(),a=[];c.onsuccess=()=>{const r=c.result;if(!r)return;const v=r.value;if(v&&v.app==='geo-addr-chg')a.push({k:r.key,o:v});r.continue()};t.oncomplete=()=>ok(a.sort((x,y)=>y.o.at-x.o.at));t.onerror=t.onabort=()=>no(t.error)})}finally{try{d.close()}catch(e){}}}
+async function boxDel(k){const d=await boxOpen();try{await new Promise((ok,no)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)})}finally{try{d.close()}catch(e){}}}
+const ok0=o=>o&&o.app==='geo-addr-chg'&&(Array.isArray(o.pipes)||o.cust);
+const when=t=>{const d=new Date(t),z=v=>String(v).padStart(2,'0');return `${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`};
+const KIND={mod:'관경·재질',del:'폐관',geo:'모양',add:'추가',split:'나눔'};
+const ST={go:['적용 예정','#2563eb'],same:['같음·반영됨','#64748b'],miss:['모델에 없음','#b45309'],chk:['확인 필요','#dc2626'],done:['이미 있음','#16a34a']};
+/* ── 모델 쪽 준비 ── */
+function prep(){if(!S.net)return;if(S.net.links.length&&!S.net.links[0].xs)drawStatic()}
+function tagIdx(){const m=new Map();if(!S.tags||!S.net)return m;const live=new Set(S.net.links.map(l=>l.id));S.tags.l.forEach((o,id)=>{if(!live.has(id)||!o)return;const k=String(o.pipe||o.sply||o.trans||'').trim();if(!k)return;let a=m.get(k);if(!a)m.set(k,a=[]);a.push(id)});return m}
+const linkIx=()=>new Map(S.net.links.map((l,i)=>[l.id,i]));
+function xyOf(P,c){let r=null;try{r=P.fromLL(+c[0],+c[1])}catch(e){}return r&&isFinite(r[0])&&isFinite(r[1])?r:null}
+function endOf(x,y,tol){const N=S.net.nodes,K=geoK();let bi=-1,bd=tol/K;for(let i=0;i<N.length;i++){const n=N[i],dx=Math.abs(n.x-x);if(dx>=bd)continue;const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;bi=i}}
+ if(bi>=0)return{t:'n',ni:bi,d:bd*K};const s=nearSeg(x,y,tol,li=>S.net.links[li].type<=1);return s?{t:'l',li:s.li,d:s.d,px:s.px,py:s.py}:{t:'f'}}
+const tagSet=(id,o)=>{if(!S.tags)S.tags={n:new Map(),l:new Map()};const t=Object.assign({},S.tags.l.get(id)||{});Object.keys(o).forEach(k=>{if(o[k]==null||o[k]==='')return;t[k]=String(o[k])});S.tags.l.set(id,t);M.TD.add(id)};
+/* 한 줄 판정: c = 물길주소에서 온 변경 하나 */
+function evalRow(c,P,tix,li,tol){const r={c,on:true,st:'go',why:'',ids:[],bef:'',aft:'',kind:c.t};
+ const tmpIds=c.tmp?(tix.get(c.tmp)||[]):[];
+ if((c.t==='add'||c.t==='split')&&tmpIds.length){const L=S.net.links[li.get(tmpIds[0])];const c2={...c,t:'mod',k:c.tmp,chD:c.dia?1:0,chM:c.mat||c.yr?1:0,chY:0,g:null};
+  const q=evalRow(c2,P,tix,li,tol);q.c=c;q.kind=c.t;if(q.st==='same'){q.st='done';q.why='이미 모델에 있음 ('+c.tmp+')'}else q.why='이미 모델에 있음 → 값만 맞춤'+(q.why?' · '+q.why:'');return q}
+ if(c.t==='mod'||c.t==='del'||c.t==='geo'){const ids=tix.get(c.k)||[];r.ids=ids;if(!ids.length){r.st='miss';r.on=false;r.why='모델에 이 관리번호 관로가 없음';return r}
+  const L=S.net.links[li.get(ids[0])];
+  if(c.t==='del'){r.bef=L.init===0?'닫힘':'열림';r.aft='닫힘 (폐관)';if(ids.every(id=>S.net.links[li.get(id)].init===0)){r.st='same';r.on=false;r.why='이미 닫혀 있음'}}
+  else{const b=[],a=[];let ch=false;
+   if(c.chD&&c.dia){b.push(Math.round(L.dia)+'mm');a.push(c.dia+'mm');if(ids.some(id=>Math.abs(S.net.links[li.get(id)].dia-c.dia)>0.5))ch=true}
+   if(c.chM||c.chY){const cn=cEst(c.mat||c.mr,c.yr,L.c);r.cn=cn;b.push('C '+Math.round(L.c));a.push('C '+cn+(c.mat||c.yr?` (${[c.mat,c.yr].filter(Boolean).join(' ')})`:''));if(ids.some(id=>Math.abs(S.net.links[li.get(id)].c-cn)>0.5))ch=true}
+   if(c.g&&c.g.length>1&&M.spk&&M.spk.has(c.k)){r.why='나눈 관로라 모양·길이는 나눔 줄에서 처리'}
+   else if(c.g&&c.g.length>1){if(ids.length===1){const xy=c.g.map(p=>xyOf(P,p));if(xy.every(Boolean)){const len=polyLen(xy.map(q=>q[0]),xy.map(q=>q[1]));r.len=len;r.vx=xy.slice(1,-1);b.push(Math.round(L.len)+'m');a.push(Math.round(len)+'m');if(Math.abs(len-L.len)>0.5)ch=true}}
+    else r.why='모델에서 '+ids.length+'토막이라 모양은 그대로'}
+   r.bef=b.join(' · ');r.aft=a.join(' · ');if(!ch){r.st='same';r.on=false;r.why=r.why||'모델 값과 같음'}}
+  if(ids.length>1&&r.st==='go'&&!r.why)r.why='모델 토막 '+ids.length+'개 모두';
+  if(c.rp&&r.st==='go')r.why=(r.why?r.why+' · ':'')+'교체 완료 '+c.rp;return r}
+ const xy=(c.g||[]).map(p=>xyOf(P,p));if(xy.length<2||!xy.every(Boolean)){r.st='chk';r.on=false;r.why='좌표를 모델 좌표로 바꾸지 못함';return r}
+ r.xy=xy;const len=polyLen(xy.map(q=>q[0]),xy.map(q=>q[1]));r.aft=`${c.dia?c.dia+'mm ':''}${c.mat||''} · ${Math.round(len)}m`.trim();
+ if(c.t==='split'){const ids=tix.get(c.pk)||[];r.ids=ids;r.bef=(c.pd?c.pd+'mm ':'')+(c.pm||'');
+  const same=(!c.dia||!c.pd||Math.abs(c.dia-c.pd)<0.5)&&(!c.mat||!c.pm||c.mat===c.pm);
+  if(same){r.st='same';r.on=false;r.why='원래 관로('+(c.pk||'-')+')와 관경·재질이 같아 모델은 그대로 둬도 됨';return r}
+  if(!ids.length){r.st='miss';r.on=false;r.why='모델에 원래 관로('+(c.pk||'-')+')가 없음';return r}
+  const s=nearSeg(xy[0][0],xy[0][1],tol,q=>ids.includes(S.net.links[q].id));if(!s){r.st='chk';r.on=false;r.why=`나눈 자리가 원래 관로(${c.pk})에서 ${tol}m 넘게 떨어짐`;return r}
+  r.why=`${c.pk}를 나눈 자리에서 둘로 나누고 뒤쪽(${Math.round(len)}m)에 새 관경·재질`;return r}
+ const e1=endOf(xy[0][0],xy[0][1],tol),e2=endOf(xy[xy.length-1][0],xy[xy.length-1][1],tol);r.e=[e1,e2];r.bef='—';
+ const tx=e=>e.t==='n'?`절점 ${S.net.nodes[e.ni].id}(${e.d.toFixed(1)}m)`:e.t==='l'?`관로 ${S.net.links[e.li].id} 나눠 붙임(${e.d.toFixed(1)}m)`:'관말(새 절점)';
+ r.why=tx(e1)+' ↔ '+tx(e2);
+ if(e1.t==='f'&&e2.t==='f'){r.st='chk';r.on=false;r.why=`두 끝 모두 ${tol}m 안에 절점·관로가 없어 모델과 이어지지 않음 — 건너뜀`}
+ else if(e1.t==='n'&&e2.t==='n'&&e1.ni===e2.ni){r.st='chk';r.on=false;r.why='두 끝이 같은 절점'}
+ return r}
+function plan(){const o=M.v;M.rows=[];if(!o||!S.net)return;const P=crs();if(!P){M.err='지금 모델의 좌표계(EPSG)를 몰라 물길주소 좌표와 맞출 수 없습니다. 레이어 창(또는 도구 탭)에서 좌표계를 고르세요.';return}M.err='';
+ prep();const tix=tagIdx(),li=linkIx();M.ntag=tix.size;M.spk=new Set((o.pipes||[]).filter(c=>c.t==='split'&&c.pk).map(c=>c.pk));M.rows=(o.pipes||[]).map(c=>evalRow(c,P,tix,li,M.tol));
+ // 모델 범위 안 비율(다른 현장 자료인지)
+ const N=S.net.nodes;let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0;N.forEach(n=>{if(!isFinite(n.x))return;x0=Math.min(x0,n.x);x1=Math.max(x1,n.x);y0=Math.min(y0,n.y);y1=Math.max(y1,n.y)});
+ const m=500/geoK(),pts=[];(o.pipes||[]).forEach(c=>{if(c.g&&c.g[0])pts.push(c.g[0])});const cp=o.cust&&o.cust.pts||[];for(let i=0;i<cp.length;i+=Math.max(1,Math.floor(cp.length/3000)))pts.push([cp[i][3],cp[i][2]]);
+ let inn=0;pts.forEach(p=>{const q=xyOf(P,p);if(q&&q[0]>=x0-m&&q[0]<=x1+m&&q[1]>=y0-m&&q[1]<=y1+m)inn++});M.inFr=pts.length?inn/pts.length:1}
+/* ── 적용 ── */
+async function apply(){const rs=(M.rows||[]).filter(r=>r.on&&r.st==='go');if(!rs.length){toast('적용할 줄이 없습니다. 왼쪽 칸을 체크하세요.');return}
+ const cnt=k=>rs.filter(r=>r.kind===k).length;
+ if(!confirm(`물길주소 변경 ${rs.length}건을 지금 모델(${S.name||''})에 적용할까요?\n\n${Object.keys(KIND).map(k=>cnt(k)?`${KIND[k]} ${cnt(k)}`:'').filter(Boolean).join(' · ')}\n\n한 번에 ↶ 되돌리기로 되돌릴 수 있습니다.`))return;
+ const p=S.prj,u=S.net.u,tol=M.tol;snapUndo(`물길주소 관로 변경 ${rs.length}건`);const su=snapUndo;snapUndo=function(){};let ok=0;const bad=[];
+ const fresh=()=>{readNet();drawStatic()};
+ try{
+  // ① 관리번호로 값만 바꾸기 (구조 바뀌기 전)
+  for(const r of rs){const c=r.c,isTmp=c.t==='add'||c.t==='split',fix=isTmp&&/^이미/.test(r.why);if(!(['mod','del','geo'].includes(c.t)||fix))continue;
+   try{for(const id of r.ids){const k=lidx(id);if(!k)continue;
+    if(c.t==='del'){p.setLinkValue(k,4,0);tagSet(id,{note:'폐관(물길주소)'});continue}
+    if(c.dia&&(c.chD||fix))p.setLinkValue(k,0,c.dia/u.df);if(r.cn!=null)p.setLinkValue(k,2,r.cn);
+    if(r.len!=null){p.setLinkValue(k,1,Math.max(r.len,0.1)/u.lf);try{if(r.vx&&r.vx.length)p.setVertices(k,r.vx.map(q=>q[0]),r.vx.map(q=>q[1]))}catch(e){}}
+    tagSet(id,{kind:(c.chM||fix)?c.mat:'',inst_ymd:(c.chY||fix)?c.yr:''})}ok++}catch(e){bad.push((c.k||c.tmp)+': '+(e.message||e))}}
+  // ② 나눈 관로: 원래 관로를 나눈 자리에서 나누고 나눈 쪽에 관경·재질
+  for(const r of rs){const c=r.c;if(c.t!=='split'||/^이미/.test(r.why))continue;try{fresh();const ids=tagIdx().get(c.pk)||[];
+   const s=nearSeg(r.xy[0][0],r.xy[0][1],tol,q=>ids.includes(S.net.links[q].id));if(!s)throw new Error('나눌 자리를 찾지 못함');
+   const res=splitPipe(s.li,s.px,s.py,null);if(!res)throw new Error('나누지 못함');fresh();const xi=S.net.nodes.findIndex(n=>n.id===res.X)+1,last=r.xy[r.xy.length-1];
+   let best=null,bd=1/0;S.net.links.forEach(l=>{if(l.n1!==xi&&l.n2!==xi)return;const o=S.net.nodes[(l.n1===xi?l.n2:l.n1)-1],d=Math.hypot(o.x-last[0],o.y-last[1]);if(d<bd){bd=d;best=l}});
+   if(!best)throw new Error('나눈 쪽 관로를 찾지 못함');const k=lidx(best.id);if(c.dia)p.setLinkValue(k,0,c.dia/u.df);if(c.mat||c.yr)p.setLinkValue(k,2,cEst(c.mat||c.mr,c.yr,best.c));
+   S.tags.l.set(best.id,Object.assign({},S.tags.l.get(best.id)||{}));tagSet(best.id,{pipe:c.tmp||c.k||'',kind:c.mat||'',inst_ymd:c.yr||''});ok++}catch(e){bad.push((c.tmp||c.pk)+': '+(e.message||e))}}
+  // ③ 추가 관로: 끝을 붙이고(절점 → 관로 나눔 → 새 절점) 관로 넣기
+  for(const r of rs){const c=r.c;if(c.t!=='add'||/^이미/.test(r.why))continue;try{fresh();const xy=r.xy,P2=[xy[0],xy[xy.length-1]],nid=[null,null],how=[];
+   for(let j=0;j<2;j++){const e=endOf(P2[j][0],P2[j][1],tol);if(e.t==='n'){nid[j]=S.net.nodes[e.ni].id;how.push('절점')}else if(e.t==='l'){const q=splitPipe(e.li,e.px,e.py,null);if(!q)throw new Error('붙일 관로를 나누지 못함');nid[j]=q.X;how.push('관로 나눔');fresh()}else how.push('관말')}
+   if(!nid[0]&&!nid[1])throw new Error('두 끝 모두 모델과 이어지지 않음');
+   for(let j=0;j<2;j++)if(!nid[j])nid[j]=addJ(P2[j][0],P2[j][1],nearElev(P2[j][0],P2[j][1]));
+   if(nid[0]===nid[1])throw new Error('두 끝이 같은 절점');
+   const ni=new Set(nid.map(id=>nidx(id)));const nb=S.net.links.find(l=>l.type<=1&&(ni.has(l.n1)||ni.has(l.n2)));
+   const dia=c.dia||(nb&&nb.dia)||100,C=cEst(c.mat||c.mr,c.yr,(nb&&nb.c)||110),len=polyLen(xy.map(q=>q[0]),xy.map(q=>q[1]));
+   const id=newId('MG',true);p.addLink(id,1,nid[0],nid[1]);const k=lidx(id);p.setPipeData(k,Math.max(len,0.1)/u.lf,dia/u.df,C,0);
+   const vx=xy.slice(1,-1);if(vx.length)try{p.setVertices(k,vx.map(q=>q[0]),vx.map(q=>q[1]))}catch(e){}
+   tagSet(id,{pipe:c.tmp||c.k||'',kind:c.mat||'',inst_ymd:c.yr||''});ok++}catch(e){bad.push((c.tmp||'추가')+': '+(e.message||e))}}
+ }finally{snapUndo=su}
+ // 나눠서 새로 생긴 토막(원래 태그를 이어받음)도 INP 저장 때 태그가 남게
+ try{const src=new Set();const m=(S.src||'').match(/\[TAGS\][^\n]*\n([\s\S]*?)(?=\n\s*\[|$)/i);if(m)m[1].split('\n').forEach(l=>{const w=l.trim().split(/\s+/);if(/^LINK$/i.test(w[0]))src.add(w[1])});readNet();S.net.links.forEach(l=>{if(S.tags&&S.tags.l.get(l.id)&&!src.has(l.id))M.TD.add(l.id)})}catch(e){}
+ const msg=`물길주소 관로 변경 ${ok}건 반영${bad.length?` (못 한 것 ${bad.length}건)`:''}`;afterStruct(msg);
+ try{M.ch&&M.ch.postMessage({done:M.v.at,n:ok,model:S.name||''})}catch(e){}
+ plan();render();
+ toast(`🌊 ${msg}. 다음에 열 때도 남기려면 💾 INP 저장을 누르세요.`,9000);if(bad.length)setTimeout(()=>alert('반영하지 못한 줄:\n\n'+bad.slice(0,30).join('\n')+(bad.length>30?`\n… 외 ${bad.length-30}건`:'')),300)}
+/* ── 수용가 부과량 → 💧 수요 할당 ── */
+function custGo(){const c=M.v&&M.v.cust;if(!c||!c.pts||!c.pts.length){toast('수용가 자료가 없습니다.');return}if(!S.net){toast('먼저 모델을 여세요.');return}const P=crs();if(!P){toast('모델 좌표계를 먼저 고르세요.',6000);return}
+ const pts=[];let bad=0;c.pts.forEach(a=>{const q=xyOf(P,[a[3],a[2]]);if(!q){bad++;return}pts.push({x:q[0],y:q[1],attr:{관리번호:a[0],소블록:a[1],월평균사용량:a[4]}})});
+ const ly={name:`물길주소 수용가 ${when(M.v.at)}`,pts,fields:['관리번호','소블록','월평균사용량'],epsg:crsCode()};
+ T.lay.meta=ly;layShowDefault('meta');setMeters(ly);const Mt=T.mtr;Mt.key='관리번호';Mt.useF='월평균사용량';Mt.unit='month';Mt.utab=null;Mt.uname='';
+ close();toolsTab('dem');setTimeout(()=>{try{meterPreview();toolsRender()}catch(e){console.warn('v47 meter',e)}
+  toast(`👥 물길주소 수용가 ${pts.length.toLocaleString()}곳(월평균 합계 ${Math.round(c.tot||0).toLocaleString()} ㎥/월)을 수요 할당 창에 넣고 미리보기 했습니다. 방식·배율을 확인하고 ✔ 수요 적용을 누르세요.`,10000)},120)}
+/* ── 창 ── */
+const st=document.createElement('style');st.textContent=
+ '#mgcW{position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:12px}'+
+ '#mgcW .b{background:var(--c-pn,#fff);color:var(--c-tx,#0f172a);border:1px solid var(--c-bd,#cbd5e1);border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.3);width:min(980px,100%);max-height:94vh;display:flex;flex-direction:column;font-size:12.5px}'+
+ '#mgcW .h{display:flex;align-items:flex-start;gap:8px;padding:10px 14px;background:linear-gradient(90deg,#4f46e5,#2563eb);color:#fff;border-radius:10px 10px 0 0}#mgcW .h b{font-size:14px}#mgcW .h small{display:block;opacity:.9}'+
+ '#mgcW .h button{margin-left:auto;background:none;border:0;color:#fff;font-size:18px;cursor:pointer}#mgcW .c{padding:8px 14px;overflow:auto}#mgcW h5{margin:10px 0 4px;font-size:13px}'+
+ '#mgcW .w{color:#dc2626;font-weight:700}#mgcW .n{color:var(--c-tx2,#64748b)}#mgcW .tb{max-height:42vh;overflow:auto;border:1px solid var(--c-bd,#cbd5e1);border-radius:6px}'+
+ '#mgcW table{border-collapse:collapse;width:100%}#mgcW th{position:sticky;top:0;background:var(--c-ch,#f1f5f9);text-align:left;font-weight:700;padding:4px 6px;border-bottom:1px solid var(--c-bd,#cbd5e1);white-space:nowrap}'+
+ '#mgcW td{padding:3px 6px;border-bottom:1px solid var(--c-ch,#eef2f7);vertical-align:top}#mgcW td.s{white-space:nowrap;font-weight:700}#mgcW .bt{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}'+
+ '#mgcW .bt button{padding:5px 10px;border:1px solid var(--c-bd,#cbd5e1);border-radius:6px;background:var(--c-ch,#f8fafc);color:inherit;cursor:pointer;font-weight:700}#mgcW .bt button.p{background:#2563eb;border-color:#2563eb;color:#fff}'+
+ '#mgcW .bt button:disabled{opacity:.5;cursor:default}#mgcW .lc{cursor:pointer;border:0;background:none;padding:0}#mgcW select{padding:2px 4px;border:1px solid var(--c-bd,#cbd5e1);border-radius:4px;background:var(--c-pn,#fff);color:inherit}'+
+ '#mgcBar{position:fixed;right:14px;bottom:44px;z-index:8999;background:var(--c-pn,#fff);color:var(--c-tx,#0f172a);border:2px solid #2563eb;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:9px 12px;font-size:12.5px;max-width:360px}'+
+ '#mgcBar b{color:#2563eb}#mgcBar .bt{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}#mgcBar button{padding:4px 9px;border:1px solid var(--c-bd,#cbd5e1);border-radius:6px;background:var(--c-ch,#f8fafc);color:inherit;cursor:pointer;font-weight:700}#mgcBar button.p{background:#2563eb;color:#fff;border-color:#2563eb}';
+document.head.appendChild(st);
+const sum=o=>{const n=(o.pipes||[]).length,c=o.cust&&o.cust.pts?o.cust.pts.length:0;return [n?`관로 ${n.toLocaleString()}건`:'',c?`수용가 ${c.toLocaleString()}곳`:''].filter(Boolean).join(' · ')||'빈 자료'};
+function close(){const w=$('mgcW');if(w)w.remove()}
+function render(){const o=M.v;if(!o)return;let w=$('mgcW');if(!w){w=document.createElement('div');w.id='mgcW';document.body.appendChild(w);w.addEventListener('mousedown',e=>{if(e.target===w)close()})}
+ const R=M.rows||[],cnt={};R.forEach(r=>cnt[r.st]=(cnt[r.st]||0)+1);const nOn=R.filter(r=>r.on&&r.st==='go').length,c=o.cust;
+ const site=o.site&&(o.site.name||o.site.short)||'';
+ let h=`<div class="b" role="dialog" aria-modal="true"><div class="h"><div><b>🌊 물길주소에서 온 변경분</b><small>${esc(site)}${site?' · ':''}${when(o.at)}${o.by?' · '+esc(o.by):''} · ${esc(sum(o))} → 지금 모델: ${esc(S.name||'(없음)')}</small></div><button type="button" data-a="x" aria-label="닫기">✕</button></div><div class="c">`;
+ if(!S.net)h+='<p class="w">먼저 이 현장의 관망 모델(.inp)을 여세요.</p>';
+ else if(M.err)h+=`<p class="w">${esc(M.err)}</p>`;
+ else{if(M.inFr<0.5)h+=`<p class="w">⚠ 보낸 자료의 ${Math.round((1-M.inFr)*100)}%가 지금 모델 범위 밖입니다. 다른 현장·다른 구역 모델일 수 있습니다.</p>`;
+  if(!M.ntag&&(o.pipes||[]).length)h+='<p class="w">⚠ 이 모델에는 관리번호 태그([TAGS] LINK pipe:)가 없어 관경·재질·폐관은 짝을 찾지 못합니다. 추가 관로만 붙일 수 있습니다.</p>';
+  if((o.pipes||[]).length){h+=`<h5>🛠 고친 관로 ${R.length.toLocaleString()}건 <span class="n">— ${Object.keys(ST).filter(k=>cnt[k]).map(k=>`${ST[k][0]} ${cnt[k]}`).join(' · ')}</span></h5>
+   <div class="bt"><label>끝점 붙이는 거리 <select data-a="tol">${[1,2,3,5,10,20].map(v=>`<option ${v===M.tol?'selected':''}>${v}</option>`).join('')}</select> m</label><button type="button" data-a="all">적용 예정 모두 체크</button><button type="button" data-a="none">모두 해제</button><button type="button" data-a="csv">⬇ 목록 CSV</button>
+   <button type="button" class="p" data-a="go" ${nOn?'':'disabled'}>✔ 고른 ${nOn}건 모델에 적용</button></div>
+   <div class="tb"><table><thead><tr><th></th><th>구분</th><th>관리번호</th><th>지금 모델</th><th>바꿀 값</th><th>상태</th><th>메모</th><th></th></tr></thead><tbody>`+
+   R.map((r,i)=>{const c2=r.c,s=ST[r.st];return `<tr><td><input type="checkbox" data-i="${i}" ${r.on?'checked':''} ${r.st==='go'?'':'disabled'}></td><td>${KIND[r.kind]||r.kind}</td><td>${esc(c2.k||c2.tmp||'')}${c2.t==='split'&&c2.pk?`<br><span class="n">원래 ${esc(c2.pk)}</span>`:''}</td><td>${esc(r.bef||'')}</td><td>${esc(r.aft||'')}</td><td class="s" style="color:${s[1]}">${s[0]}</td><td>${esc(r.why||'')}${c2.by?`<br><span class="n">${esc(c2.by)} ${c2.ts?when(c2.ts):''}</span>`:''}</td><td><button type="button" class="lc" data-loc="${i}" title="지도에서 보기">📍</button></td></tr>`}).join('')+'</tbody></table></div>'}
+  if(c&&c.pts&&c.pts.length)h+=`<h5>👥 수용가 부과량 ${c.pts.length.toLocaleString()}곳</h5><p>월평균 합계 <b>${Math.round(c.tot||0).toLocaleString()} ㎥/월</b> (약 ${fmt((c.tot||0)/30,0)} ㎥/일) · 기준: ${esc(c.basis||'월평균')} · 관리번호·소블록·좌표·부과량만 왔습니다.</p>
+   <div class="bt"><button type="button" class="p" data-a="cust">👥 수요 할당 창에 넣고 미리보기</button><span class="n">가까운 관로의 끝 절점에 모읍니다(급수관 SHP가 있으면 급수관 따라). 그 창에서 '기존 수요 지우고 할당'·배율(1 ÷ 유수율)을 고른 뒤 ✔ 수요 적용.</span></div>`}
+ h+=`<div class="bt" style="justify-content:flex-end;border-top:1px solid var(--c-bd,#cbd5e1);padding-top:8px;margin-top:10px"><button type="button" data-a="file">📂 다른 파일 고르기</button>${M.k?'<button type="button" data-a="del">🗑 보관함에서 버리기</button>':''}<button type="button" data-a="x">닫기</button></div></div></div>`;
+ w.innerHTML=h;
+ w.querySelectorAll('input[data-i]').forEach(b=>b.onchange=()=>{M.rows[+b.dataset.i].on=b.checked;render()});
+ w.querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>loc(M.rows[+b.dataset.loc]));
+ w.querySelectorAll('[data-a]').forEach(b=>{const a=b.dataset.a;if(a==='tol'){b.onchange=()=>{M.tol=+b.value;lsSet('gw-mgchg-tol',String(M.tol));plan();render()};return}
+  b.onclick=async()=>{if(a==='x')close();else if(a==='all'){M.rows.forEach(r=>{if(r.st==='go')r.on=true});render()}else if(a==='none'){M.rows.forEach(r=>r.on=false);render()}
+   else if(a==='go')apply();else if(a==='cust')custGo();else if(a==='csv')csv();else if(a==='file')pick();
+   else if(a==='del'){if(!confirm('보관함에서 이 변경분을 지울까요? (물길주소에서 다시 보낼 수 있습니다)'))return;try{await boxDel(M.k)}catch(e){}M.k=null;close()}}})}
+function loc(r){if(!r||!S.net)return;let xs=[],ys=[];if(r.xy){xs=r.xy.map(q=>q[0]);ys=r.xy.map(q=>q[1])}else if(r.ids&&r.ids.length){const li=linkIx();r.ids.forEach(id=>{const i=li.get(id);if(i==null)return;const l=S.net.links[i];prep();xs.push(...l.xs);ys.push(...l.ys);S.sel={t:'l',i}})}
+ if(!xs.length){toast('지도에서 보여 줄 위치가 없습니다.');return}const pad=40/geoK();zoomTo([Math.min(...xs)-pad,Math.max(...xs)+pad],[Math.min(...ys)-pad,Math.max(...ys)+pad],20);requestDraw();
+ const w=$('mgcW');if(w){w.style.background='transparent';w.style.pointerEvents='none';w.querySelector('.b').style.opacity='.25';setTimeout(()=>{const w2=$('mgcW');if(w2){w2.style.background='';w2.style.pointerEvents='';w2.querySelector('.b').style.opacity=''}},2200)}}
+function csv(){const q=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+ const rows=[['구분','관리번호','임시번호','원래 관리번호','지금 모델','바꿀 값','상태','메모','고친 사람','고친 시각']].concat((M.rows||[]).map(r=>[KIND[r.kind]||r.kind,r.c.k||'',r.c.tmp||'',r.c.pk||'',r.bef,r.aft,ST[r.st][0],r.why,r.c.by||'',r.c.ts?when(r.c.ts):'']));
+ offer(rows.map(a=>a.map(q).join(',')).join('\n'),`물길주소_변경분_${(S.name||'모델').replace(/\.inp$/i,'')}.csv`,'text/csv')}
+function show(v,k){if(!ok0(v)){toast('물길주소 변경분 파일이 아닙니다.',5000);return}M.v=v;M.k=k||null;try{if(v.at>(+lsGet(SEEN)||0))lsSet(SEEN,String(v.at))}catch(e){}bar(null);plan();render()}
+function pick(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{const f=i.files&&i.files[0];if(!f)return;try{show(JSON.parse(await f.text()),null)}catch(e){toast('파일을 읽지 못했습니다: '+(e.message||e),6000)}};i.click()}
+async function openBox(){let a=[];try{a=await boxAll()}catch(e){}if(a.length)show(a[0].o,a[0].k);else pick()}
+function bar(x){let b=$('mgcBar');if(!x){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='mgcBar';document.body.appendChild(b)}
+ b.innerHTML=`<b>🌊 물길주소에서 변경분이 왔습니다</b><div>${esc((x.o.site&&x.o.site.name)||'')} · ${when(x.o.at)} · ${esc(sum(x.o))}</div><div class="bt"><button type="button" data-b="n">나중에</button><button type="button" class="p" data-b="o">열기</button></div>`;
+ b.querySelector('[data-b="n"]').onclick=()=>{try{lsSet(SEEN,String(x.o.at))}catch(e){}bar(null)};b.querySelector('[data-b="o"]').onclick=()=>show(x.o,x.k)}
+async function check(force){let a=[];try{a=await boxAll()}catch(e){return}if(!a.length)return;const seen=+lsGet(SEEN)||0,x=a[0];if(!force&&x.o.at<=seen)return;
+ if(!S.net){M.pend=true;return}bar(x)}
+// 모델 복원 뒤 한 번 확인(주소에 &chg= 있으면 바로 창)
+let fromUrl=false;try{const q=new URLSearchParams(location.search);if(q.get('chg')){fromUrl=true;try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}}}catch(e){}
+{let n=0;const t=setInterval(()=>{n++;if(S.net&&S.view){clearInterval(t);setTimeout(async()=>{if(fromUrl){let a=[];try{a=await boxAll()}catch(e){}if(a.length){show(a[0].o,a[0].k);return}}check(false)},900)}else if(n>400)clearInterval(t)},300)}
+try{M.ch=new BroadcastChannel('mulgil-chg');M.ch.onmessage=e=>{const d=e.data||{};if(d.sent){try{M.ch.postMessage({ack:d.sent})}catch(x){}setTimeout(()=>check(true),150)}}}catch(e){}
+M.tol=+lsGet('gw-mgchg-tol')||3;
+// INP 저장 때 새로 만든·바꾼 관로 태그(pipe·kind·inst_ymd)도 [TAGS]에 씀
+window.__gwInpHook=function(t){try{if(!S.net||!S.tags||!M.TD.size)return t;const live=new Set(S.net.links.map(l=>l.id)),D=[...M.TD].filter(id=>live.has(id)&&S.tags.l.get(id));if(!D.length)return t;
+ const own=new Set(D),blk=new Map(S.net.links.filter(l=>l.blk).map(l=>[l.id,l.blk])),ser=o=>Object.keys(o).filter(x=>x!=='tag'&&o[x]!=null&&String(o[x])!=='').map(x=>x+':'+String(o[x]).replace(/[|\s]+/g,'_')).join('|');
+ const lines=D.map(id=>{const o=Object.assign({},S.tags.l.get(id));if(blk.has(id))o.dma_name=blk.get(id);const v=ser(o);return v?`LINK \t${id}\t${v}`:''}).filter(Boolean);
+ const re=/^[ \t]*\[TAGS\][^\n]*\n([\s\S]*?)(?=^[ \t]*\[|(?![\s\S]))/im,m=t.match(re);
+ if(m){const keep=m[1].split('\n').filter(l=>{const s=l.trim();if(!s)return false;const w=s.split(/\s+/);return !(/^LINK$/i.test(w[0])&&own.has(w[1]))});t=t.slice(0,m.index)+m[0].slice(0,m[0].indexOf('\n')+1)+[...keep,...lines].join('\n')+'\n\n'+t.slice(m.index+m[0].length)}
+ else if(lines.length){const sec='[TAGS]\n'+lines.join('\n')+'\n\n';t=/^\s*\[END\]/im.test(t)?t.replace(/^\s*\[END\]/im,sec+'[END]'):t+'\n'+sec}}catch(e){console.warn('v47 inpOut',e)}return t};
+// 리본 파일 탭: '물길주소로 보내기' 옆에 '물길주소 변경 받기'
+try{const btn=gb('mgIn','down','물길주소 변경 받기',{tip:'스마트 물길주소에서 고친 관로(관경·재질·교체 완료·폐관·추가·나눔)와 수용가 부과량을 받아 이 모델에 반영합니다'});
+ const _rf47=RIB.file;RIB.file=()=>{const h=_rf47();return /data-rb="mulgil"/.test(h)?h.replace(/(data-rb="mulgil"[\s\S]*?<\/button>)/,m=>m+btn):h.replace(/(data-rb="pdf"[\s\S]*?<\/button><\/div>)/,m=>m+col(btn))};
+ const _ra47=rbAct;rbAct=function(a){if(a==='mgIn'){openBox();return}return _ra47.apply(this,arguments)};
+ if($('gp')&&T.rib)gpRib(T.rib)}catch(e){console.warn('v47 rib',e)}
+window.__gw47={show,openBox,plan,apply,custGo,M,check};
+})()}catch(e){console.warn('v47',e)}
 AITOOLS.push(...TOOL_AI);Object.assign(TOOLLAB,TOOL_LAB);
 window.__gw={T,winOpen,gpSet,rbAct,run,refresh,AI,AITOOLS,cxSend,draw,fastDraw,fitView,midOf,S,MAP,ED,MS,edClick,setMode,setDual,hit,get SX(){return SX},get SY(){return SY}};
 </script>
