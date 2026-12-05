@@ -2726,7 +2726,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v45 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v46 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -6348,6 +6348,71 @@ const _ms=msRender;msRender=function(){_ms.apply(this,arguments);const box=$('ms
 window.__gw45={setZ,setRC,setFS,get fs(){return FS},get z(){return Z},get rc(){return RC}};
 })()}catch(e){console.warn('v45',e)}
 
+/* ════ v46 레이어 창에서 배경지도 고르기 (2026-12-05) ════
+   레이어 창 '배경' 아래에 물길주소 앱과 같은 구성: 라디오 일반 지도(OSM)·위성(Esri)·브이월드 일반·브이월드 위성,
+   체크 브이월드 지명·도로(WMTS Hybrid)·지적도(WMS, 확대 시 표시). 리본 '지도' 칸(#bm)과 같은 값을 씀.
+   브이월드를 고르면 인증키 칸: 키가 없으면 바로 입력 칸이 열리고, 있으면 '키 바꾸기'로 엶. 키는 리본 '키' 칸(#vkey, gw-vkey)과 같이 저장.
+   배경 체크 끄기 → 없음, 다시 켜기 → 마지막 배경(gw-bm-last). 겹침 레이어 켜짐은 gw-bmov. drawTiles를 감싸 겹침 타일을 배경 위에 그림. */
+try{(()=>{
+const KL='gw-bm-last',KO='gw-bmov',VW=b=>b==='vsat'||b==='vbase';let keyOpen=false;
+let OV={hyb:false,cad:false};try{Object.assign(OV,JSON.parse(localStorage.getItem(KO)||'{}'))}catch(e){}
+const key=()=>{const k=$('vkey');return k?k.value.trim():''},bmEl=()=>$('bm');
+// 겹침 레이어(타일 주소) — tile()이 BMS[b].u를 쓰므로 같은 캐시를 탐
+const RM=20037508.342789244;
+BMS.vhyb={u:(z,x,y)=>`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(key())}/Hybrid/${z}/${y}/${x}.png`,max:19,min:6,attr:'지명·도로: 국토교통부 브이월드'};
+BMS.vcad={u:(z,x,y)=>{const s=2*RM/2**z,x0=-RM+x*s,y1=RM-y*s;return'https://api.vworld.kr/req/wms?service=WMS&request=GetMap&version=1.3.0&layers=lp_pa_cbnd_bubun,lp_pa_cbnd_bonbun&styles=lp_pa_cbnd_bubun_line,lp_pa_cbnd_bonbun_line&crs=EPSG:3857'+
+  `&bbox=${x0},${y1-s},${x0+s},${y1}&width=256&height=256&format=image/png&transparent=true&key=${encodeURIComponent(key())}&domain=${encodeURIComponent(location.origin)}`},max:19,min:15,attr:'지적도: 국토교통부 브이월드'};
+function drawOv(ctx,b){const B=BMS[b],P=crs();if(!P||!key())return;
+ const W=MAP.W,H=MAP.H,ll=[[0,0],[W,0],[0,H],[W,H],[W/2,H/2],[W/2+1,H/2]].map(([px,py])=>P.toLL(WX(px),WY(py)));
+ if(ll.some(([a,c])=>!isFinite(a)||!isFinite(c)||Math.abs(c)>85))return;
+ const lat=ll[4][1],mpp=Math.hypot((ll[5][0]-ll[4][0])*111320*Math.cos(lat*RD),(ll[5][1]-ll[4][1])*110540)||1;
+ let z=Math.round(Math.log2(156543.03*Math.cos(lat*RD)/mpp));if(z<B.min)return;z=Math.min(B.max,z);
+ const lo0=Math.min(...ll.map(p=>p[0])),lo1=Math.max(...ll.map(p=>p[0])),la0=Math.min(...ll.map(p=>p[1])),la1=Math.max(...ll.map(p=>p[1]));
+ let x0,x1,y0,y1;for(;;){x0=Math.floor(lon2tx(lo0,z));x1=Math.floor(lon2tx(lo1,z));y0=Math.floor(lat2ty(la1,z));y1=Math.floor(lat2ty(la0,z));if((x1-x0+1)*(y1-y0+1)<=90)break;if(--z<B.min)return}
+ const d=MAP.dpr;ctx.save();
+ for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const im=tile(b,z,x,y);if(!im.complete||!im.naturalWidth)continue;
+  const nw=P.fromLL(tx2lon(x,z),ty2lat(y,z)),ne=P.fromLL(tx2lon(x+1,z),ty2lat(y,z)),sw=P.fromLL(tx2lon(x,z),ty2lat(y+1,z));
+  const ax=SX(nw[0]),ay=SY(nw[1]),bx=SX(ne[0]),by=SY(ne[1]),cx=SX(sw[0]),cy=SY(sw[1]);
+  ctx.setTransform(d*(bx-ax)/256,d*(by-ay)/256,d*(cx-ax)/256,d*(cy-ay)/256,d*ax,d*ay);ctx.drawImage(im,0,0,256.8,256.8)}
+ ctx.restore()}
+const _dt46=drawTiles;drawTiles=function(ctx){_dt46.apply(this,arguments);try{if(OV.hyb)drawOv(ctx,'vhyb');if(OV.cad)drawOv(ctx,'vcad')}catch(e){}};
+const st=document.createElement('style');st.textContent=
+ '#gpLayW tr.gl-bm td{padding:2px 6px 6px;border-bottom:1px solid var(--c-ch);white-space:normal}'+
+ '#gpLayW .bmW{max-width:calc(var(--gpL,300px) - 60px)}#gpLayW .bmL{display:flex;align-items:center;gap:6px;padding:2px 0;cursor:pointer;font-size:12px}#gpLayW .bmL input{margin:0}'+
+ '#gpLayW .bmL.dis{opacity:.55}#gpLayW .bmHr{border-top:1px solid var(--c-bd);margin:4px 0 2px}'+
+ '#gpLayW .bmKey{display:flex;gap:4px;align-items:center;margin-top:4px}'+
+ '#gpLayW .bmKey input{flex:1;min-width:0;font-size:12px;padding:2px 4px;border:1px solid var(--c-bd);border-radius:3px;background:var(--c-pn);color:var(--c-tx)}'+
+ '#gpLayW .bmKey button{font-size:11px;padding:2px 7px;border:1px solid var(--c-bd);border-radius:3px;background:var(--c-ch);color:var(--c-tx);cursor:pointer}#gpLayW .bmKey button:hover{background:var(--c-hv)}'+
+ '#gpLayW .bmN{font-size:11px;color:var(--c-tx2);margin-top:3px;line-height:1.35}#gpLayW .bmN.w{color:#dc2626}#gpLayW .bmN a{color:var(--c-ac)}';
+document.head.appendChild(st);
+function setBm(b){const s=bmEl();if(!s)return;s.value=b;if(b!=='none')lsSet(KL,b);s.onchange()}
+function setOv(k,v){OV[k]=v;lsSet(KO,JSON.stringify(OV));MAP.warned=false;requestDraw();gpLayers()}
+// 리본에서 바꿔도 레이어 창이 따라오게
+const s0=bmEl();if(s0&&s0.onchange){const o=s0.onchange;s0.onchange=function(){const r=o.apply(this,arguments);if(s0.value!=='none')lsSet(KL,s0.value);try{gpLayers()}catch(e){}return r}}
+const k0=$('vkey');if(k0&&k0.onchange){const o=k0.onchange;k0.onchange=function(){const r=o.apply(this,arguments);try{gpLayers()}catch(e){}return r}}
+const c0=$('crs');if(c0&&c0.onchange){const o=c0.onchange;c0.onchange=function(){const r=o.apply(this,arguments);try{gpLayers()}catch(e){}return r}}
+const BL=[['osm','일반 지도 (OSM)'],['esri','위성 (Esri)'],['vbase','브이월드 일반'],['vsat','브이월드 위성']];
+const _gl46=gpLayers;gpLayers=function(){_gl46.apply(this,arguments);const box=$('gpLay'),s=bmEl();if(!box||!s)return;
+ const cb=box.querySelector('[data-gl="bg"]');if(!cb)return;const row=cb.closest('tr');const b=s.value,hasK=!!key(),needK=VW(b)||OV.hyb||OV.cad;
+ const n=row.querySelector('.gl-n');if(n&&n.lastChild){const f=BL.find(x=>x[0]===b);n.lastChild.textContent=b==='none'?'배경지도 없음 (체크하면 켜짐)':'배경지도 · '+(f?f[1]:s.options[s.selectedIndex].text)}
+ let h='<td></td><td colspan="2"><div class="bmW">'+BL.map(([v,t])=>`<label class="bmL"><input type="radio" name="gwBm46" value="${v}" ${v===b?'checked':''}>${t}</label>`).join('')+
+  '<div class="bmHr"></div>'+[['hyb','브이월드 지명·도로'],['cad','지적도 (확대 시 표시)']].map(([k,t])=>`<label class="bmL"><input type="checkbox" data-ov="${k}" ${OV[k]?'checked':''}>${t}</label>`).join('');
+ if(needK){if(!hasK||keyOpen)h+=`<div class="bmKey"><input type="password" class="bmKi" placeholder="브이월드 인증키" value="${esc(key())}" autocomplete="off" aria-label="브이월드 인증키"><button type="button" class="bmKs">저장</button>${hasK?'<button type="button" class="bmKc">닫기</button>':''}</div>`+
+   (hasK?'':`<div class="bmN w">브이월드 지도·지명·지적도는 인증키가 있어야 보입니다. 키를 넣고 저장을 누르세요. 키는 <a href="https://www.vworld.kr/dev/v4dv_apiumspage_s001.do" target="_blank" rel="noopener">브이월드 오픈API</a>에서 무료로 받습니다(사용할 도메인 등록 필요).</div>`);
+  else h+=`<div class="bmKey"><span class="bmN" style="flex:1;margin:0">🔑 브이월드 인증키 저장됨</span><button type="button" class="bmKb">키 바꾸기</button></div>`}
+ if((b!=='none'||OV.hyb||OV.cad)&&!crsCode())h+=`<div class="bmN w">좌표계가 없어 배경이 안 보입니다. 리본 도구 탭 '좌표계'에서 고르세요.</div>`;
+ if(OV.cad)h+='<div class="bmN">지적도는 많이 확대해야(약 1:5,000보다 크게) 보입니다.</div>';
+ const r2=document.createElement('tr');r2.className='gl-bm';r2.innerHTML=h+'</div></td>';row.after(r2);
+ r2.querySelectorAll('input[name=gwBm46]').forEach(r=>r.onchange=()=>{keyOpen=false;setBm(r.value);if(VW(r.value)&&!key()){const i=$('gpLay').querySelector('.bmKi');if(i)i.focus()}});
+ r2.querySelectorAll('[data-ov]').forEach(c=>c.onchange=()=>{setOv(c.dataset.ov,c.checked);if(c.checked&&!key()){const i=$('gpLay').querySelector('.bmKi');if(i)i.focus()}});
+ const ki=r2.querySelector('.bmKi'),save=()=>{const k=$('vkey');if(!k||!ki)return;const v=ki.value.trim();if(!v){toast('브이월드 인증키를 넣어 주세요.');ki.focus();return}k.value=v;keyOpen=false;k.onchange();toast('브이월드 인증키를 저장했습니다. 이 기기에서 계속 쓰입니다.')};
+ if(ki){ki.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();save()}};r2.querySelector('.bmKs').onclick=save}
+ const kc=r2.querySelector('.bmKc');if(kc)kc.onclick=()=>{keyOpen=false;gpLayers()};
+ const kb=r2.querySelector('.bmKb');if(kb)kb.onclick=()=>{keyOpen=true;gpLayers();const i=$('gpLay').querySelector('.bmKi');if(i){i.focus();i.select()}};
+ // 배경 체크: 끄면 없음, 켜면 마지막으로 고른 배경
+ cb.onchange=()=>{if(!cb.checked)setBm('none');else{const l=lsGet(KL);setBm(l&&BL.some(x=>x[0]===l)?l:'esri')}requestDraw();gpLayers();try{gpSync()}catch(e){}}};
+window.__gw46={setBm,setOv,OV};try{gpLayers()}catch(e){}
+})()}catch(e){console.warn('v46',e)}
 AITOOLS.push(...TOOL_AI);Object.assign(TOOLLAB,TOOL_LAB);
 window.__gw={T,winOpen,gpSet,rbAct,run,refresh,AI,AITOOLS,cxSend,draw,fastDraw,fitView,midOf,S,MAP,ED,MS,edClick,setMode,setDual,hit,get SX(){return SX},get SY(){return SY}};
 </script>
