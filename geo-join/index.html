@@ -3288,6 +3288,17 @@ function bpDayParse(A){if(!A||A.length<3)return null;const H=A[0]||[],L2=A[1]||[
  if(!Object.keys(B).length)return null;Object.values(B).forEach(o=>{o.s.length=last+1;o.n.length=last+1});return{d0,last:d0+last,B}}
 function bpDayOf(n){const D=BP.nrw&&BP.nrw.day;if(!D)return null;if(D.B[n])return D.B[n];const k=bpK(n);for(const x in D.B)if(bpK(x)===k)return D.B[x];const al=F('aliasMap');if(al){const to=al.get(bpK(n));if(to&&D.B[to])return D.B[to]}return null}
 const bpSer=(y,m,d)=>Math.round((Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/864e5);
+/* 2026-12-07 '야간최소 빨강색 선 최근 값 누락': 유수율(소블록별) 시트의 야간최소 칸이 최근 달(예: 2026.10·11월) 0인데 공급량은 있음 → 같은 엑셀 '공급량' 시트 일별 야간최소(0 뺀 날) 평균으로 채움(시트도 같은 방식: YD29 2026.9월 33.353 = 일별 평균). 7일 이상 있을 때만, nf에 [연도칸,달] 기록 */
+function bpNightFill(R){if(!R||!R.B||!R.day||!R.day.B||R._nf)return R;const D=R.day,Y=R.years||[],dk=new Map();for(const x in D.B)dk.set(bpK(x),D.B[x]);
+ for(const nm in R.B){const o=R.B[nm],d=D.B[nm]||dk.get(bpK(nm));if(!d||!d.n)continue;Y.forEach((y,j)=>{for(let m=1;m<=12;m++){const sv=((o.s||[])[j]||[])[m],nv=((o.n||[])[j]||[])[m];if(nv!=null||sv==null)continue;
+  const a=bpSer(y,m,1)-D.d0,e=bpSer(m===12?y+1:y,m===12?1:m+1,1)-D.d0;let t=0,c=0;for(let k=Math.max(0,a);k<e&&k<d.n.length;k++){const v=d.n[k];if(v!=null&&v>0){t+=v;c++}}if(c<7)continue;
+  if(!o.n)o.n=[];if(!o.n[j])o.n[j]=new Array(13).fill(null);o.n[j][m]=Math.round(t/c*1000)/1000;(o.nf||(o.nf=[])).push([j,m])}})}
+ R._nf=1;return R}
+/* 2026-12-07 B안(카드 선택) '10·11·12월 유수율은 작년 동월 부과량 추세를 적용해 추정': 올해 부과량 없는 달(공급량은 있음) → 추정 부과 = 작년 그 달 부과 × 올해 증감률(올해 1~마지막 실제 달 부과 평균 ÷ 작년 같은 달들 평균, 두 해 다 있는 달만), 추정 유수율 = 추정 부과 ÷ 그 달 공급량. 실제 값은 바꾸지 않고 그림에만 빗금 막대로 */
+function bpEstOf(N,j){if(!N||j<1)return null;const g=(k,jj,m)=>{const a=(N[k]||[])[jj];return a&&a[m]!=null?a[m]:null};let Lm=0;for(let m=12;m>=1;m--)if(g('b',j,m)!=null&&g('r',j,m)!=null){Lm=m;break}if(!Lm)return null;
+ let ta=0,tb=0,c=0;for(let m=1;m<=Lm;m++){const a=g('b',j,m),q=g('b',j-1,m);if(a>0&&q>0){ta+=a;tb+=q;c++}}if(!c||!(tb>0))return null;const k=ta/tb;const r=new Array(12).fill(null),b=new Array(12).fill(null);let any=0;
+ for(let m=Lm+1;m<=12;m++){const s=g('s',j,m),pm=g('b',j-1,m);if(!(s>0)||!(pm>0)||g('b',j,m)!=null)continue;b[m-1]=pm*k;r[m-1]=b[m-1]/s*100;any=1}
+ return any?{r,b,Lm,k}:null}
 function bpNrwOf(n){const R=BP.nrw;if(!R)return null;if(R.B[n])return R.B[n];const k=bpK(n);for(const x in R.B)if(bpK(x)===k)return R.B[x];
  const al=F('aliasMap');if(al){const to=al.get(bpK(n));if(to&&R.B[to])return R.B[to]}return null}
 /* ---- 급수계통(2026-11-12 A안): '유수율(계통별)' 시트 대블록→유입 유량계(중블록)→소블록 + 정수장·배수지·가압장 대응표(이 기기 geo-bps) ---- */
@@ -3703,7 +3714,7 @@ async function bpOut(kind){if(BP.busy)return;const list=bpBlocks().filter(b=>BP.
 /* ---- 보고서(⬚ 개략공사비)용: 현황도와 같은 코드로 칸만 그림 (2026-11-15 사용자 '소블록 현황도·수용가 현황·블록현황도 참고')
    part 'blk' = 제목·유수율 배지·지표 카드 5개·급수계통·블록 현황·월별 표·월별 그래프 / 'cu' = 수용가 현황(대수용가는 관리번호만). 폭 178mm(A4 세로 본문) ---- */
 const BPR_C={ps:undefined,at:0};
-async function bpRepPrep(){if(!BP.nrw){try{const v=await G('IDB').get('nrw_blk');if(v&&v.B)BP.nrw=v}catch(_){}}if(!BP.nrw){const R=bpNrwFromBill();if(R)BP.nrw=R}BPR_C.ps=undefined;BPR_C.cnt=null;return !!BP.nrw}
+async function bpRepPrep(){if(!BP.nrw){try{const v=await G('IDB').get('nrw_blk');if(v&&v.B)BP.nrw=bpNightFill(v)}catch(_){}}if(!BP.nrw){const R=bpNrwFromBill();if(R)BP.nrw=R}BPR_C.ps=undefined;BPR_C.cnt=null;return !!BP.nrw}
 /* 현황도 창에 유수율 엑셀을 안 넣은 기기: 📥 부과량 연동에서 읽어 둔 '유수율(소블록별)' 공급량·부과량·유수율(BILL.WY)로 같은 모양을 만듦(야간최소는 이 자료에 없어 확인 필요). 저장은 안 함 */
 function bpNrwFromBill(){const BL=G('BILL');if(!BL||!BL.WY)return null;const W=BL.WY,ys=new Set();Object.values(W).forEach(o=>['r','sup','bil'].forEach(k=>Object.keys(o[k]||{}).forEach(ym=>ys.add(+ym.slice(0,4)))));
  const years=[...ys].filter(Boolean).sort();if(!years.length)return null;const B={};
@@ -3724,7 +3735,7 @@ function bpRepPanel(n,part){try{const o=bpRepInfo(n);if(!o)return null;const {b,
 /* 소블록 색칠 '급수계통별'(2026-11-25): 소블록 이름 → 대블록(big)·유입 유량계(mid). 유수율 엑셀 '유수율(계통별)' 시트 우선, 없으면 경계 속성 대블록명·중블록명, 그것도 없으면 '수계' 칸(포항 SHP) */
 function bpSysKeys(){const S=BP.nrw&&BP.nrw.sys||null,K=S?new Map(Object.keys(S).map(n=>[bpK(n),S[n]])):null,M=new Map();
  bpBlocks().forEach(b=>{const x=S?(S[b.n]||K.get(bpK(b.n))):null,sg=String(((b.fs[0]||{}).properties||{})['수계']??'').trim(),big=(x&&x.big)||b.big||(sg?'수계 '+sg:''),mid=(x&&x.mid)||(b.mid&&b.mid!==b.big?b.mid:'');M.set(b.n,{big,mid:mid||big})});return M}
-window.bpRep={dayParse:A=>bpDayParse(A),prep:bpRepPrep,sysKeys:bpSysKeys,panel:bpRepPanel,g:BP_G,nrwParse:bpNrwParse,billOf:a=>bpBillOf(a),sysParse:a=>bpSysParse(a),set:R=>{BP.nrw=R},get:()=>BP.nrw,read:(b,f)=>bpNrwRead(b,f),
+window.bpRep={dayParse:A=>bpDayParse(A),prep:bpRepPrep,sysKeys:bpSysKeys,panel:bpRepPanel,g:BP_G,nrwParse:bpNrwParse,billOf:a=>bpBillOf(a),sysParse:a=>bpSysParse(a),set:R=>{BP.nrw=bpNightFill(R)},get:()=>BP.nrw,read:(b,f)=>bpNrwRead(b,f),
  /* 2026-12-07 📊 한 칸에서 넣은 뒤 유수율 화면들 다시 그리기(예전 bpNrwLoad 끝부분) */
  after:()=>{try{if(BT.day&&BT.day.none&&BT.ov){BT.day=null;bpDayGo()}}catch(_){}try{const nb=document.getElementById('gwNrw');if(nb&&!nb.hidden)setTimeout(()=>window.nrwListRender&&nrwListRender(),0)}catch(_){}try{bpNrwInfo();if(BP.el)bpList()}catch(_){}try{const e=document.getElementById('blkColor'),tb=G('blkTrBy');if(e&&tb&&tb(e.value))F('blkColorApply')}catch(_){}}};
 /* 2026-11-24 🔍 블록 찾기 ③ '소블록 현황 보기': 현황도·개략공사비 보고서와 같은 칸(bpRepPanel 'blk'·'cu')을 지도 위 창에 바로 보여 줌. 출력 창으로 이어 가기 */
@@ -4036,7 +4047,7 @@ function b3GapArea(g,pts,lab){if(B3_BILL==='a')return;const ok=pts.filter(q=>q);
 /* 2026-11-26 '2D 그래프 보기는?': 월별 평면 그래프 — 막대 유수율(올해 색·지난해 회색 나란히), 빨강 야간최소·파랑 공급량 선(지난해 회색 점선, 선은 각자 낮은 값~높은 값 높낮이), 막대 누르면 그 달 일별 */
 /* op={cv,n,w,h,dpr}: 2026-11-30 보고서용으로 화면 밖 캔버스에 같은 2D 그래프 그림(대수용가 검토서) */
 function m2Draw(op){const o=op?null:BT.ov&&BT.ov.getElement&&BT.ov.getElement();if(!op&&!o)return;const cv=op?op.cv:o.querySelector('canvas'),N=bpNrwOf(op?op.n:BT.n);if(!cv||!N)return false;
- if(o){const nb=o.querySelector('.b3d'),lg=o.querySelector('.b3l');if(nb)nb.hidden=true;if(lg){lg.style.display='';if(lg.dataset.o==null)lg.dataset.o=lg.innerHTML;const yy=(BP.nrw.years||[]).slice(-2);lg.innerHTML=`<i style="background:linear-gradient(90deg,#16a34a,#eab308,#dc2626)"></i>막대 유수율(왼쪽 %) <i style="background:#dc2626;height:3px"></i>야간최소 <i style="background:#2563eb;height:3px"></i>공급량 <i style="background:#0d9488;height:3px"></i>부과량(둘 다 오른쪽 축) <i style="background:rgba(239,68,68,.3)"></i>무수수량 <i style="background:#a8b0bc"></i>${yy.length>1?yy[0]+' ':''}지난해(회색) <small>올해 ${yy[yy.length-1]||''} = 색 · 지난해 = 회색(야간 긴 점선 ▫ / 공급 짧은 점선 ○ / 부과 점선 ◇) · 공급량·부과량은 오른쪽 ㎥/일 축(두 선 사이 = 무수수량) · 야간최소는 아래쪽(㎥/h) · 막대(달)를 누르면 그 달 일별</small>`}}
+ if(o){const nb=o.querySelector('.b3d'),lg=o.querySelector('.b3l');if(nb)nb.hidden=true;if(lg){lg.style.display='';if(lg.dataset.o==null)lg.dataset.o=lg.innerHTML;const yy=(BP.nrw.years||[]).slice(-2);lg.innerHTML=`<i style="background:linear-gradient(90deg,#16a34a,#eab308,#dc2626)"></i>막대 유수율(왼쪽 %) <i style="background:#dc2626;height:3px"></i>야간최소 <i style="background:#2563eb;height:3px"></i>공급량 <i style="background:#0d9488;height:3px"></i>부과량(둘 다 오른쪽 축) <i style="background:rgba(239,68,68,.3)"></i>무수수량 <i style="background:repeating-linear-gradient(45deg,rgba(124,58,237,.25) 0 3px,rgba(124,58,237,.6) 3px 4px);outline:1px dashed #7c3aed"></i>추정(≈, 작년 같은 달 부과×올해 증감률) <i style="background:#a8b0bc"></i>${yy.length>1?yy[0]+' ':''}지난해(회색) <small>올해 ${yy[yy.length-1]||''} = 색 · 지난해 = 회색(야간 긴 점선 ▫ / 공급 짧은 점선 ○ / 부과 점선 ◇) · 공급량·부과량은 오른쪽 ㎥/일 축(두 선 사이 = 무수수량) · 야간최소는 아래쪽(㎥/h) · 막대(달)를 누르면 그 달 일별</small>`}}
  const dpr=op?op.dpr||2:Math.min(2,window.devicePixelRatio||1),CW=op?op.w:cv.clientWidth||400,CH=op?op.h:cv.clientHeight||260;if(cv.width!==Math.round(CW*dpr)){cv.width=Math.round(CW*dpr);cv.height=Math.round(CH*dpr)}
  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,CW,CH);const FT='"Noto Sans KR","Malgun Gothic",sans-serif';
  const Y=BP.nrw.years||[],yi=Math.max(0,Y.length-3),Yr=Y.slice(yi),ny=Yr.length,last=ny-1;
@@ -4049,6 +4060,10 @@ function m2Draw(op){const o=op?null:BT.ov&&BT.ov.getElement&&BT.ov.getElement();
  g.fillStyle='#334155';g.font=`bold 10px ${FT}`;g.textAlign='left';g.fillText('유수율 %',L-30,T-10);
  const g1=BP_G()[0];if(g1>0&&g1<=zmax){const y=Yv(g1);g.setLineDash([5,4]);g.strokeStyle='#16a34a';g.lineWidth=1.2;g.beginPath();g.moveTo(L,y);g.lineTo(L+W,y);g.stroke();g.setLineDash([]);g.fillStyle='#15803d';g.textAlign='right';g.font=`bold 10px ${FT}`;g.fillText(`양호 ${g1}%`,L+W,y-4)}
  const hit=[],bw=gw*.8/ny;
+ const ES=bpEstOf(N,yi+last);/* 추정 막대(올해 칸): 연한 색+빗금+점선 테두리, 숫자 앞 ≈ */
+ if(ES)ES.r.forEach((v,i)=>{if(v==null)return;const vv=bpPct(v),x=X(i)+gw*.1+bw*last,y=Yv(vv),h=T+H1-y,w=bw*.92,c=t3Col(vv);g.save();g.globalAlpha=.28;g.fillStyle=c;g.fillRect(x,y,w,h);g.globalAlpha=.55;g.beginPath();g.rect(x,y,w,h);g.clip();g.strokeStyle=c;g.lineWidth=1.2;for(let k=-h;k<w+h;k+=6){g.moveTo(x+k,y+h);g.lineTo(x+k+h,y)}g.stroke();g.restore();
+  g.setLineDash([3,2]);g.strokeStyle=c;g.lineWidth=1.2;g.strokeRect(x+.5,y+.5,w-1,h-1);g.setLineDash([]);g.fillStyle='#64748b';g.font=`italic bold 9px ${FT}`;g.textAlign='center';g.fillText('≈'+Math.round(vv),x+bw*.46,y-3);
+  hit.push({x:x+bw*.46,y:Math.max(y,T+8),t:`${Yr[last]}.${i+1}월 추정 유수율 ≈${vv.toFixed(1)}% (추정 부과 ${Math.round(ES.b[i]).toLocaleString()}㎥/일 = 작년 ${i+1}월 부과 × 올해 1~${ES.Lm}월 증감 ${((ES.k-1)*100).toFixed(1)}% · 실제 아님)`,ym:[Yr[last],i+1]})});
  for(let i=0;i<12;i++)for(let j=0;j<ny;j++){const v=V[j][i];if(v==null)continue;const x=X(i)+gw*.1+bw*j,y=Yv(v);g.fillStyle=j===last?t3Col(v):'#a8b0bc';g.fillRect(x,y,bw*.92,T+H1-y);
   if(j===last){g.fillStyle='#0f172a';g.font=`bold 9px ${FT}`;g.textAlign='center';g.fillText(Math.round(v)+'',x+bw*.46,y-3)}hit.push({x:x+bw*.46,y:Math.max(y,T+8),t:`${Yr[j]}.${i+1}월 유수율 ${v.toFixed(1)}% · 누르면 일별`,ym:[Yr[j],i+1]})}
  const rg=k=>{const a=Ln[k].flat().filter(v=>v!=null);return a.length?[Math.min(...a),Math.max(...a)]:[0,0]};
@@ -4057,6 +4072,8 @@ function m2Draw(op){const o=op?null:BT.ov&&BT.ov.getElement&&BT.ov.getElement();
  const NL=[],NLab=[],sHi=Math.max(rg('s')[1],rg('b')[1]),sMax=sHi>0?nice(sHi*1.08):0;
  if(sMax>0){g.font=`10px ${FT}`;g.textAlign='left';g.fillStyle='#1d4ed8';for(let i=0;i<=5;i++){const v=sMax*i/5,y=T+H1*(1-i/5);g.strokeStyle='#93c5fd';g.lineWidth=1;g.beginPath();g.moveTo(L+W,y);g.lineTo(L+W+4,y);g.stroke();g.fillText(v>=1e4?(v/1e3).toLocaleString()+'천':Math.round(v).toLocaleString(),L+W+6,y+3)}
   g.strokeStyle='#93c5fd';g.beginPath();g.moveTo(L+W,T);g.lineTo(L+W,T+H1);g.stroke();g.font=`bold 10px ${FT}`;g.textAlign='right';g.fillText(rg('b')[1]>0?'공급·부과 ㎥/일':'공급량 ㎥/일',L+W+R-2,T-10)}
+ if(ES&&sMax>0){const bl=Ln.b[last];let pv=null;g.setLineDash([4,3]);g.strokeStyle='#0d9488';g.lineWidth=1.6;g.beginPath();for(let i=0;i<12;i++){const v=ES.b[i]!=null?ES.b[i]:(i===ES.Lm-1?bl[i]:null);if(v==null){pv=null;continue}const x=X(i)+gw/2,y=T+H1*(1-v/sMax);pv?g.lineTo(x,y):g.moveTo(x,y);pv=1}g.stroke();g.setLineDash([]);
+  ES.b.forEach((v,i)=>{if(v==null)return;const x=X(i)+gw/2,y=T+H1*(1-v/sMax);g.fillStyle='#fff';g.beginPath();g.moveTo(x,y-4);g.lineTo(x+4,y);g.lineTo(x,y+4);g.lineTo(x-4,y);g.closePath();g.fill();g.strokeStyle='#0d9488';g.setLineDash([2,2]);g.stroke();g.setLineDash([])})}
  if(sMax>0&&rg('b')[1]>0)b3GapArea(g,Ln.s[last].map((v,i)=>{const w=Ln.b[last][i];if(v==null||w==null)return null;const x=X(i)+gw/2;return{s:[x,T+H1*(1-v/sMax)],b:[x,T+H1*(1-w/sMax)],v:v-w}}),1);
  [['n','#dc2626','야간최소',v=>v.toFixed(1)+'㎥/h',[6,3],'sq'],['s','#2563eb','공급량',v=>Math.round(v).toLocaleString()+'㎥/일',[2,3],'ci'],['b','#0d9488','부과량',v=>Math.round(v).toLocaleString()+'㎥/일',[4,2,1,2],'di']].forEach(([k,c1,nm,fv,dash,mk])=>{const[lo,hi]=rg(k);if(!(hi>0))return;let Z;if(k!=='n')Z=v=>T+H1*(1-v/sMax);else{const nM=nice(hi*1.15);Z=v=>T2+H2*(1-v/nM);NLab.push(nM)}
   [...Ln[k].keys()].sort((a,b)=>(a===last)-(b===last)).forEach(j=>{const a=Ln[k][j],cl=j===last?c1:'#8b95a3';g.strokeStyle=cl;g.lineWidth=j===last?2.4:1.6;g.setLineDash(j===last?[]:dash);g.beginPath();let st=0;a.forEach((v,i)=>{if(v==null){st=0;return}const x=X(i)+gw/2;st?g.lineTo(x,Z(v)):g.moveTo(x,Z(v));st=1});g.stroke();g.setLineDash([]);
@@ -4071,7 +4088,7 @@ function m2Draw(op){const o=op?null:BT.ov&&BT.ov.getElement&&BT.ov.getElement();
 function m2Shot(n,w,h){const N=bpNrwOf(n);if(!N)return null;const W=w||900,H=h||340,k=2,cv=document.createElement('canvas');cv.width=W*k;cv.height=H*k;if(!m2Draw({cv,n,w:W,h:H,dpr:k}))return null;
  const tb=46,lb=26,o=document.createElement('canvas');o.width=W*k;o.height=(H+tb+lb)*k;const g=o.getContext('2d'),FT='"Noto Sans KR","Malgun Gothic",sans-serif';g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);g.scale(k,k);
  g.fillStyle='#0f172a';g.font=`bold 14px ${FT}`;g.textAlign='left';g.fillText(`${n} 소블록 유수율(막대)·야간최소(빨강)·공급량(파랑)·부과량(청록) 추세`,10,20);g.fillStyle='#64748b';g.font=`11px ${FT}`;g.fillText(`자료: ${BP.nrw.f||BP.nrw.sn||'유수율(소블록별)'} `,10,38);g.drawImage(cv,0,tb,W,H);
- const yy=(BP.nrw.years||[]).slice(-2);let x=12;const y=tb+H+14;g.font=`11px ${FT}`;g.textBaseline='middle';[[0,'막대 유수율(왼쪽 %, 올해 색·지난해 회색)'],['#dc2626','야간최소(㎥/h)'],['#2563eb','공급량(오른쪽 축 ㎥/일)'],['#0d9488','부과량(오른쪽 축 ㎥/일)'],['rgba(239,68,68,.35)','무수수량(공급−부과)'],['#16a34a','양호 기준선']].forEach(([c,t])=>{if(c){g.fillStyle=c;g.fillRect(x,y-1.5,16,3)}else{const gr=g.createLinearGradient(x,0,x+16,0);gr.addColorStop(0,'#16a34a');gr.addColorStop(.5,'#eab308');gr.addColorStop(1,'#dc2626');g.fillStyle=gr;g.fillRect(x,y-5,16,10)}g.fillStyle='#334155';g.fillText(t,x+20,y);x+=g.measureText(t).width+36});
+ const yy=(BP.nrw.years||[]).slice(-2);let x=12;const y=tb+H+14;g.font=`11px ${FT}`;g.textBaseline='middle';[[0,'막대 유수율(왼쪽 %, 올해 색·지난해 회색)'],['#dc2626','야간최소(㎥/h)'],['#2563eb','공급량(오른쪽 축 ㎥/일)'],['#0d9488','부과량(오른쪽 축 ㎥/일)'],['rgba(239,68,68,.35)','무수수량(공급−부과)'],['rgba(124,58,237,.35)','≈추정 유수율(빗금)'],['#16a34a','양호 기준선']].forEach(([c,t])=>{if(c){g.fillStyle=c;g.fillRect(x,y-1.5,16,3)}else{const gr=g.createLinearGradient(x,0,x+16,0);gr.addColorStop(0,'#16a34a');gr.addColorStop(.5,'#eab308');gr.addColorStop(1,'#dc2626');g.fillStyle=gr;g.fillRect(x,y-5,16,10)}g.fillStyle='#334155';g.fillText(t,x+20,y);x+=g.measureText(t).width+36});
  return{url:o.toDataURL('image/jpeg',.9),years:yy}}
 function dayDraw(){const o=BT.ov&&BT.ov.getElement&&BT.ov.getElement();if(!o)return;const cv=o.querySelector('canvas'),D=bpDayOf(BT.n),nb=o.querySelector('.b3d');if(!cv)return;
  if(nb){const no=!!BT.day.none;nb.querySelectorAll('[data-b3="dp"],[data-b3="dn"]').forEach(b=>b.hidden=no);const di=nb.querySelector('[data-b3="din"]');if(di)di.hidden=!no}
