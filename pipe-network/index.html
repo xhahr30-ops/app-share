@@ -2726,7 +2726,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v49 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v51 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -6733,6 +6733,233 @@ try{const btn=gb('mgIn','down','물길주소 변경 받기',{tip:'스마트 물�
  if($('gp')&&T.rib)gpRib(T.rib)}catch(e){console.warn('v47 rib',e)}
 window.__gw47={show,openBox,plan,apply,custGo,M,check,bPlan,bApply,bUndo,stRows,stLk,blkSum,render};
 })()}catch(e){console.warn('v47',e)}
+/* ════ v51 ⌨ 명령 줄 (2026-12-07, 물길주소 '일반 모드 명령 줄'과 같은 방식) ════
+   PC에서 지도 왼쪽 아래에 어두운 한 줄. 지도를 보다가 글자를 치면 그 줄로 들어가고 Enter로 실행. AI 없이 정해 둔 말만 알아들음.
+   ① 찾아 가기: 절점·관로 ID·관리번호·시설물(🔍 찾기와 같음)·소블록 이름(YD9 = YD09)·주소
+   ② ID + 할 일: "J-12 수압"(그래프) · "P-305 상류/하류/연결"(추적) · "P-305 단수" · "J-12 J-80 종단" · "YD09 진단/요약/만/3D"
+   ③ 해석·결과: 해석 · 8시 · 07:30 · 최저 시각 · 재생 · 정지 · "수압 낮은 곳 10" · "유속 0.1 미만" · "색 수압" · "라벨 유속" · "라벨 꺼" · "등고선 수압"
+   ④ 리본 단추 이름(리본을 그때그때 읽음) · 비슷한 말
+   ⑤ "? 질문" 또는 못 알아들은 말 → 💬 AI 대화창으로 넘기기
+   휴대폰(마우스 없는 기기)에서는 숨김. ⌄로 접으면 '⌨ 명령' 단추. localStorage gw-cmd(켜짐) · gw-cmdP(옮긴 위치) */
+try{(()=>{
+const KON='gw-cmd',KPOS='gw-cmdP';
+const C={on:lsGet(KON)!=='0',help:false,hist:[],past:[],pi:-1,el:null,pill:null,blk:''};
+const PC=()=>{try{return matchMedia('(hover:hover) and (pointer:fine)').matches}catch(_){return true}};
+const W=s=>{s=String(s==null?'':s);try{s=s.normalize('NFKC')}catch(_){}return s.replace(/[　 ]/g,' ')};
+const NZ=s=>W(s).toUpperCase().replace(/[\s\-_·.()]/g,'');
+const e2=v=>esc(String(v));
+const r1=(v,d)=>v==null||!isFinite(v)?'-':(+v).toFixed(d==null?1:d);
+const FILL=/(을|를|으로|로|에서|의|좀|이|가)?\s*(보여\s*줘|보여\s*주세요|보여|가\s*줘|가자|이동해?\s*줘?|찾아\s*줘|찾아|찾기|열어\s*줘|열어|열기|켜\s*줘|해\s*줘|해\s*주세요|해|하기|줘|주세요)\s*$/;
+function strip(s){let t=String(s||'').trim(),k=0;while(k++<4){const u=t.replace(FILL,'').trim();if(u===t||!u)break;t=u}return t}
+
+/* ── 화면 ── */
+const st=document.createElement('style');st.textContent=`
+#gwCmd{position:absolute;left:10px;bottom:10px;z-index:30;width:min(500px,calc(100% - 20px));border:1px solid #7c3aed;background:#0f172a;color:#e2e8f0;font:12px/1.5 'Noto Sans KR',sans-serif;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.35);padding:3px 6px 6px}
+#gwCmd[hidden],#gwCmdPill[hidden]{display:none!important}
+#gwCmd .cg{font-size:10.5px;color:#64748b;display:flex;justify-content:space-between;gap:8px;cursor:move;user-select:none}
+#gwCmd .ch{color:#cbd5e1;font-size:11.5px;padding:2px 2px 4px;border-bottom:1px solid #1e293b;margin-bottom:4px;max-height:96px;overflow:auto}
+#gwCmd .ch:empty{display:none}#gwCmd .ch>div{white-space:normal}#gwCmd .ch b{color:#a5f3fc;font-weight:500}#gwCmd .ch .rd{color:#fca5a5}
+#gwCmd .ch button{background:#312e81;border:1px solid #4f46e5;color:#e0e7ff;border-radius:4px;padding:0 6px;font-size:11px;margin-left:4px}
+#gwCmd .cr{display:flex;gap:4px;align-items:center}#gwCmd .cr>span{color:#c4b5fd;font-weight:700}
+#gwCmd input{flex:1;min-width:0;background:#1e293b;border:1px solid #334155;color:#f8fafc;border-radius:4px;padding:3px 6px;font:12px 'Noto Sans KR',sans-serif}
+#gwCmd input:focus{outline:1px solid #a78bfa;border-color:#a78bfa}
+#gwCmd .cr button{background:#1e293b;border:1px solid #334155;color:#e2e8f0;border-radius:4px;padding:2px 7px;font-size:11.5px}#gwCmd .cr button:hover{background:#334155}
+#gwCmd .cl{max-height:min(330px,46vh);overflow:auto;margin-bottom:4px;border-bottom:1px solid #334155}
+#gwCmd .cl[hidden]{display:none}#gwCmd .cl table{width:100%;border-collapse:collapse;font-size:11.5px}
+#gwCmd .cl td{padding:2px 4px;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid #1e293b;vertical-align:top}#gwCmd .cl tr.q{cursor:pointer}#gwCmd .cl tr.q:hover td{background:#1e293b}
+#gwCmd .cl td.g{color:#fbbf24;font-weight:700;padding-top:5px}
+#gwCmd kbd{background:#312e81;color:#e0e7ff;border-radius:3px;padding:0 4px;margin:0 3px 1px 0;font:11px 'Noto Sans KR',sans-serif;white-space:nowrap;display:inline-block}
+#gwCmdPill{position:absolute;left:10px;bottom:10px;z-index:30;background:#0f172a;color:#e2e8f0;border:1px solid #7c3aed;border-radius:14px;padding:2px 10px;font-size:11.5px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+@media print{#gwCmd,#gwCmdPill{display:none!important}}`;document.head.appendChild(st);
+
+const HELP=[['g','① 찾아 가기'],
+ [['J-12','P-305','YD09','관리번호','주소'],'절점·관로·시설물·소블록·주소로 이동 (위쪽 🔍 찾기와 같음)'],
+ ['g','② ID + 할 일'],
+ [['J-12 수압','P-305 유속'],'📈 시간별 그래프'],[['P-305 상류','P-305 하류','P-305 연결'],'🧭 흐름 추적'],[['P-305 단수'],'🚧 사고 시 닫을 밸브·단수 범위'],
+ [['J-12 J-80 종단'],'두 절점 사이 종단면(동수경사도)'],[['YD09 요약','YD09 진단'],'소블록 수압 요약 · 📋 진단 표'],[['YD09만','YD09 3D'],'👁 그 블록만 보기 · 3D로 보기'],
+ ['g','③ 해석·결과'],
+ [['해석','8시','07:30','최저 시각'],'▶ 해석 실행 · 아래 시간 막대 시각 바꾸기'],[['재생','정지'],'시간 막대 재생'],
+ [['수압 낮은 곳 10','유속 0.1 미만','수압 15 미만'],'조건에 맞는 것 골라 선택 (지도 위 선택 막대로 이어서 작업)'],
+ [['색 수압','색 유속','등고선 수압','등고선 꺼'],'지도 색 기준'],[['라벨 수압','라벨 유속','라벨 ID','라벨 꺼'],'라벨'],
+ [['확대','축소','전체','전체 화면'],'지도 보기'],[['3D','2D'],'3D 보기 켜고 끄기'],
+ ['g','④ 앱 기능 · ⑤ AI'],
+ [['급수도달시간','INP 저장','결과 상세','열기'],'리본 단추 이름 그대로 (띄어쓰기 상관없음)'],
+ [['? 수압이 낮은 이유'],'💬 AI 대화창으로 넘기기 (못 알아들은 말도 넘길지 물어봄)'],
+ [['HELP','↑'],'이 목록 · 방금 친 명령 다시']];
+
+function build(){if(C.el)return;const host=MAP.cv&&MAP.cv.parentNode;if(!host)return;
+ const d=document.createElement('div');d.id='gwCmd';d.className='np';d.setAttribute('role','group');d.setAttribute('aria-label','명령 줄');d.hidden=true;
+ d.innerHTML=`<div class="cg" title="끌어서 옮기기 · 두 번 누르면 제자리"><span>⠿ ⌨ 명령 줄 (AI 없이 정해 둔 말)</span><span>지도 보다가 글자를 치면 여기로</span></div><div class="cl" hidden></div><div class="ch" aria-live="polite"></div>
+ <div class="cr"><span>명령:</span><input id="gwCmdIn" autocomplete="off" spellcheck="false" placeholder="예: J-12 수압 · P-305 상류 · 해석 · 8시 · HELP" aria-label="명령 입력"><button type="button" data-c="ok" title="실행 (Enter)">✔</button><button type="button" data-c="x" title="지우기 (Esc)">✕</button><button type="button" data-c="h" title="쓸 수 있는 말 (HELP)">⌨ 목록</button><button type="button" data-c="fold" title="명령 줄 접기 (⌨ 명령 단추로 다시 열기)">⌄</button></div>`;
+ host.appendChild(d);C.el=d;
+ const p=document.createElement('button');p.type='button';p.id='gwCmdPill';p.className='np';p.hidden=true;p.textContent='⌨ 명령';p.title='⌨ 명령 줄 열기 (J-12 수압, 해석, 8시, 리본 단추 이름 …)';host.appendChild(p);C.pill=p;
+ p.onclick=()=>setOn(true);
+ const inp=d.querySelector('input');
+ ['pointerdown','mousedown','click','dblclick','wheel','contextmenu'].forEach(ev=>d.addEventListener(ev,e=>e.stopPropagation()));
+ d.addEventListener('click',e=>{const tr=e.target.closest('.cl tr.q');if(tr){pick(tr,e.target.closest('kbd'));return}
+  const ab=e.target.closest('[data-ai]');if(ab){toAi(ab.dataset.ai);return}
+  const b=e.target.closest('button[data-c]');if(!b)return;const c=b.dataset.c;
+  if(c==='ok'){const v=inp.value;inp.value='';go(v)}else if(c==='x'){inp.value='';C.hist=[];C.help=false;ui()}else if(c==='h'){C.help=!C.help;ui()}else if(c==='fold'){inp.value='';C.help=false;setOn(false)}});
+ inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.isComposing)return;
+  if(e.key==='Enter'){e.preventDefault();const v=inp.value;inp.value='';go(v)}
+  else if(e.key==='Escape'){e.preventDefault();inp.value='';inp.blur();if(C.help){C.help=false;ui()}}
+  else if(e.key==='ArrowUp'&&C.past.length){e.preventDefault();C.pi=Math.min(C.past.length-1,C.pi+1);inp.value=C.past[C.past.length-1-C.pi]}
+  else if(e.key==='ArrowDown'&&C.past.length){e.preventDefault();C.pi=Math.max(-1,C.pi-1);inp.value=C.pi<0?'':C.past[C.past.length-1-C.pi]}});
+ /* 한글 자판 전각(Shift+Space)으로 친 'Ｊ－１２'도 보통 글자로 */
+ inp.addEventListener('input',e=>{if(e.isComposing||!/[！-～　]/.test(inp.value))return;const q=inp.selectionStart,v=inp.value,n=W(v);inp.value=n;try{const k=Math.max(0,q-(v.length-n.length));inp.setSelectionRange(k,k)}catch(_){}});
+ /* 끌어 옮기기 */
+ const g=d.querySelector('.cg');let dr=null;
+ g.addEventListener('pointerdown',e=>{const r=d.getBoundingClientRect(),hr=host.getBoundingClientRect();dr={x:e.clientX,y:e.clientY,l:r.left-hr.left,b:hr.bottom-r.bottom};g.setPointerCapture(e.pointerId)});
+ g.addEventListener('pointermove',e=>{if(!dr)return;const hr=host.getBoundingClientRect();const l=Math.max(0,Math.min(hr.width-80,dr.l+e.clientX-dr.x)),b=Math.max(0,Math.min(hr.height-40,dr.b-(e.clientY-dr.y)));d.style.left=l+'px';d.style.bottom=b+'px'});
+ g.addEventListener('pointerup',()=>{if(!dr)return;dr=null;lsSet(KPOS,JSON.stringify({l:parseInt(d.style.left)||10,b:parseInt(d.style.bottom)||10}))});
+ g.addEventListener('dblclick',()=>{d.style.left='';d.style.bottom='';try{localStorage.removeItem(KPOS)}catch(_){}});
+ try{const P=JSON.parse(lsGet(KPOS)||'null');if(P){d.style.left=P.l+'px';d.style.bottom=P.b+'px'}}catch(_){}}
+function vis(){return gpOn()&&PC()}
+function ui(){build();if(!C.el)return;const v=vis();C.el.hidden=!(v&&C.on);C.pill.hidden=!(v&&!C.on);
+ const cl=C.el.querySelector('.cl');cl.hidden=!C.help;
+ if(C.help&&!cl.innerHTML)cl.innerHTML='<table>'+HELP.map(([k,n])=>k==='g'?`<tr><td colspan="2" class="g">${e2(n)}</td></tr>`:`<tr class="q"><td>${k.map(x=>`<kbd>${e2(x)}</kbd>`).join('')}</td><td>${e2(n)}</td></tr>`).join('')+'</table>';
+ const h=C.el.querySelector('.ch');h.innerHTML=C.hist.slice(-3).map(x=>`<div>${x}</div>`).join('');h.scrollTop=h.scrollHeight}
+function setOn(on){C.on=!!on;lsSet(KON,on?'1':'0');ui();if(on)setTimeout(()=>{const i=$('gwCmdIn');if(i)i.focus()},30)}
+function say(cmd,msg){C.hist.push(`<b>⌨ ${e2(cmd)}</b> ${msg}`);if(C.hist.length>20)C.hist.shift();ui();
+ const m=$('gpSt_msg');if(m)m.textContent='⌨ '+cmd+' · '+String(msg).replace(/<[^>]+>/g,'').slice(0,120)}
+function pick(tr,kb){const k=kb||tr.querySelector('kbd');if(!k)return;let t=k.textContent.trim();const i=$('gwCmdIn');if(!i)return;
+ if(/^(관리번호|주소)$/.test(t)){i.value='';i.placeholder=t+'를 치고 Enter';i.focus();return}if(t==='↑'){i.value=C.past[C.past.length-1]||'';i.focus();return}
+ if(t.startsWith('?')){i.value='? ';i.focus();return}i.value=t;i.focus()}
+function toAi(q){try{cxOpen(true);setTimeout(()=>{try{cxSend(q)}catch(e){toast('AI 대화창: '+(e.message||e))}},120)}catch(e){toast('AI 대화창을 열지 못했습니다.')}}
+
+/* ── 찾기 도우미 ── */
+const tool=n=>(AITOOLS||[]).find(t=>t.name===n);
+async function runTool(n,a){const t=tool(n);if(!t)throw new Error(n+' 기능이 없습니다');return await t.run(a||{})}
+function elOf(tok){if(!S.net)return null;let i=findNode(tok);if(i>=0)return{t:'n',i};i=findLink(tok);if(i>=0)return{t:'l',i};
+ try{const NS=window.__gwAddr&&window.__gwAddr.NS,one=NS&&NS.exact(tok);if(one&&(one.t==='n'||one.t==='l')&&one.i>=0)return{t:one.t,i:one.i}}catch(_){}return null}
+function blocks(){if(!S.net)return[];if(C.bn===S.net&&C.bl)return C.bl;const s=new Set();S.net.nodes.forEach(n=>{if(n.blk)s.add(n.blk)});S.net.links.forEach(l=>{if(l.blk)s.add(l.blk)});C.bn=S.net;C.bl=[...s];return C.bl}
+function blkOf(t){const z=x=>NZ(x).replace(/([A-Z가-힣])0+(\d)/g,'$1$2'),q=z(t);if(!q)return'';const L=blocks();return L.find(b=>NZ(b)===NZ(t))||L.find(b=>z(b)===q)||''}
+function blkSel(b){const N=S.net.nodes,L=S.net.links,m=T.multi;m.n.clear();m.l.clear();const xs=[],ys=[];
+ N.forEach((n,i)=>{if(n.blk===b){m.n.add(i);if(isFinite(n.x)){xs.push(n.x);ys.push(n.y)}}});
+ L.forEach((l,i)=>{const a=N[l.n1-1],c=N[l.n2-1];if(l.blk===b||(!l.blk&&a&&c&&a.blk===b&&c.blk===b))m.l.add(i)});
+ S.hl=null;try{renderMulti()}catch(_){}if(xs.length)zoomTo(xs,ys);requestDraw();return{n:m.n.size,l:m.l.size}}
+function selIdx(ns,ls){const m=T.multi;m.n.clear();m.l.clear();ns.forEach(i=>m.n.add(i));ls.forEach(i=>m.l.add(i));
+ const xs=[],ys=[];ns.forEach(i=>{const n=S.net.nodes[i];xs.push(n.x);ys.push(n.y)});ls.forEach(i=>{const l=S.net.links[i];if(l.xs){xs.push(...l.xs);ys.push(...l.ys)}});
+ S.hl={nodes:ns.map(i=>S.net.nodes[i].id),links:ls.map(i=>S.net.links[i].id),net:null};try{renderMulti()}catch(_){}if(xs.length)zoomTo(xs,ys);requestDraw()}
+const nm=(t,i)=>t==='n'?S.net.nodes[i].id:S.net.links[i].id;
+const tnow=()=>S.res?hhmm(S.res.t[S.k]):'';
+
+/* 지표 이름 → (절점/관로, 내부 지표, 단위, 소수) */
+const MET=[[/수압/,'n','pressure','m',1],[/수두/,'n','head','m',1],[/수요|사용량/,'n','demand','L/s',2],[/표고|지반고/,'n','elevation','m',1],
+ [/유속/,'l','velocity','m/s',2],[/유량/,'l','flow','L/s',2],[/단위\s*손실|손실\s*수두|손실/,'l','unit_headloss','m/km',2],[/관경|구경/,'l','diameter','mm',0],[/연장|길이/,'l','length','m',1],[/조도|C\s*값/i,'l','roughness','',0]];
+function metOf(s){for(const [re,t,m,u,d] of MET)if(re.test(s))return{t,m,u,d};return null}
+function val(t,i,m){try{if(t==='n')return nodeVal(i,m,S.k);const v=linkVal(i,m,S.k);return m==='flow'&&v!=null?Math.abs(v):v}catch(_){return null}}
+/* 조건 고르기: "수압 낮은 곳 10" · "유속 0.1 미만" · "수압 15 이하" · "유속 빠른 관 5" */
+function cond(s){const M=metOf(s);if(!M)return false;
+ const need=['pressure','head','demand','velocity','flow','unit_headloss'].includes(M.m);if(need&&!S.res){say(s,'먼저 <b>해석</b>을 실행하세요.');return true}
+ let lo=null,hi=null,ord=null,lim=10,m;
+ if((m=/([\d.]+)\s*(m\/s|m|L\/s|mm)?\s*(미만|이하|보다\s*낮|보다\s*작|아래|안\s*되)/i.exec(s)))hi=+m[1];
+ else if((m=/([\d.]+)\s*(m\/s|m|L\/s|mm)?\s*(초과|이상|보다\s*높|보다\s*크|넘)/i.exec(s)))lo=+m[1];
+ else if(/낮|작|느린|적은|최저|최소/.test(s))ord='asc';else if(/높|큰|빠른|많은|최고|최대/.test(s))ord='desc';else return false;
+ if(ord&&(m=/(\d+)\s*(곳|개|건|등|위)?\s*$/.exec(s)))lim=Math.min(500,+m[1]);
+ const N=S.net.nodes,L=S.net.links,rows=[];
+ if(M.t==='n')N.forEach((n,i)=>{if(n.type!==0)return;const v=val('n',i,M.m);if(v==null||!isFinite(v))return;if(hi!=null&&!(v<hi))return;if(lo!=null&&!(v>lo))return;rows.push([i,v])});
+ else L.forEach((l,i)=>{if(M.m!=='velocity'&&M.m!=='flow'&&l.type>1)return;if(l.type>1&&(M.m==='diameter'||M.m==='roughness'||M.m==='length'))return;const v=val('l',i,M.m);if(v==null||!isFinite(v))return;if(hi!=null&&!(v<hi))return;if(lo!=null&&!(v>lo))return;rows.push([i,v])});
+ rows.sort((a,b)=>ord==='desc'?b[1]-a[1]:a[1]-b[1]);const pick=ord?rows.slice(0,lim):rows;
+ if(!pick.length){S.hl=null;requestDraw();say(s,`맞는 ${M.t==='n'?'절점이':'관로가'} 없습니다${S.res?' ('+tnow()+' 기준)':''}.`);return true}
+ if(M.t==='n')selIdx(pick.map(r=>r[0]),[]);else selIdx([],pick.map(r=>r[0]));
+ const top=pick.slice(0,5).map(([i,v])=>`${e2(nm(M.t,i))} ${r1(v,M.d)}${M.u}`).join(', ');
+ say(s,`✅ ${pick.length.toLocaleString()}${M.t==='n'?'곳':'개'} 골랐습니다${S.res&&need?' ('+tnow()+' 기준)':''} · ${top}${pick.length>5?' …':''} · 지도 위 선택 막대에서 📋 결과 상세·📊 집계`);return true}
+
+/* 리본 단추 목록(그때그때 리본을 읽음: 메뉴가 바뀌어도 따라감) */
+function cmds(){const out=[],seen=new Set(),tabs={};document.querySelectorAll('[data-rt]').forEach(b=>tabs[b.dataset.rt]=b.textContent.trim());
+ const add=(k,n,tab,m)=>{n=String(n||'').replace(/<[^>]+>/g,'').trim();if(!k||!n||seen.has(k+'|'+n))return;seen.add(k+'|'+n);out.push({k,n,tab,m})};
+ const scan=(h,tab)=>{const re=/<button[^>]*data-rb="([^"]+)"([^>]*)>([\s\S]*?)<\/button>/g;let x;while((x=re.exec(h))){const mm=/data-m="([^"]+)"/.exec(x[2]),sp=/<span>([\s\S]*?)<\/span>/.exec(x[3]),tt=/title="([^"]*)"/.exec(x[2]);
+  if(DDM[x[1]]){DDM[x[1]].forEach(([a,t])=>add(a,t,tab));continue}add(x[1],sp?sp[1]:(tt?tt[1]:''),tab,mm&&mm[1])}};
+ Object.keys(RIB).forEach(t=>{try{scan(RIB[t](),tabs[t]||t)}catch(_){}});try{scan(ribRight('x'),'')}catch(_){}
+ [['run','해석 실행'],['saveInp','저장'],['open','파일 열기'],['res','결과표'],['ai','AI 대화'],['help','도움말'],['dark','다크 모드'],['fit','전체 보기'],['meas','거리 재기'],['pan','지도 이동'],['selClr','선택 해제'],['mfull','지도 전체화면'],['legEd','범례'],['arrows','유향 화살표'],['kakao','카카오 지도'],['png','캡처'],['pdf','인쇄']].forEach(([k,n])=>add(k,n,''));
+ return out}
+function cmdFind(t){const q=NZ(t);if(q.length<2)return null;let best=null,bs=0;
+ for(const c of cmds()){const n=NZ(c.n.replace(/\(.*?\)/g,''));if(!n)continue;let sc=0;if(n===q)sc=1000;else if(q.length>=2&&n.startsWith(q))sc=200+q.length;else if(q.includes(n)&&n.length>=2)sc=100+n.length;else if(n.includes(q))sc=50+q.length;if(sc>bs){bs=sc;best=c}}return best}
+function cmdDo(c){const b=document.createElement('button');b.dataset.rb=c.k;if(c.m)b.dataset.m=c.m;try{rbAct(c.k,b);return true}catch(e){return false}}
+
+/* ── 실행 ── */
+async function go(raw){const s0=W(raw).trim();if(!s0)return;C.past.push(s0);if(C.past.length>50)C.past.shift();C.pi=-1;
+ try{await run1(s0)}catch(e){say(s0,`<span class="rd">실패: ${e2(e&&e.message||e)}</span>`)}}
+async function run1(s0){const up=NZ(s0);
+ if(/^(HELP|도움|명령|명령목록|목록|\?)$/.test(up)){C.help=!C.help;ui();return}
+ if(/^[?？]/.test(s0)){const q=s0.replace(/^[?？]\s*/,'').trim();if(!q){say(s0,'물음표 뒤에 질문을 치세요. 예: <b>? 수압이 낮은 이유</b>');return}toAi(q);say(s0,'💬 AI 대화창으로 넘겼습니다');return}
+ if(/^(FULL|FS)$/.test(up)||/^(지도\s*)?전체\s*화면/.test(s0)){mapFull();say(s0,'⛶ 지도 전체화면 켜고 끄기');return}
+ if(/^(확대|크게|가까이)/.test(s0)){rbAct('zin');say(s0,'🔍 확대');return}if(/^(축소|작게|멀리)/.test(s0)){rbAct('zout');say(s0,'🔍 축소');return}
+ if(/^(전체|전체\s*보기|맞추기|FIT)$/i.test(s0)){rbAct('fit');say(s0,'전체 보기');return}
+ if(/^(3D|3디|입체)(\s*(보기|열기|켜))?$/i.test(s0)){if(!g50()){say(s0,'3D 보기는 아직 이 판에 없습니다.');return}if(!S.net){say(s0,'관망을 먼저 여세요.');return}window.__gw50.open();say(s0,'🧊 3D로 봅니다 (지금 2D 화면 범위)');return}
+ if(/^(2D|2디|평면)(\s*(보기|로))?$/i.test(s0)){if(g50()&&window.__gw50.on)window.__gw50.close();say(s0,'2D 지도로');return}
+ if(/^(해석|해석\s*실행|해석\s*돌려|RUN|계산)(\s*(해\s*줘|해|하기))?$/i.test(s0)){if(!S.net){say(s0,'관망을 먼저 여세요.');return}say(s0,'▶ 해석 중…');await run();say(s0,S.res?`✅ 해석 완료 (${S.res.t.length}개 시각)`:'<span class="rd">해석이 안 됐습니다. 화면 알림을 보세요.</span>');return}
+ if(/^(재생|플레이|PLAY)$/i.test(s0)){rbAct('tPlay');say(s0,'▶ 시간 막대 재생');return}if(/^(정지|멈춰|멈춤|STOP)$/i.test(s0)){rbAct('tStop');say(s0,'⏹ 정지');return}
+ let m;
+ if((m=/^(오전|오후)?\s*(\d{1,3})\s*시\s*(?:(\d{1,2})\s*분)?\s*(으로|로)?$/.exec(s0))||(m=/^()(\d{1,3}):(\d{2})$/.exec(s0))){if(!S.res){say(s0,'먼저 <b>해석</b>을 실행하세요.');return}
+  let h=+m[2];if(m[1]==='오후'&&h<12)h+=12;const r=await runTool('set_time',{time:h+':'+String(+(m[3]||0)).padStart(2,'0')});say(s0,'🕘 '+r.time);return}
+ if(/^(최저|최소)\s*(수압)?\s*(시각|시간)/.test(s0)||/^(최대|최고)\s*(사용|공급|수요)\s*(시각|시간)?/.test(s0)){if(!S.res){say(s0,'먼저 <b>해석</b>을 실행하세요.');return}const r=await runTool('set_time',{time:/최저|최소/.test(s0)?'min_pressure':'max_demand'});say(s0,'🕘 '+r.time);return}
+ /* 색 기준·등고선·라벨 */
+ if((m=/^(색|색깔|색상)\s*(.+)$/.exec(s0))||(m=/^(.+?)\s*(으로|로)?\s*(색칠|색)$/.exec(s0))&&(m=[0,0,m[1]])){const w=m[2].trim();
+  const NV=[[/판정/,'pj'],[/수압/,'p'],[/수두/,'h'],[/수요|사용/,'d']],LV=[[/유속/,'v'],[/유량/,'q'],[/손실/,'u'],[/관경|구경/,'dia'],[/관종|재질/,'kind']];
+  for(const [re,v] of NV)if(re.test(w)){const e=$('nVar');e.value=v;e.onchange&&e.onchange();say(s0,'🎨 절점 색: '+e2(e.selectedOptions[0].textContent));return}
+  for(const [re,v] of LV)if(re.test(w)){const e=$('lVar');e.value=v;e.onchange&&e.onchange();say(s0,'🎨 관로 색: '+e2(e.selectedOptions[0].textContent));return}
+  say(s0,'색 기준은 수압·판정·수두·수요(절점), 유속·유량·손실·관경·관종(관로)입니다.');return}
+ if((m=/^등고선\s*(.*)$/.exec(s0))){const w=m[1].trim(),e=$('cVar');const CV=[[/끄|꺼|없|off/i,''],[/수압/,'p'],[/수두/,'h'],[/표고|지반/,'e'],[/수요/,'d'],[/수질|염소/,'c']];
+  let v=null;for(const [re,x] of CV)if(re.test(w)){v=x;break}if(v==null)v=w?null:'p';if(v==null){say(s0,'등고선은 수압·수두·표고·수요·수질·꺼 중에서 고르세요.');return}
+  e.value=v;e.onchange&&e.onchange();say(s0,'🗺 '+e2(e.selectedOptions[0].textContent));return}
+ if((m=/^(라벨|레이블|글자)\s*(.*)$/.exec(s0))){const w=m[2].trim();
+  if(!w||/끄|꺼|없|지워|off/i.test(w)){labSet('nl','');labSet('ll','');say(s0,'🏷 라벨을 껐습니다');return}
+  if(/^(ID|번호|아이디)$/i.test(w)){labSet('nl','id');labSet('ll','id');say(s0,'🏷 절점·관로 ID');return}
+  const f=(A)=>A.find(([k,t])=>k&&NZ(t.replace(/\(.*?\)/g,''))===NZ(w))||A.find(([k,t])=>k&&NZ(t).includes(NZ(w)));
+  let a=f(LBN);if(a){labSet('nl',a[0]);say(s0,'🏷 절점 라벨: '+e2(a[1]));return}a=f(LBL);if(a){labSet('ll',a[0]);say(s0,'🏷 관로 라벨: '+e2(a[1]));return}
+  say(s0,'라벨은 수압·수두·수요·표고·ID(절점), 유속·유량·관경·연장·관종·설치연도(관로)입니다.');return}
+ /* 조건 고르기 */
+ if(S.net&&metOf(s0)&&!/^\S+\s+\S+\s+(종단|경사)/.test(s0)){const toks=s0.split(/\s+/);if(!elOf(toks[0])&&!blkOf(toks[0])&&cond(s0))return}
+ /* ID(들) + 할 일, 소블록 + 할 일 */
+ if(S.net){const toks=strip(s0).split(/\s+/).filter(Boolean),ids=[],rest=[];let bk='';
+  toks.forEach(t=>{const e=elOf(t);if(e){ids.push(e);return}const b=!bk&&blkOf(t);if(b){bk=b;return}const t2=t.replace(/(만|만\s*보기)$/,'');const b2=!bk&&t2!==t&&blkOf(t2);if(b2){bk=b2;rest.push('만');return}rest.push(t)});
+  const r=rest.join(' ');
+  if(!ids.length&&!bk){const all=elOf(strip(s0));if(all)ids.push(all);else{const b=blkOf(strip(s0));if(b)bk=b}}
+  if(ids.length){const e=ids[0],id=nm(e.t,e.i);
+   if(/종단|경사|단면/.test(r)||(ids.length>=2&&!r)){const ns=ids.map(x=>x.t==='n'?x.i:S.net.links[x.i].n1-1);if(ns.length<2){say(s0,'두 절점을 같이 치세요. 예: <b>J-12 J-80 종단</b>');return}
+    const G=window.__gw18;if(G&&G.pfSet)G.pfSet([ns[0],ns[ns.length-1]]);else pfSet([ns[0],ns[ns.length-1]]);rbAct('gPf');say(s0,`📉 ${e2(nm('n',ns[0]))} → ${e2(nm('n',ns[ns.length-1]))} 종단면`);return}
+   if(/상류|하류|연결/.test(r)){const mode=/상류/.test(r)?'up':/하류/.test(r)?'down':'conn';const o=await runTool('trace_flow',{id,mode});
+    say(s0,`🧭 ${e2(id)} ${{up:'상류',down:'하류',conn:'연결'}[mode]}: 절점 ${o.nodes} · 관로 ${o.links} · ${o.length_km}km${o.sources&&o.sources.length?' · 닿은 수원 '+o.sources.map(e2).join(', '):''} · 추적 창에서 이어서`);return}
+   if(/단수|파열|사고|차단/.test(r)){if(e.t!=='l'){say(s0,'단수는 관로 ID로 치세요. 예: <b>P-305 단수</b>');return}const o=await runTool('pipe_break_impact',{pipe_id:id});
+    say(s0,o.valve_data?`🚧 ${e2(id)} 사고: 닫을 밸브 ${o.valves_to_close.length}개${o.valves_to_close.length?' ('+o.valves_to_close.slice(0,6).map(e2).join(', ')+(o.valves_to_close.length>6?' …':'')+')':''} · 단수 절점 ${o.outage_nodes} · 수요 ${o.outage_demand_m3_day}㎥/일`:`🚧 ${e2(id)}: 모델에 제수밸브 자료가 없어 단수 범위를 정하지 못했습니다.`);return}
+   const M=metOf(r);if(M||/그래프|시계열|변화/.test(r)){if(!S.res){say(s0,'먼저 <b>해석</b>을 실행하세요.');return}S.sel={t:e.t,i:e.i};refreshSel();rbAct('gTs');say(s0,`📈 ${e2(id)} 시간별 ${e.t==='n'?'수압':'유속'} 그래프`);return}
+   focusEl(e.t,e.i);try{let x,y;if(e.t==='n'){const n=S.net.nodes[e.i];x=n.x;y=n.y}else{const l=S.net.links[e.i];const k=l.xs?Math.floor(l.xs.length/2):0;x=l.xs?(l.xs.length%2?l.xs[k]:(l.xs[k-1]+l.xs[k])/2):0;y=l.ys?(l.ys.length%2?l.ys[k]:(l.ys[k-1]+l.ys[k])/2):0}S.pop={t:e.t,i:e.i,x,y};renderPop()}catch(_){}
+   let info='';if(S.res){if(e.t==='n'&&S.net.nodes[e.i].type===0)info=` · 수압 ${r1(S.res.P[S.k][e.i])}m (${tnow()})`;else if(e.t==='l')info=` · 유속 ${r1(S.res.V[S.k][e.i],2)}m/s (${tnow()})`}
+   say(s0,`📍 ${e.t==='n'?'절점':'관로'} ${e2(id)}${info}${r?'':' · 이어서 "'+e2(id)+(e.t==='n'?' 수압':' 상류')+'"도 됩니다'}`);return}
+  if(bk){C.blk=bk;
+   if(/진단/.test(r)){blkSel(bk);winOpen('diag');say(s0,`📋 진단 표 · ${e2(bk)}`);return}
+   if(/만|범위/.test(r)||/만$/.test(s0)){blkSel(bk);const G=window.__gw31;if(G&&G.fcSet)G.fcSet(true);say(s0,`👁 ${e2(bk)}만 보기 · 지도 위 ✕ 해제로 되돌림`);return}
+   if(/3\s*D|입체/i.test(r)){blkSel(bk);if(g50())setTimeout(()=>window.__gw50.open(),300);say(s0,`🧊 ${e2(bk)} 3D`);return}
+   if(/요약|현황|수압|상태/.test(r)){const o=await runTool('block_summary',{});const b=(o.blocks||[]).find(x=>x.block===bk);blkSel(bk);
+    if(!b){say(s0,`${e2(bk)} 요약을 만들지 못했습니다.`);return}
+    say(s0,`📊 ${e2(bk)}${o.time?' ('+o.time+')':''}: 절점 ${b.nodes} · 최저 수압 ${r1(b.min_pressure_m)}m · 평균 ${r1(b.avg_pressure_m)}m · 부족 ${b.low_pressure_nodes}곳 · 유입 ${r1(b.inflow_Ls,2)} / 유출 ${r1(b.outflow_Ls,2)} L/s`);return}
+   const c=blkSel(bk);say(s0,`📍 소블록 ${e2(bk)} · 절점 ${c.n.toLocaleString()} · 관로 ${c.l.toLocaleString()} 골랐습니다 · 이어서 "${e2(bk)} 요약"·"진단"·"만"`);return}}
+ /* 리본 단추 이름 · 리본 탭 이름 */
+ const sx=strip(s0);
+ const tb=[...document.querySelectorAll('[data-rt]')].find(b=>NZ(b.textContent)===NZ(sx.replace(/\s*탭$/,'')));if(tb&&/탭$/.test(sx)){tb.click();say(s0,'리본 '+e2(tb.textContent.trim())+' 탭');return}
+ const f=cmdFind(sx);if(f){cmdDo(f);say(s0,`✅ ${e2(f.n)}${f.tab?' ('+e2(f.tab)+' 탭)':''}`);return}
+ /* 관망 찾기 · 주소 */
+ const A=window.__gwAddr;
+ if(A&&S.net){try{const L=A.NS.find(sx,'all');if(L&&L.length){A.open(sx,'net');say(s0,`🔍 '${e2(sx)}' 찾은 것 ${L.length}개 · 📍 찾기 창에서 고르세요`);return}}catch(_){}}
+ if(A&&/[가-힣]+(시|군|구|동|읍|면|리|로|길)(\s|\d|$)|\d+-\d+$/.test(sx)){A.open(sx);say(s0,`📍 주소 '${e2(sx)}' 찾기 · 찾기 창에서 고르세요`);return}
+ say(s0,`'${e2(s0)}'은(는) 정해 둔 말이 아닙니다. HELP = 쓸 수 있는 말<button type="button" data-ai="${e2(s0)}">💬 AI에게 묻기</button>`)}
+const g50=()=>window.__gw50&&typeof window.__gw50.open==='function';
+
+/* 지도 보다가 글자·숫자를 치면 명령 줄로 (누른 글자는 그대로 입력 칸에 들어감) */
+document.addEventListener('keydown',e=>{if(!C.on||!vis()||!C.el||C.el.hidden||e.altKey||e.ctrlKey||e.metaKey)return;
+ const t=e.target;if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable))return;
+ if([...document.querySelectorAll('dialog[open],[aria-modal="true"]:not([hidden])')].some(x=>x.offsetParent||getComputedStyle(x).position==='fixed'&&getComputedStyle(x).display!=='none'))return;
+ if(!/^(Key[A-Z]|Digit\d|Numpad\d)$/.test(e.code||'')||(e.key&&e.key.length!==1&&e.key!=='Process'))return;
+ const i=$('gwCmdIn');if(i)i.focus()});
+
+const _gs=gpSet;gpSet=function(){const r=_gs.apply(this,arguments);try{ui()}catch(_){}return r};
+addEventListener('resize',()=>{try{ui()}catch(_){}});
+setTimeout(()=>{try{ui()}catch(e){console.warn('v51 ui',e)}},300);
+window.__gw51={go,ui,setOn,cmds,cmdFind,C};
+})()}catch(e){console.warn('v51',e)}
+
 AITOOLS.push(...TOOL_AI);Object.assign(TOOLLAB,TOOL_LAB);
 window.__gw={T,winOpen,gpSet,rbAct,run,refresh,AI,AITOOLS,cxSend,draw,fastDraw,fitView,midOf,S,MAP,ED,MS,edClick,setMode,setDual,hit,get SX(){return SX},get SY(){return SY}};
 </script>
