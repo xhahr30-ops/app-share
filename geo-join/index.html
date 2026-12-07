@@ -18224,7 +18224,7 @@ function lqPBName(b){const m=lqPBMap(),o=m&&m.of.get(b);return o&&o.nm||''}
 function lqPBWhy(nm){const m=lqPBMap();if(!m||!nm)return'';const b=LQ.prep.blocks.find(x=>x.name===nm),o=b&&m.of.get(b);if(!o||o.nm===nm)return'';return ` 준비 파일의 '${esc(nm)}'(관망 모델 이름)은 지도에서 ${o.nm?'<b>'+esc(o.nm)+'</b> 자리':'여러 블록에 걸친 자리('+esc(o.mix||'경계 밖')+')'}라서 쓰지 않습니다. 지도 소블록 경계로 다시 만든 준비 파일을 넣으세요.`}
 function lqTab(b,h){const k=b.name+'|'+h;let S=LQ.S.get(k);if(!S){S=lqF16(b.S[h]);LQ.S.set(k,S)}return S}
 /* 준비 파일: 소블록 하나 또는 전 소블록(zip 안 json 여러 개). 수압표(S)는 소블록별 IDB 'lqS:이름'에 따로 두고, 고른 소블록 것만 메모리에 올림 */
-async function lqPrepRead(f,each){if(/\.zip$/i.test(f.name)){if(typeof JSZip==='undefined')throw new Error('ZIP(JSZip) 라이브러리를 불러오지 못했습니다.');const z=await JSZip.loadAsync(f),es=Object.values(z.files).filter(x=>!x.dir&&/\.json$/i.test(x.name));if(!es.length)throw new Error('ZIP 안에 .json이 없습니다.');
+async function lqPrepRead(f,each){if(/\.zip$/i.test(f.name)){if(typeof JSZip==='undefined')throw new Error('ZIP(JSZip) 라이브러리를 불러오지 못했습니다.');const z=await JSZip.loadAsync(f),all=Object.values(z.files).filter(x=>!x.dir),es=all.filter(x=>/\.json$/i.test(x.name));if(!es.length)throw new Error('ZIP 안에 .json이 없습니다 ('+(all.length?'든 파일 '+all.length+'개: '+all.slice(0,3).map(x=>x.name).join(', ')+(all.length>3?' …':''):'빈 ZIP')+' · '+((f.size||0)/1048576).toFixed(1)+'MB).');
   let first=null;for(let i=0;i<es.length;i++){const d=lqPrepParse(await es[i].async('string'),es[i].name);if(each)await each(d,i,es.length);if(!first)first=d;else if(!each)first.blocks.push(...d.blocks)}first.name=f.name;return first}
  const d=lqPrepParse(await f.text(),f.name);if(each)await each(d,0,1);d.name=f.name;return d}
 function lqPrepParse(t,fn){
@@ -18238,12 +18238,14 @@ async function lqPrepPut(meta,d){/* 소블록마다 수압표는 따로 저장, 
  return meta}
 async function lqEnsureS(nm){const b=lqPB(nm);if(!b||b.S)return b;const bn=b.name;/* IDB·표 기억은 준비 파일 원래 이름(지도 이름과 다를 수 있음) */let S=null;try{S=await IDB.get('lqS:'+bn)}catch(_){}
  if(S){LQ.prep.blocks.forEach(x=>{if(x!==b&&x.S)x.S=null});[...LQ.S.keys()].forEach(k=>{if(!k.startsWith(bn+'|'))LQ.S.delete(k)});b.S=S}return b}
-async function lqPrepLoad(f,opt){opt=opt||{};const m=$('lqPrepMsg');m.textContent=f.name+' 읽는 중…';
+async function lqPrepLoad(f,opt){opt=opt||{};const m=$('lqPrepMsg');m.textContent=f.name+' 읽는 중…';const me=opt.at?0:++LQP.loc;
+ /* 2026-12-07: PC에서 고른 파일을 읽는 동안 공유 서버 자동 받기(lqpCheck 8초)가 같이 돌아 서버 사본 오류가 화면을 덮던 것 → 직접 넣기가 우선 */
  try{let meta=LQ.prep?{...LQ.prep,blocks:LQ.prep.blocks.map(b=>{const x={...b};delete x.S;return x})}:null,n=0;
   await lqPrepRead(f,async(d,i,N)=>{if(meta&&String(meta.hours)!==String(d.hours))throw new Error('시점이 다른 준비 파일입니다 ('+d.hours+'시). 같은 계산 도구로 만든 파일을 넣으세요.');meta=await lqPrepPut(meta,d);n+=d.blocks.length;m.textContent=`${f.name} 넣는 중… ${i+1}/${N} (${d.blocks.map(b=>b.name).join(', ')})`});
   meta.name=f.name;meta.at=opt.at||Date.now();if(opt.at)meta.shv=opt.at;else delete meta.shv;await IDB.set('leak_prep',meta);LQ.prep=meta;LQ.S.clear();LQ.an.clear();lqBlkOpts();lqPrepShow();lqRenderTbl();m.innerHTML=`✅ 소블록 ${n}개를 ${opt.at?'공유 서버에서 받았습니다':'넣었습니다'} (모두 ${meta.blocks.length}개). `+m.innerHTML;
   if(!opt.at&&typeof SH==='object'&&SH.on&&SH.on())setTimeout(()=>lqpUp(true),500)}
- catch(e){m.textContent='준비 파일 읽기 실패: '+((e&&e.message)||e)}}
+ catch(e){const t='준비 파일 읽기 실패: '+((e&&e.message)||e);if(opt.at){LQP.err=t;if(LQ.prep||LQP.loc>LQP.locDone){lqPrepShow();return}}m.textContent=t}
+ finally{if(me)LQP.locDone=me}}
 /* 준비 파일 블록 이름 ≠ 지도 소블록 요약 (2026-12-04) */
 function lqPBDiff(){const m=lqPBMap();if(!m||!LQ.prep)return'';const mv=[],no=[];LQ.prep.blocks.forEach(b=>{const o=m.of.get(b);if(!o||o.nm===b.name)return;if(o.nm&&m.by.get(o.nm)===b)mv.push(esc(b.name)+'→'+esc(o.nm));else no.push(esc(b.name)+(o.mix?'('+esc(o.mix)+')':''))});if(!mv.length&&!no.length)return'';
  return `<br><span class="c-am">⚠ 준비 파일 블록 이름(관망 모델)이 지도 소블록과 다른 ${mv.length+no.length}개: 절점 위치로 지도 이름에 맞춰 씀 ${mv.length}개${mv.length?' ('+mv.slice(0,12).join(', ')+(mv.length>12?' …':'')+')':''}${no.length?` · 여러 블록에 걸치거나 겹쳐서 안 씀 ${no.length}개 (${no.slice(0,8).join(', ')}${no.length>8?' …':''})`:''}. 지도 경계로 다시 만든 준비 파일을 넣으면 없어집니다.</span>`}
@@ -18253,7 +18255,8 @@ function lqPrepShow(){const m=$('lqPrepMsg');if(!m)return;const d=LQ.prep;lqpLin
    이 기기에서 준비 파일을 넣으면 소블록별 json을 zip으로 다시 묶어 3MB 조각으로 올림(서버가 같거나 새것이면 안 올림).
    직원 기기는 앱을 열 때 받지 않고(34MB), ②-4가 확인해서 준비 파일이 없으면 PC는 저절로·폰은 ⬇ 받기 단추로 받음.
    버전 = leak_prep.at (받은 것은 서버 v 그대로) */
-const LQP={info:null,busy:false,msg:''};
+const LQP={info:null,busy:false,msg:'',loc:0,locDone:0,upWait:false,err:''};
+const lqpLocBusy=()=>LQP.loc>LQP.locDone;
 const lqpPhone=()=>{try{return matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<760}catch(_){return false}};
 function lqpLine(){const el=$('lqpLine');if(!el)return;if(typeof SH!=='object'||!SH.on||!SH.on()){el.innerHTML='<small>☁ 공유 서버 주소·공유 키를 넣으면 준비 파일을 직원과 같이 쓸 수 있습니다 (⚙️ 설정 › 🔑 앱 설정).</small>';return}
  const s=LQP.info,d=LQ.prep,lv=d&&d.at||0;let t='';
@@ -18266,28 +18269,34 @@ async function lqpWait(){for(let i=0;REF.busy&&i<90;i++)await new Promise(r=>set
 async function lqpInfo(){const r=(await shReq('refinfo')).ref||{};LQP.info=r.lqp||null;return LQP.info}
 /* 열 때 한 번(auto): 서버 상태만 보고, 준비 파일이 없는 PC면 저절로 받음 */
 async function lqpCheck(auto){if(typeof SH!=='object'||!SH.on||!SH.on()){lqpLine();return}try{const s=await lqpInfo();lqpLine();
-  if(auto&&s&&s.parts&&!LQ.prep&&!lqpPhone())lqpDown(true)}catch(_){}}
+  if(auto&&s&&s.parts&&!LQ.prep&&!lqpLocBusy()&&!lqpPhone())lqpDown(true)}catch(_){}}
 async function lqpDown(auto){if(LQP.busy)return;if(typeof SH!=='object'||!SH.on()){lqpLine();return}if(typeof JSZip==='undefined'){LQP.msg='⚠️ ZIP 라이브러리를 불러오지 못했습니다 (인터넷 확인).';lqpLine();LQP.msg='';return}
  LQP.busy=true;const say=t=>{LQP.msg=t;lqpLine()};try{if(!await lqpWait())throw new Error('다른 공유 작업 중입니다. 잠시 뒤 다시 눌러 주세요.');REF.busy=true;
   const s=await lqpInfo();if(!s||!s.parts)throw new Error('공유 서버에 준비 파일이 없습니다.');if(LQ.prep&&(LQ.prep.at||0)>=s.v){LQP.msg='';lqpLine();return}
   const bufs=[];for(let p=0;p<s.parts;p++){say(`⬇️ 누수 예측 준비 파일 받는 중… ${p+1}/${s.parts} (${refMB(s.size)})`);const r=await shReq('refget',{name:'lqp',v:s.v,part:p});bufs.push(shBlob(r.data))}
-  REF.busy=false;say('🧮 준비 파일 넣는 중…');
+  REF.busy=false;if(lqpLocBusy()||(LQ.prep&&(LQ.prep.at||0)>=s.v)){LQP.msg='';lqpLine();return}/* 받는 사이 이 PC에서 직접 넣었으면 그것을 씀 */
+  say('🧮 준비 파일 넣는 중…');LQP.err='';
   await lqPrepLoad(new File([new Blob(bufs)],'공유 서버 준비 파일.zip'),{at:s.v});
-  if(!LQ.prep||LQ.prep.at!==s.v)throw new Error($('lqPrepMsg').textContent||'준비 파일을 넣지 못했습니다.');
+  if(!LQ.prep||LQ.prep.at!==s.v){const why=LQP.err||$('lqPrepMsg').textContent||'준비 파일을 넣지 못했습니다.';
+   /* 서버 사본이 깨졌고 이 PC에 준비 파일이 있으면 이 PC 것으로 서버 사본을 바꿈 */
+   if(LQ.prep&&LQ.prep.blocks&&LQ.prep.blocks.length){LQP.fix=true;throw new Error('공유 서버 사본을 읽지 못했습니다 ('+why.replace(/^준비 파일 읽기 실패:\s*/,'')+'). 이 PC 준비 파일로 서버 사본을 다시 올립니다.')}
+   throw new Error(why+' — 관리자 PC에서 준비 파일 .zip을 ②-4에 다시 넣으면 서버 사본이 새로 올라갑니다.')}
   LQP.msg='';lqpLine();if(typeof phToast==='function')phToast(`🧮 공유 서버에서 누수 예측 준비 파일(소블록 ${s.cnt}개)을 받았습니다.`)}
  catch(e){say('<span class="c-rd">⚠️ 준비 파일 받기 실패: '+esc((e&&e.message)||e)+'</span> <button type="button" class="btn ol" data-lqp="dn">⬇ 다시 받기</button>');LQP.msg=''}
- finally{REF.busy=false;LQP.busy=false}}
-async function lqpUp(auto){if(LQP.busy)return;if(typeof SH!=='object'||!SH.on()){lqpLine();return}const d=LQ.prep;if(!d||!d.blocks.length){LQP.msg='이 기기에 준비 파일이 없습니다 — 먼저 위 칸에 .zip을 넣어 주세요.';lqpLine();LQP.msg='';return}
+ finally{REF.busy=false;LQP.busy=false;const fix=LQP.fix;LQP.fix=false;if(fix||LQP.upWait){LQP.upWait=false;setTimeout(()=>lqpUp(!fix?true:'fix'),800)}}}
+async function lqpUp(auto){if(LQP.busy){if(auto)LQP.upWait=true;return}if(typeof SH!=='object'||!SH.on()){lqpLine();return}const d=LQ.prep;if(!d||!d.blocks.length){LQP.msg='이 기기에 준비 파일이 없습니다 — 먼저 위 칸에 .zip을 넣어 주세요.';lqpLine();LQP.msg='';return}
  if(typeof JSZip==='undefined'){LQP.msg='⚠️ ZIP 라이브러리를 불러오지 못했습니다 (인터넷 확인).';lqpLine();LQP.msg='';return}
  LQP.busy=true;const say=t=>{LQP.msg=t;lqpLine()};try{if(!await lqpWait())throw new Error('다른 공유 작업 중입니다. 잠시 뒤 다시 눌러 주세요.');REF.busy=true;
-  const s=await lqpInfo();if(s&&s.v>=d.at){LQP.msg='';lqpLine();return}
+  const s=await lqpInfo();if(s&&s.v>=d.at&&auto!=='fix'){LQP.msg='';lqpLine();return}
+  const vUp=auto==='fix'&&s&&s.v>=d.at?s.v+1:d.at;
   const head={...d};delete head.blocks;delete head.name;delete head.shv;const z=new JSZip();let n=0;
   for(const b of d.blocks){let S=null;try{S=await IDB.get('lqS:'+b.name)}catch(_){}if(!S)continue;say(`🧮 준비 파일 묶는 중… ${++n}/${d.blocks.length} (${esc(b.name)})`);z.file(String(b.name).replace(/[\\/:*?"<>|]/g,'_')+'.json',JSON.stringify({...head,blocks:[{...b,S}]}))}
   if(!n)throw new Error('이 기기에 저장된 수압표가 없습니다. 준비 파일을 다시 넣어 주세요.');
   say('🧮 준비 파일 압축 중…');const u8=await z.generateAsync({type:'uint8array',compression:'DEFLATE',compressionOptions:{level:6}}),parts=Math.ceil(u8.length/REF.PART);
+  {const ck=await JSZip.loadAsync(u8),nj=Object.values(ck.files).filter(x=>!x.dir&&/\.json$/i.test(x.name)).length;if(nj!==n)throw new Error(`묶은 zip 확인 실패 (.json ${nj}/${n}개) — 올리지 않았습니다.`)}
   if(parts>40)throw new Error(`준비 파일이 너무 큽니다 (${refMB(u8.length)}, 120MB까지).`);
-  for(let p=0;p<parts;p++){say(`⏫ 누수 예측 준비 파일 올리는 중… ${p+1}/${parts} (${refMB(u8.length)})`);await shReq('refput',{name:'lqp',v:d.at,part:p,parts,size:u8.length,cnt:n,data:await shB64(new Blob([u8.subarray(p*REF.PART,(p+1)*REF.PART)]))})}
-  d.shv=d.at;try{await IDB.set('leak_prep',d)}catch(_){}await lqpInfo();LQP.msg='';lqpLine();
+  for(let p=0;p<parts;p++){say(`⏫ 누수 예측 준비 파일 올리는 중… ${p+1}/${parts} (${refMB(u8.length)})`);await shReq('refput',{name:'lqp',v:vUp,part:p,parts,size:u8.length,cnt:n,data:await shB64(new Blob([u8.subarray(p*REF.PART,(p+1)*REF.PART)]))})}
+  d.at=vUp;d.shv=vUp;try{await IDB.set('leak_prep',d)}catch(_){}await lqpInfo();LQP.msg='';lqpLine();
   if(typeof phToast==='function')phToast(`☁️ 누수 예측 준비 파일(소블록 ${n}개)을 공유 서버에 올렸습니다 — 직원 PC는 ②-4에서 저절로 받습니다.`)}
  catch(e){const m=String((e&&e.message)||e);say('<span class="c-rd">⚠️ 준비 파일 공유 실패: '+esc(/알 수 없는 기준자료/.test(m)?'공유 서버 Code.gs를 2026-11-28 판 ②로 바꾸고 새 버전으로 배포해 주세요.':m)+'</span> <button type="button" class="btn ol" data-lqp="up">⏫ 다시 올리기</button>');LQP.msg=''}
  finally{REF.busy=false;LQP.busy=false}}
