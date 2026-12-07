@@ -7177,6 +7177,9 @@ function drawNorth(g,x,y,u){g.save();g.translate(x,y);g.fillStyle='rgba(15,23,42
 function blkAtView(view){if(!S.net)return'';let best=null,bd=1/0;S.net.nodes.forEach(n=>{if(!n.blk||!isFinite(n.x))return;const d=(n.x-view.cx)**2+(n.y-view.cy)**2;if(d<bd){bd=d;best=n}});return best&&Math.sqrt(bd)<view.s*80&&MAP.W*view.s<6000?best.blk:''}
 const colLab=()=>{const nv=$('nVar'),lv=$('lVar'),t=(e,re)=>e&&e.selectedOptions[0]?e.selectedOptions[0].textContent.trim().replace(re,''):'';return[t(nv,/^절점\s*[:：]\s*/),t(lv,/^관로\s*[:：]\s*/)]};
 
+/* 3D 보기: 범례·설명 (v50 패널 #g50lg·#g50xv에서 읽음) */
+function leg3(){const L=$('g50lg'),O=window.__gw50&&window.__gw50.O;if(O&&O.m==='pil'&&L){const t=(L.querySelector('.t')||{}).textContent||'기둥 색 = 수압(m)';return[{t,it:[...L.querySelectorAll('.lg')].map(d=>[(d.querySelector('b')||{}).style?.background||'#94a3b8',d.textContent.trim()])}].filter(g=>g.it.length)}const G=legItems(),Lk=G.filter(g=>/^관로/.test(g.t));return Lk.length?Lk:G}
+function info3(){const O=(window.__gw50&&window.__gw50.O)||{},m={pil:'수압 기둥',hgl:'수두면',ter:'지형만'}[O.m]||'3D',x=($('g50xv')||{}).textContent||'';return`3D 보기 · ${m}${x?' · 높이 과장 '+x:''}`}
 /* ══ ① 화면 캡처 ══ */
 const CO=lsJ('gw-shot',{leg:1,band:1,bg:1});const coSave=()=>lsSet('gw-shot',JSON.stringify(CO));
 const SH={busy:false,s:null};
@@ -7187,11 +7190,12 @@ async function shot(){if(!S.net||!S.view){toast('관망을 먼저 여세요.');r
   const W=base.width,Hm=base.height,bh=CO.band?Math.round(30*k):0,c=document.createElement('canvas');c.width=W;c.height=Hm+bh;const g=c.getContext('2d');
   g.fillStyle='#fff';g.fillRect(0,0,W,c.height);g.drawImage(base,0,0);
   if(!on3)drawNorth(g,W-30*k,30*k,k);
-  if(CO.leg&&!on3)drawLeg(g,legItems(),W-10*k,Hm-10*k,Math.min(W*.55,360*k),k,'br');
+  if(CO.leg)drawLeg(g,on3?leg3():legItems(),W-10*k,Hm-10*k,Math.min(W*.55,360*k),k,'br');
+  if(on3){const t=info3();g.font=`700 ${11.5*k}px ${FN}`;const tw=g.measureText(t).width+14*k;g.fillStyle='rgba(15,23,38,.85)';g.fillRect(10*k,10*k,tw,24*k);g.fillStyle='#e2e8f0';g.textBaseline='middle';g.textAlign='left';g.fillText(t,17*k,22*k)}
   const blk=blkAtView(S.view);
   if(bh){const y=Hm+bh/2+1.5*k;g.fillStyle=ACC;g.fillRect(0,Hm,W,3*k);g.textBaseline='middle';g.textAlign='left';g.fillStyle='#111827';g.font=`700 ${12.5*k}px ${FN}`;
-   const [nl,ll]=colLab();g.fillText(`${dts(new Date())} · ${mname()}${tnow()?' · 해석 '+tnow():''}${blk?' · 소블록 '+blk:''}${on3?' · 3D 보기':''}`,10*k,y,W*.62);
-   g.textAlign='right';g.fillStyle='#64748b';g.font=`${10.5*k}px ${FN}`;g.fillText(`색: ${nl}·${ll} · 스마트 물길해석 · 만든이: 구병순`,W-10*k,y,W*.36)}
+   const [nl,ll]=colLab();g.fillText(`${dts(new Date())} · ${mname()}${tnow()?' · 해석 '+tnow():''}${blk&&!on3?' · 소블록 '+blk:''}${on3?' · '+info3():''}`,10*k,y,W*.62);
+   g.textAlign='right';g.fillStyle='#64748b';g.font=`${10.5*k}px ${FN}`;g.fillText(`${on3?'':'색: '+nl+'·'+ll+' · '}스마트 물길해석 · 만든이: 구병순`,W-10*k,y,W*.36)}
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)throw new Error('그림을 만들지 못했습니다');
   if(SH.s&&SH.s.url)URL.revokeObjectURL(SH.s.url);SH.s={blob,url:URL.createObjectURL(blob),note,name:`지도화면_${mname().replace(/[^\w가-힣-]/g,'_')}_${stamp(new Date())}.png`,on3};
   view();if(st)st.textContent='📷 화면을 찍었습니다'}
@@ -7207,7 +7211,7 @@ function view(){const s=SH.s;if(!s)return;let o=$('g53shot');
  <div class="im"><img src="${s.url}" alt="지도 화면 캡처"></div>
  <div class="f"><label><input type="checkbox" data-o="leg" ${CO.leg?'checked':''}> 범례</label><label><input type="checkbox" data-o="band" ${CO.band?'checked':''}> 아래 정보 줄</label><label><input type="checkbox" data-o="bg" ${CO.bg?'checked':''}> 배경지도</label>
  <span class="sp"></span><button type="button" class="p" data-m="d">💾 PNG 저장</button><button type="button" data-m="c">📋 복사</button>${sh?'<button type="button" data-m="s">📤 공유</button>':''}<button type="button" data-m="r">🔄 다시 찍기</button></div>
- <p class="n">${s.note?'<span class="wn">'+e3(s.note)+'</span> ':''}${s.on3?'3D 보기 화면을 그대로 찍었습니다.':'지금 보이는 지도 그대로(색·라벨·선택·축척) 찍었습니다. 말풍선·버튼·떠 있는 창은 넣지 않습니다.'} 📋 복사 뒤 카톡·한글·엑셀에 붙여 넣을 수 있습니다.</p></div>`;
+ <p class="n">${s.note?'<span class="wn">'+e3(s.note)+'</span> ':''}${s.on3?'3D 보기 화면을 지금 각도 그대로 찍었습니다(왼쪽 위 3D 패널·말풍선은 빼고 범례만 넣음). 각도를 바꾼 뒤 🔄 다시 찍기를 누르면 됩니다.':'지금 보이는 지도 그대로(색·라벨·선택·축척) 찍었습니다. 말풍선·버튼·떠 있는 창은 넣지 않습니다.'} 📋 복사 뒤 카톡·한글·엑셀에 붙여 넣을 수 있습니다.</p></div>`;
  o.hidden=false}
 async function copy(){try{await navigator.clipboard.write([new ClipboardItem({'image/png':SH.s.blob})]);toast('📋 그림을 복사했습니다. 붙여 넣을 곳에서 Ctrl+V 하세요.')}catch(e){toast('이 브라우저에서는 그림 복사가 막혀 있습니다. 💾 저장을 쓰세요.',5000)}}
 async function share(){const s=SH.s,f=new File([s.blob],s.name,{type:'image/png'});try{await navigator.share({files:[f],title:'지도 화면'})}catch(e){if(e&&e.name!=='AbortError')offerBlob(s.blob,s.name)}}
@@ -7527,8 +7531,13 @@ const XB53={shot53:()=>shot(),bpMap:()=>bpOpen(),dash:()=>dwToggle()};
 const _ra53=rbAct;rbAct=function(a,b){if(XB53[a]){XB53[a](b);return}if(a==='png'&&b&&!b.closest('#gpRib')&&!b.closest('.gw')){shot();return}return _ra53.apply(this,arguments)};
 try{if($('gp')&&T.rib)gpRib(T.rib)}catch(e){console.warn('v53 rib',e)}
 
+/* ── 3D 패널(v50)에 📷 3D 화면 캡처 단추 ── */
+function cap3Btn(){const p=$('g50p');if(!p||$('g53c3'))return;const r=document.createElement('div');r.className='r';r.innerHTML='<button type="button" id="g53c3" title="지금 3D 화면을 각도 그대로 그림 한 장으로 (범례·정보 줄 포함 · PNG 저장·복사)">📷 3D 화면 캡처</button>';
+ const lg=$('g50lg');if(lg&&lg.parentNode===p)p.insertBefore(r,lg);else p.appendChild(r);r.querySelector('button').onclick=e=>{e.stopPropagation();shot()}}
+try{cap3Btn();if(!$('g53c3')){const mo=new MutationObserver(()=>{if($('g50p')){cap3Btn();if($('g53c3'))mo.disconnect()}});mo.observe(document.body,{childList:true,subtree:true})}}catch(e){console.warn('v53 3D 단추',e)}
 /* ── 명령 줄(v51) 연결 ── */
 (window.__gwCmdHooks=window.__gwCmdHooks||[]).push(async(s0,H)=>{const t=String(s0||'').trim();let m;
+ if(/^3\s*D\s*(화면\s*)?(캡[처쳐]|스샷)$/i.test(t)){const g=window.__gw50;if(g&&!g.on){g.open();setTimeout(shot,1500)}else shot();H.say(s0,'📷 3D 화면 캡처');return true}
  if(/^(화면\s*)?(캡[처쳐]|스샷|스크린샷|화면\s*저장|지도\s*캡[처쳐])$/.test(t)){shot();H.say(s0,'📷 화면 캡처 · 미리 보기 창에서 저장·복사');return true}
  if(/^(대시보드|대쉬보드|dashboard)(\s*(열기|닫기|창))?$/i.test(t)){dwToggle();H.say(s0,DW.w&&!DW.w.closed?'🖥 대시보드 새 창 (Alt+D)':'🖥 대시보드 창 닫음');return true}
  if((m=/^(\S+)?\s*(소블록\s*)?현황도$/.exec(t))){const b=m[1]&&H.blkOf?H.blkOf(m[1]):'';if(m[1]&&!b&&!/^소블록$/.test(m[1])){H.say(s0,`'${esc(m[1])}' 소블록을 찾지 못했습니다.`);return true}bpOpen(b||'');H.say(s0,`🗺 소블록 현황도${b?' · '+esc(b):''} · 오른쪽 창에서 PDF·그림`);return true}
