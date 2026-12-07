@@ -2726,7 +2726,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v53 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v54 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -6733,17 +6733,20 @@ try{const btn=gb('mgIn','down','물길주소 변경 받기',{tip:'스마트 물�
  if($('gp')&&T.rib)gpRib(T.rib)}catch(e){console.warn('v47 rib',e)}
 window.__gw47={show,openBox,plan,apply,custGo,M,check,bPlan,bApply,bUndo,stRows,stLk,blkSum,render};
 })()}catch(e){console.warn('v47',e)}
-/* ════ v50 3D 보기 탭 (2026-12-07) ════
+/* ════ v50 3D 보기 탭 (2026-12-07, v54 값 라벨·관로 색·범위 요약·마우스 올림 정보) ════
    지도 위 탭 막대 '2D' 옆에 '3D' 탭. 3D를 누를 때의 2D 화면 범위를 입체로 그림(three.js r187, MIT, 아래 #g50three에 내장 — 처음 누를 때만 읽음).
    보기 3가지: 수압 기둥(땅 위 기둥 높이·색 = 수압) / 수두면(관로를 지반고+수압 높이에 띄움, 땅과의 간격 = 수압) / 지형만.
    땅 = 절점 표고로 만든 면(IDW). 배경지도 덮기 = 지금 고른 배경(#bm) 타일을 지형에 입힘(타일 서버가 CORS를 허용할 때만).
    관로 색은 2D와 같음(l.col). 시간 막대·해석·색 기준이 바뀌면 draw를 감싸 3D도 따라 바뀜. 클릭 = 가까운 절점 정보, '2D에서 보기'.
-   휴대폰(손가락 입력)은 관로 8,000개까지. 설정 localStorage gw-3d. window.__gw50. */
+   휴대폰(손가락 입력)은 관로 8,000개까지. 설정 localStorage gw-3d. window.__gw50.
+   v54: 값 라벨(수압·수두·표고·ID, 겹침 피해 화면에 최대 150개, 범위 안 최저 수압 5곳은 ▼ 빨간 라벨 늘 표시),
+   관로 색 기준(수압 구간·수두 6단계·2D와 같게), 수두면 내림선도 수압 색, 범위 안 최저·평균·최고 요약, PC 마우스 올림 정보, 표고가 범위 밑인 절점은 땅 높이로. */
 try{(()=>{
-const KS='gw-3d';const O={m:'pil',terr:true,bg:true};try{Object.assign(O,JSON.parse(localStorage.getItem(KS)||'{}'))}catch(e){}
+const KS='gw-3d';const O={m:'pil',terr:true,bg:true,cb:'p',lb:'p'};try{Object.assign(O,JSON.parse(localStorage.getItem(KS)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KS,JSON.stringify(O))}catch(e){}};
 const MOB=matchMedia('(pointer:coarse)').matches,LIM=MOB?8000:60000;
-let TH=null,R3=null,SC=null,CAM=null,CTL=null,V=null,on=false,sig='',rq=0;
+let TH=null,R3=null,SC=null,CAM=null,CTL=null,V=null,on=false,sig='',rq=0,LBM=MOB?50:150;
+const HC=['#e5484d','#f59e0b','#eab308','#22c55e','#38bdf8','#6366f1'];
 const PC=[[15,'#e5484d','15 미만'],[25,'#f59e0b','15 ~ 25'],[50,'#22c55e','25 ~ 50'],[70,'#38bdf8','50 ~ 70'],[1e9,'#a78bfa','70 이상']];
 const pcol=p=>{for(const c of PC)if(p<c[0])return c[1];return PC[4][1]};
 const st=document.createElement('style');st.textContent=
@@ -6758,6 +6761,9 @@ const st=document.createElement('style');st.textContent=
 '#g50i{position:absolute;right:8px;top:52px;min-width:170px;background:rgba(15,23,38,.94);color:#dbe4f0;border:1px solid #2a3b57;border-radius:6px;font-size:12px;padding:7px 9px;display:none}#g50i.on{display:block}'+
 '#g50i table{border-collapse:collapse;margin:4px 0}#g50i td{padding:1px 6px 1px 0}#g50i td:first-child{color:#8ea0b8}#g50i button{padding:3px 7px;border:1px solid #3d6fb8;border-radius:4px;background:#1d3b6b;color:#fff;font-size:12px;cursor:pointer}'+
 '#g50w{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);color:#cdd8e6;font-size:13px;background:rgba(15,23,38,.9);border:1px solid #2a3b57;border-radius:6px;padding:10px 14px;display:none;max-width:80%;text-align:center}';
+st.textContent+='#g50L{position:absolute;inset:0;pointer-events:none;overflow:hidden}#g50L span{position:absolute;transform:translate(-50%,-100%);margin-top:-3px;padding:0 4px;border-left:3px solid #22c55e;border-radius:2px;background:rgba(11,18,32,.82);color:#f1f5f9;font:600 11px/15px "Noto Sans KR",sans-serif;white-space:nowrap}'+
+ '#g50L span.lo{background:rgba(127,29,29,.92);border-left-color:#fecaca;color:#fff}#g50sum{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:rgba(15,23,38,.9);color:#cbd5e1;border:1px solid #2a3b57;border-radius:14px;padding:3px 12px;font-size:12px;white-space:nowrap;pointer-events:none}#g50sum:empty{display:none}#g50sum b{color:#fff}#g50sum .lo{color:#fca5a5}#g50p .g50s{background:#0b1220;color:#fff;border:1px solid #2a3b57;border-radius:3px;font-size:12px;padding:1px 2px}'+
+ '#g50tt{position:absolute;pointer-events:none;display:none;background:rgba(15,23,38,.95);color:#e2e8f0;border:1px solid #3d6fb8;border-radius:4px;padding:3px 7px;font-size:12px;white-space:nowrap}';
 document.head.appendChild(st);
 // 탭
 const bar=document.querySelector('.gp-2d');let t2=bar&&bar.querySelector('span'),t3=null;
@@ -6767,21 +6773,28 @@ if(bar&&t2){t2.classList.add('g50on');t2.title='2D 지도';t3=document.createEle
 const box=$('mapbox');const W3=document.createElement('div');W3.id='g50';W3.innerHTML=
 '<div id="g50p"><div class="h"><span>3D 보기</span><span id="g50mn">▾</span></div>'+
 '<div class="r"><span class="t">보기</span><button data-m="pil">수압 기둥</button><button data-m="hgl">수두면</button><button data-m="ter">지형만</button></div>'+
+'<div class="r">관로 색 <select id="g50cb" class="g50s"><option value="p">수압</option><option value="h">수두</option><option value="2d">2D와 같게</option></select> 라벨 <select id="g50lb" class="g50s"><option value="p">수압</option><option value="h">수두</option><option value="e">표고</option><option value="id">절점 ID</option><option value="off">끄기</option></select></div>'+
 '<div class="r"><span class="t">높이 과장 <b id="g50xv">×5</b></span><input id="g50x" type="range" min="1" max="40" step="1" value="5" aria-label="높이 과장"></div>'+
 '<div class="r"><label><input type="checkbox" id="g50tr"> 지형면(절점 표고)</label><label><input type="checkbox" id="g50bg"> 배경지도 덮기</label></div>'+
 '<div class="r"><button data-v="top">위에서</button><button data-v="obl">비스듬히</button><button data-v="re" title="2D에서 옮기거나 확대한 범위로 다시 만들기">2D 범위로 다시</button></div>'+
 '<div class="r" id="g50lg"></div><div class="r t" id="g50s"></div>'+
 '<div class="r t">왼쪽 끌기 회전 · 오른쪽 끌기 이동 · 휠 확대 · 클릭 = 절점 정보</div></div>'+
-'<div id="g50i"></div><div id="g50w"></div>';
-box.appendChild(W3);
+'<div id="g50i"></div><div id="g50w"></div><div id="g50sum"></div><div id="g50tt"></div>';
+box.appendChild(W3);{const L=document.createElement('div');L.id='g50L';W3.insertBefore(L,W3.firstChild)}
 const P_=$('g50p');if(MOB&&innerWidth<700){P_.classList.add('min');setTimeout(()=>{const m=$('g50mn');if(m)m.textContent='▸'})}P_.querySelector('.h').onclick=()=>{P_.classList.toggle('min');$('g50mn').textContent=P_.classList.contains('min')?'▸':'▾'};
 P_.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{O.m=b.dataset.m;save();ui();upd(true)});
+$('g50cb').onchange=()=>{O.cb=$('g50cb').value;save();ui();upd(true)};$('g50lb').onchange=()=>{O.lb=$('g50lb').value;save();ui();rnd()};
 P_.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const v=b.dataset.v;if(v==='re')build();else cam(v)});
 $('g50x').oninput=()=>{if(!V)return;V.ex=+$('g50x').value;$('g50xv').textContent='×'+V.ex;terrZ();upd(true)};
 $('g50tr').onchange=()=>{O.terr=$('g50tr').checked;save();if(V&&V.terr)V.terr.visible=O.terr;if(O.terr&&O.bg)bgTex();rnd()};
 $('g50bg').onchange=()=>{O.bg=$('g50bg').checked;save();bgTex();rnd()};
-function ui(){P_.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===O.m));$('g50tr').checked=O.terr;$('g50bg').checked=O.bg;
- $('g50lg').innerHTML=O.m==='pil'?'<span class="t">기둥 색 = 수압(m)</span>'+PC.map(c=>`<div class="lg"><b style="background:${c[1]}"></b>${c[2]}</div>`).join(''):'<span class="t">관로 색 = 2D 지도의 색 기준과 같음</span>'}
+function ui(){P_.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===O.m));$('g50cb').value=O.cb;$('g50lb').value=O.lb;
+$('g50tr').checked=O.terr;$('g50bg').checked=O.bg;legend()}
+function legend(){const el=$('g50lg');if(!el)return;const pl=PC.map(c=>`<div class="lg"><b style="background:${c[1]}"></b>${c[2]}</div>`).join('');let h='';
+ if(O.m==='pil'||O.cb==='p')h+=`<span class="t">${O.m==='pil'&&O.cb!=='p'?'기둥':O.m==='pil'?'기둥·관로':'관로'} 색 = 수압(m)</span>`+pl;
+ if(O.cb==='h'){const a=V&&V.hb;h+='<span class="t">관로 색 = 수두(m, 범위 안)</span>'+(a?HC.map((c,k)=>`<div class="lg"><b style="background:${c}"></b>${k?'':'~'}${Math.round(a[0]+(a[1]-a[0])*k/HC.length)}${k===HC.length-1?'~':''}</div>`).join(''):'')}
+ if(O.cb==='2d')h+='<span class="t">관로 색 = 2D 지도의 색 기준과 같음</span>';
+ if(O.m==='hgl')h+='<span class="t">세로선 길이 = 수압 (색도 수압)</span>';el.innerHTML=h}
 const warn=m=>{const w=$('g50w');w.textContent=m||'';w.style.display=m?'block':'none'};
 // three.js 읽기(처음 한 번)
 function loadTH(){if(TH)return TH;if(window.G50THREE)return TH=window.G50THREE;const s=$('g50three');if(!s)throw new Error('3D 라이브러리가 없습니다');
@@ -6793,14 +6806,15 @@ function init(){const T=loadTH();if(R3)return;
  CTL=new T.OrbitControls(CAM,R3.domElement);CTL.enableDamping=false;CTL.screenSpacePanning=true;CTL.maxPolarAngle=Math.PI*0.495;CTL.addEventListener('change',rnd);
  new ResizeObserver(size).observe(W3);
  let dn=null;R3.domElement.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY]});
- R3.domElement.addEventListener('pointerup',e=>{if(dn&&Math.hypot(e.clientX-dn[0],e.clientY-dn[1])<5)pick(e);dn=null})}
+ R3.domElement.addEventListener('pointerup',e=>{if(dn&&Math.hypot(e.clientX-dn[0],e.clientY-dn[1])<5)pick(e);dn=null});
+ if(!MOB){let hq=0,he=null;R3.domElement.addEventListener('pointermove',e=>{he=e;if(e.buttons){$('g50tt').style.display='none';return}if(!hq)hq=requestAnimationFrame(()=>{hq=0;hover(he)})});R3.domElement.addEventListener('pointerleave',()=>{$('g50tt').style.display='none'})}}
 function size(){if(!R3)return;const w=W3.clientWidth,h=W3.clientHeight;if(!w||!h)return;R3.setSize(w,h,false);CAM.aspect=w/h;CAM.updateProjectionMatrix();rnd()}
-function rnd(){if(!R3||!on||rq)return;rq=requestAnimationFrame(()=>{rq=0;R3.render(SC,CAM)})}
+function rnd(){if(!R3||!on||rq)return;rq=requestAnimationFrame(()=>{rq=0;R3.render(SC,CAM);labels()})}
 function clear(){if(!V)return;V.objs.forEach(o=>{SC.remove(o);o.geometry&&o.geometry.dispose();const m=o.material;if(m){m.map&&m.map.dispose();m.dispose()}});V=null}
 function open(){if(!S.net){toast('관망을 먼저 열어 주세요.');return}
  try{init()}catch(e){console.warn('v50',e);toast('3D 보기를 시작하지 못했습니다: '+e.message,6000);return}
  on=true;W3.classList.add('on');t2&&t2.classList.remove('g50on');t3&&t3.classList.add('g50on');ui();size();build()}
-function close(){on=false;W3.classList.remove('on');t3&&t3.classList.remove('g50on');t2&&t2.classList.add('g50on');$('g50i').classList.remove('on');try{draw()}catch(e){}}
+function close(){on=false;W3.classList.remove('on');t3&&t3.classList.remove('g50on');t2&&t2.classList.add('g50on');$('g50i').classList.remove('on');$('g50L').style.display='none';$('g50tt').style.display='none';try{draw()}catch(e){}}
 // 범위 안 관망으로 장면 만들기
 function build(){const T=TH;clear();warn('');$('g50i').classList.remove('on');if(!S.net||!S.view)return;
  const vx0=WX(0),vx1=WX(MAP.W),vy0=WY(MAP.H),vy1=WY(0);
@@ -6829,7 +6843,7 @@ function build(){const T=TH;clear();warn('');$('g50i').classList.remove('on');if
  // 수두면 내림선
  const step=Math.max(1,Math.ceil(ni.length/4000)),di=ni.filter((_,k)=>k%step===0);V.di=di;
  const dg=new T.BufferGeometry();dg.setAttribute('position',new T.BufferAttribute(new Float32Array(di.length*6),3));
- const drop=new T.LineSegments(dg,new T.LineBasicMaterial({color:0x7aa7d9,transparent:true,opacity:.35}));drop.frustumCulled=false;SC.add(drop);V.drop=drop;V.objs.push(drop);
+ dg.setAttribute('color',new T.BufferAttribute(new Float32Array(di.length*6),3));const drop=new T.LineSegments(dg,new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.55}));drop.frustumCulled=false;SC.add(drop);V.drop=drop;V.objs.push(drop);
  // 고른 절점 표시
  const sg=new T.BufferGeometry();sg.setAttribute('position',new T.BufferAttribute(new Float32Array(6),3));const sel=new T.LineSegments(sg,new T.LineBasicMaterial({color:0xfbbf24}));sel.visible=false;SC.add(sel);V.sel=sel;V.objs.push(sel);
  // 지형면
@@ -6848,21 +6862,31 @@ function terrZ(){if(!V)return;const T=TH,g=V.terr.geometry,pos=g.attributes.posi
  const r=Math.max(1,(Math.max(...V.TE)-V.z0));for(let i=0;i<pos.count;i++){const z=V.TE[i]-V.z0;pos.setZ(i,z*ex);const t=Math.min(1,z/r);col.setXYZ(i,.12+.26*t,.18+.2*t,.15+.1*t)}
  pos.needsUpdate=true;col.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()}
 const CC=new Map();function c3(s){let c=CC.get(s);if(!c){c=new TH.Color();try{c.setStyle(s||'#94a3b8')}catch(e){c.set('#94a3b8')}CC.set(s,c);if(CC.size>4000)CC.clear()}return c}
+const gz=i=>{const n=S.net.nodes[i];return Math.max(0,(isFinite(n.elev)?n.elev:V.z0)-V.z0)};
+const headv=i=>{const n=S.net.nodes[i],R=S.res;if(!R||!R.P[S.k])return n.elev;const v=R.P[S.k][i];return isFinite(v)?v+n.elev:n.elev};
+const rawP=i=>{const R=S.res;return R&&R.P[S.k]?R.P[S.k][i]:NaN};
+const hcol=h=>{const a=V.hb;if(!a)return HC[3];const t=(h-a[0])/((a[1]-a[0])||1);return HC[Math.max(0,Math.min(HC.length-1,Math.floor(t*HC.length)))]};
 const pres=i=>{const R=S.res;if(!R||!R.P[S.k])return 0;const v=R.P[S.k][i];return isFinite(v)?Math.max(0,Math.min(150,v)):0};
 // 높이·색 다시(시간·모드·색 바뀔 때)
 function upd(force){if(!V||!on)return;const ls=V.ls,step=Math.max(1,Math.floor(ls.length/150));let sg=O.m+'|'+V.ex+'|'+S.k+'|'+(S.res?S.res.t.length:0)+'|'+(S.res&&S.res.P[S.k]?S.res.P[S.k][V.ni[0]]:'');
- for(let j=0;j<ls.length;j+=step)sg+=ls[j].col;if(!force&&sg===sig&&S.res===V.res)return;sig=sg;V.res=S.res;
+ sg+='|'+O.cb;if(O.cb==='2d')for(let j=0;j<ls.length;j+=step)sg+=ls[j].col;if(!force&&sg===sig&&S.res===V.res)return;sig=sg;V.res=S.res;
  const N=S.net.nodes,ex=V.ex,z0=V.z0,lift=V.span*.0015,hg=O.m==='hgl';
- const zN=i=>{const n=N[i];return((isFinite(n.elev)?n.elev:z0)-z0+(hg?pres(i):0))*ex+lift};
+ const zN=i=>(gz(i)+(hg?pres(i):0))*ex+lift;
+ // 범위 안 수두 범위(2~98%)·수압 요약·최저 5곳
+ {const H=V.ni.map(headv).filter(isFinite).sort((a,b)=>a-b),qh=f=>H[Math.min(H.length-1,Math.floor(f*(H.length-1)))];V.hb=H.length?[qh(.02),qh(.98)]:null;
+  const J=V.ni.filter(i=>N[i].type===0&&isFinite(rawP(i)));V.low=new Set(S.res?J.slice().sort((a,b)=>rawP(a)-rawP(b)).slice(0,5):[]);
+  const el=$('g50sum');if(S.res&&J.length){let mn=J[0],mx=J[0],sm=0;J.forEach(i=>{const p=rawP(i);sm+=p;if(p<rawP(mn))mn=i;if(p>rawP(mx))mx=i});
+   const e=x=>String(x).replace(/[<&]/g,'');el.innerHTML=`3D 범위 수압(${e($('tSl')&&S.res.t[S.k]!=null?String(Math.floor(S.res.t[S.k]/3600)).padStart(2,'0')+'시':'')}) 최저 <b class="lo">${rawP(mn).toFixed(1)}</b> (${e(N[mn].id)}) · 평균 <b>${(sm/J.length).toFixed(1)}</b> · 최고 <b>${rawP(mx).toFixed(1)}</b> m`}else el.textContent=''}
+ const vc=i=>O.cb==='h'?headv(i):pres(i),cf=v=>O.cb==='h'?hcol(v):pcol(v);
  const LP=V.lines.geometry.attributes.position.array,LC=V.lines.geometry.attributes.color.array,LF=V.LF;let o=0;
- ls.forEach(l=>{const za=zN(l.n1-1),zb=zN(l.n2-1),c=c3(l.col),k=l.xs.length-1;for(let j=0;j<k;j++,o++){LP[o*6+2]=za+(zb-za)*LF[o*2];LP[o*6+5]=za+(zb-za)*LF[o*2+1];LC[o*6]=LC[o*6+3]=c.r;LC[o*6+1]=LC[o*6+4]=c.g;LC[o*6+2]=LC[o*6+5]=c.b}});
+ ls.forEach(l=>{const za=zN(l.n1-1),zb=zN(l.n2-1),k=l.xs.length-1,va=O.cb==='2d'?0:vc(l.n1-1),vb=O.cb==='2d'?0:vc(l.n2-1);for(let j=0;j<k;j++,o++){const c=O.cb==='2d'?c3(l.col):c3(cf(va+(vb-va)*(LF[o*2]+LF[o*2+1])/2));LP[o*6+2]=za+(zb-za)*LF[o*2];LP[o*6+5]=za+(zb-za)*LF[o*2+1];LC[o*6]=LC[o*6+3]=c.r;LC[o*6+1]=LC[o*6+4]=c.g;LC[o*6+2]=LC[o*6+5]=c.b}});
  V.lines.geometry.attributes.position.needsUpdate=true;V.lines.geometry.attributes.color.needsUpdate=true;
  const im=V.pil,M=new TH.Matrix4(),bw=V.span/450;im.visible=O.m==='pil';
- if(im.visible){V.ni.forEach((i,k)=>{const n=N[i],p=pres(i),hh=Math.max(.3,p)*ex*.35;M.makeScale(n.type===0?bw:bw*2.2,n.type===0?bw:bw*2.2,hh);M.setPosition(n.x-V.ox,n.y-V.oy,((isFinite(n.elev)?n.elev:z0)-z0)*ex+lift);im.setMatrixAt(k,M);im.setColorAt(k,c3(n.type===0?pcol(p):'#6366f1'))});
+ if(im.visible){V.ni.forEach((i,k)=>{const n=N[i],p=pres(i),hh=Math.max(.3,p)*ex*.35;M.makeScale(n.type===0?bw:bw*2.2,n.type===0?bw:bw*2.2,hh);M.setPosition(n.x-V.ox,n.y-V.oy,gz(i)*ex+lift);im.setMatrixAt(k,M);im.setColorAt(k,c3(n.type===0?pcol(p):'#6366f1'))});
   im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;im.computeBoundingSphere()}
- V.drop.visible=hg;if(hg){const a=V.drop.geometry.attributes.position.array;V.di.forEach((i,k)=>{const n=N[i],g=((isFinite(n.elev)?n.elev:z0)-z0)*ex;a[k*6]=a[k*6+3]=n.x-V.ox;a[k*6+1]=a[k*6+4]=n.y-V.oy;a[k*6+2]=g;a[k*6+5]=zN(i)});V.drop.geometry.attributes.position.needsUpdate=true}
- if(V.pk!=null)selMark(V.pk);rnd()}
-function topZ(i){const n=S.net.nodes[i],g=((isFinite(n.elev)?n.elev:V.z0)-V.z0)*V.ex;return O.m==='hgl'?g+pres(i)*V.ex:O.m==='pil'?g+Math.max(.3,pres(i))*V.ex*.35:g}
+ V.drop.visible=hg;if(hg){const a=V.drop.geometry.attributes.position.array;V.di.forEach((i,k)=>{const n=N[i],g=gz(i)*ex,dc=c3(pcol(pres(i))),ca=V.drop.geometry.attributes.color.array;for(let q=0;q<2;q++){ca[k*6+q*3]=dc.r;ca[k*6+q*3+1]=dc.g;ca[k*6+q*3+2]=dc.b}a[k*6]=a[k*6+3]=n.x-V.ox;a[k*6+1]=a[k*6+4]=n.y-V.oy;a[k*6+2]=g;a[k*6+5]=zN(i)});V.drop.geometry.attributes.position.needsUpdate=true;V.drop.geometry.attributes.color.needsUpdate=true}
+ legend();if(V.pk!=null)selMark(V.pk);rnd()}
+function topZ(i){const g=gz(i)*V.ex;return O.m==='hgl'?g+pres(i)*V.ex:O.m==='pil'?g+Math.max(.3,pres(i))*V.ex*.35:g}
 function cam(v){if(!V)return;const d=V.span*1.15,zc=(Math.max(...V.TE)-V.z0)*V.ex*.3;CTL.target.set(0,0,zc);
  if(v==='top')CAM.position.set(0,-d*.001,d*1.5);else CAM.position.set(-d*.35,-d*.95,d*.62);CAM.lookAt(CTL.target);CTL.update();rnd()}
 // 배경지도 타일을 지형에 입힘
@@ -6888,7 +6912,23 @@ function pick(e){if(!V)return;const T=TH,r=R3.domElement.getBoundingClientRect()
  const pv=R&&R.P[S.k]?R.P[S.k][best]:NaN,rows=[['블록',n.blk||'-'],['표고',f(n.elev,2)+' m'],['수압',R?f(pv,1)+' m':'해석 전'],['수두',R?f(pv+n.elev,1)+' m':'-']];
  box.innerHTML=`<b>${String(n.id).replace(/[<&]/g,'')}</b><table>${rows.map(r=>`<tr><td>${r[0]}</td><td>${String(r[1]).replace(/[<&]/g,'')}</td></tr>`).join('')}</table><button type="button" id="g50to2">2D에서 보기</button>`;
  box.classList.add('on');$('g50to2').onclick=()=>{close();try{S.view.cx=n.x;S.view.cy=n.y;S.sel={t:'n',i:best};S.pop={t:'n',i:best,x:n.x,y:n.y};refreshSel();renderPop();draw();requestAnimationFrame(placePop)}catch(er){console.warn('v50 to2',er)}};rnd()}
-function selMark(i){const n=S.net.nodes[i],a=V.sel.geometry.attributes.position.array,g=((isFinite(n.elev)?n.elev:V.z0)-V.z0)*V.ex;a[0]=a[3]=n.x-V.ox;a[1]=a[4]=n.y-V.oy;a[2]=g;a[5]=Math.max(topZ(i),g)+V.span*.04;V.sel.geometry.attributes.position.needsUpdate=true;V.sel.visible=true}
+function selMark(i){const n=S.net.nodes[i],a=V.sel.geometry.attributes.position.array,g=gz(i)*V.ex;a[0]=a[3]=n.x-V.ox;a[1]=a[4]=n.y-V.oy;a[2]=g;a[5]=Math.max(topZ(i),g)+V.span*.04;V.sel.geometry.attributes.position.needsUpdate=true;V.sel.visible=true}
+// 값 라벨: 화면에 보이는 절점을 겹치지 않게(70×22 칸에 하나), 최저 수압 5곳 먼저, 가까운 것 먼저
+const LP_=[];function labels(){const box=$('g50L');if(!box)return;if(!V||!on||O.lb==='off'){box.style.display='none';return}box.style.display='';
+ const T=TH,r=R3.domElement.getBoundingClientRect(),W=r.width,H=r.height,p=new T.Vector3(),c=[];const pr=P_.getBoundingClientRect(),px1=pr.right-r.left+4,py1=pr.bottom-r.top+4;
+ V.ni.forEach(i=>{const n=S.net.nodes[i];p.set(n.x-V.ox,n.y-V.oy,topZ(i)).project(CAM);if(p.z>1||p.z<-1)return;const x=(p.x+1)/2*W,y=(1-p.y)/2*H;if(x<4||y<18||x>W-4||y>H-4)return;if(x<px1+30&&y<py1+16)return;c.push([V.low.has(i)?-1:p.z,x,y,i])});
+ c.sort((a,b)=>a[0]-b[0]);const occ=new Set(),out=[];
+ for(const [z,x,y,i] of c){const k=Math.floor(x/70)+','+Math.floor(y/22);if(z>=0&&occ.has(k))continue;occ.add(k);out.push([x,y,i,z<0]);if(out.length>=LBM)break}
+ while(LP_.length<out.length){const e=document.createElement('span');box.appendChild(e);LP_.push(e)}
+ const N=S.net.nodes;out.forEach(([x,y,i,lo],k)=>{const e=LP_[k],n=N[i],pv=rawP(i);let t;
+  if(O.lb==='p')t=isFinite(pv)?pv.toFixed(1):'-';else if(O.lb==='h')t=headv(i).toFixed(1);else if(O.lb==='e')t=isFinite(n.elev)?(+n.elev).toFixed(1):'-';else t=String(n.id);
+  e.textContent=(lo?'▼ ':'')+t;e.className=lo?'lo':'';e.style.borderLeftColor=lo?'':(O.lb==='h'?hcol(headv(i)):O.lb==='p'?pcol(pres(i)):'#94a3b8');e.style.left=x+'px';e.style.top=y+'px';e.style.display=''});
+ for(let k=out.length;k<LP_.length;k++)LP_[k].style.display='none'}
+// PC: 마우스를 올리면 그 절점 값
+function hover(e){const tt=$('g50tt');if(!V||!on){tt.style.display='none';return}const T=TH,r=R3.domElement.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,p=new T.Vector3();let best=-1,bd=144;
+ V.ni.forEach(i=>{const n=S.net.nodes[i];p.set(n.x-V.ox,n.y-V.oy,topZ(i)).project(CAM);if(p.z>1)return;const d=((p.x+1)/2*r.width-mx)**2+((1-p.y)/2*r.height-my)**2;if(d<bd){bd=d;best=i}});
+ if(best<0){tt.style.display='none';return}const n=S.net.nodes[best],pv=rawP(best),f=(x,d)=>isFinite(x)?(+x).toFixed(d):'-';
+ tt.textContent=`${n.id} · 수압 ${f(pv,1)} m · 수두 ${f(headv(best),1)} m · 표고 ${f(n.elev,1)} m`;tt.style.display='block';tt.style.left=Math.min(mx+14,r.width-tt.offsetWidth-4)+'px';tt.style.top=Math.max(4,my-28)+'px'}
 // 2D가 다시 그려질 때(시간 막대·해석·색 기준) 3D도 따라감
 const _draw=draw;draw=function(){const r=_draw.apply(this,arguments);if(on){if(V&&S.net!==V.net)build();else upd(false)}return r};
 window.__gw50={open,close,build,upd,pick,O,get on(){return on},get V(){return V},get cam(){return CAM},render:()=>{if(R3)R3.render(SC,CAM)}};
