@@ -3294,11 +3294,11 @@ function bpNightFill(R){if(!R||!R.B||!R.day||!R.day.B||R._nf)return R;const D=R.
   const a=bpSer(y,m,1)-D.d0,e=bpSer(m===12?y+1:y,m===12?1:m+1,1)-D.d0;let t=0,c=0;for(let k=Math.max(0,a);k<e&&k<d.n.length;k++){const v=d.n[k];if(v!=null&&v>0){t+=v;c++}}if(c<7)continue;
   if(!o.n)o.n=[];if(!o.n[j])o.n[j]=new Array(13).fill(null);o.n[j][m]=Math.round(t/c*1000)/1000;(o.nf||(o.nf=[])).push([j,m])}})}
  R._nf=1;return R}
-/* 2026-12-07 A안 '10·11·12월 유수율은 작년 동월 부과량 추세를 적용해 추정': 올해 부과량 없는 달(공급량은 있음) → 추정 부과 = 올해 마지막 실제 달 부과 × (작년 그 달 부과 ÷ 작년 같은 마지막 달 부과), 추정 유수율 = 추정 부과 ÷ 그 달 공급량. 실제 값은 바꾸지 않고 그림에만 빗금 막대로 */
+/* 2026-12-07 B안(카드 선택) '10·11·12월 유수율은 작년 동월 부과량 추세를 적용해 추정': 올해 부과량 없는 달(공급량은 있음) → 추정 부과 = 작년 그 달 부과 × 올해 증감률(올해 1~마지막 실제 달 부과 평균 ÷ 작년 같은 달들 평균, 두 해 다 있는 달만), 추정 유수율 = 추정 부과 ÷ 그 달 공급량. 실제 값은 바꾸지 않고 그림에만 빗금 막대로 */
 function bpEstOf(N,j){if(!N||j<1)return null;const g=(k,jj,m)=>{const a=(N[k]||[])[jj];return a&&a[m]!=null?a[m]:null};let Lm=0;for(let m=12;m>=1;m--)if(g('b',j,m)!=null&&g('r',j,m)!=null){Lm=m;break}if(!Lm)return null;
- const b0=g('b',j,Lm),p0=g('b',j-1,Lm);if(!(b0>0)||!(p0>0))return null;const r=new Array(12).fill(null),b=new Array(12).fill(null);let any=0;
- for(let m=Lm+1;m<=12;m++){const s=g('s',j,m),pm=g('b',j-1,m);if(!(s>0)||!(pm>0)||g('b',j,m)!=null)continue;b[m-1]=b0*pm/p0;r[m-1]=b[m-1]/s*100;any=1}
- return any?{r,b,Lm}:null}
+ let ta=0,tb=0,c=0;for(let m=1;m<=Lm;m++){const a=g('b',j,m),q=g('b',j-1,m);if(a>0&&q>0){ta+=a;tb+=q;c++}}if(!c||!(tb>0))return null;const k=ta/tb;const r=new Array(12).fill(null),b=new Array(12).fill(null);let any=0;
+ for(let m=Lm+1;m<=12;m++){const s=g('s',j,m),pm=g('b',j-1,m);if(!(s>0)||!(pm>0)||g('b',j,m)!=null)continue;b[m-1]=pm*k;r[m-1]=b[m-1]/s*100;any=1}
+ return any?{r,b,Lm,k}:null}
 function bpNrwOf(n){const R=BP.nrw;if(!R)return null;if(R.B[n])return R.B[n];const k=bpK(n);for(const x in R.B)if(bpK(x)===k)return R.B[x];
  const al=F('aliasMap');if(al){const to=al.get(bpK(n));if(to&&R.B[to])return R.B[to]}return null}
 /* ---- 급수계통(2026-11-12 A안): '유수율(계통별)' 시트 대블록→유입 유량계(중블록)→소블록 + 정수장·배수지·가압장 대응표(이 기기 geo-bps) ---- */
@@ -4047,7 +4047,7 @@ function b3GapArea(g,pts,lab){if(B3_BILL==='a')return;const ok=pts.filter(q=>q);
 /* 2026-11-26 '2D 그래프 보기는?': 월별 평면 그래프 — 막대 유수율(올해 색·지난해 회색 나란히), 빨강 야간최소·파랑 공급량 선(지난해 회색 점선, 선은 각자 낮은 값~높은 값 높낮이), 막대 누르면 그 달 일별 */
 /* op={cv,n,w,h,dpr}: 2026-11-30 보고서용으로 화면 밖 캔버스에 같은 2D 그래프 그림(대수용가 검토서) */
 function m2Draw(op){const o=op?null:BT.ov&&BT.ov.getElement&&BT.ov.getElement();if(!op&&!o)return;const cv=op?op.cv:o.querySelector('canvas'),N=bpNrwOf(op?op.n:BT.n);if(!cv||!N)return false;
- if(o){const nb=o.querySelector('.b3d'),lg=o.querySelector('.b3l');if(nb)nb.hidden=true;if(lg){lg.style.display='';if(lg.dataset.o==null)lg.dataset.o=lg.innerHTML;const yy=(BP.nrw.years||[]).slice(-2);lg.innerHTML=`<i style="background:linear-gradient(90deg,#16a34a,#eab308,#dc2626)"></i>막대 유수율(왼쪽 %) <i style="background:#dc2626;height:3px"></i>야간최소 <i style="background:#2563eb;height:3px"></i>공급량 <i style="background:#0d9488;height:3px"></i>부과량(둘 다 오른쪽 축) <i style="background:rgba(239,68,68,.3)"></i>무수수량 <i style="background:repeating-linear-gradient(45deg,rgba(124,58,237,.25) 0 3px,rgba(124,58,237,.6) 3px 4px);outline:1px dashed #7c3aed"></i>추정(≈, 작년 같은 달 부과 흐름) <i style="background:#a8b0bc"></i>${yy.length>1?yy[0]+' ':''}지난해(회색) <small>올해 ${yy[yy.length-1]||''} = 색 · 지난해 = 회색(야간 긴 점선 ▫ / 공급 짧은 점선 ○ / 부과 점선 ◇) · 공급량·부과량은 오른쪽 ㎥/일 축(두 선 사이 = 무수수량) · 야간최소는 아래쪽(㎥/h) · 막대(달)를 누르면 그 달 일별</small>`}}
+ if(o){const nb=o.querySelector('.b3d'),lg=o.querySelector('.b3l');if(nb)nb.hidden=true;if(lg){lg.style.display='';if(lg.dataset.o==null)lg.dataset.o=lg.innerHTML;const yy=(BP.nrw.years||[]).slice(-2);lg.innerHTML=`<i style="background:linear-gradient(90deg,#16a34a,#eab308,#dc2626)"></i>막대 유수율(왼쪽 %) <i style="background:#dc2626;height:3px"></i>야간최소 <i style="background:#2563eb;height:3px"></i>공급량 <i style="background:#0d9488;height:3px"></i>부과량(둘 다 오른쪽 축) <i style="background:rgba(239,68,68,.3)"></i>무수수량 <i style="background:repeating-linear-gradient(45deg,rgba(124,58,237,.25) 0 3px,rgba(124,58,237,.6) 3px 4px);outline:1px dashed #7c3aed"></i>추정(≈, 작년 같은 달 부과×올해 증감률) <i style="background:#a8b0bc"></i>${yy.length>1?yy[0]+' ':''}지난해(회색) <small>올해 ${yy[yy.length-1]||''} = 색 · 지난해 = 회색(야간 긴 점선 ▫ / 공급 짧은 점선 ○ / 부과 점선 ◇) · 공급량·부과량은 오른쪽 ㎥/일 축(두 선 사이 = 무수수량) · 야간최소는 아래쪽(㎥/h) · 막대(달)를 누르면 그 달 일별</small>`}}
  const dpr=op?op.dpr||2:Math.min(2,window.devicePixelRatio||1),CW=op?op.w:cv.clientWidth||400,CH=op?op.h:cv.clientHeight||260;if(cv.width!==Math.round(CW*dpr)){cv.width=Math.round(CW*dpr);cv.height=Math.round(CH*dpr)}
  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,CW,CH);const FT='"Noto Sans KR","Malgun Gothic",sans-serif';
  const Y=BP.nrw.years||[],yi=Math.max(0,Y.length-3),Yr=Y.slice(yi),ny=Yr.length,last=ny-1;
@@ -4063,7 +4063,7 @@ function m2Draw(op){const o=op?null:BT.ov&&BT.ov.getElement&&BT.ov.getElement();
  const ES=bpEstOf(N,yi+last);/* 추정 막대(올해 칸): 연한 색+빗금+점선 테두리, 숫자 앞 ≈ */
  if(ES)ES.r.forEach((v,i)=>{if(v==null)return;const vv=bpPct(v),x=X(i)+gw*.1+bw*last,y=Yv(vv),h=T+H1-y,w=bw*.92,c=t3Col(vv);g.save();g.globalAlpha=.28;g.fillStyle=c;g.fillRect(x,y,w,h);g.globalAlpha=.55;g.beginPath();g.rect(x,y,w,h);g.clip();g.strokeStyle=c;g.lineWidth=1.2;for(let k=-h;k<w+h;k+=6){g.moveTo(x+k,y+h);g.lineTo(x+k+h,y)}g.stroke();g.restore();
   g.setLineDash([3,2]);g.strokeStyle=c;g.lineWidth=1.2;g.strokeRect(x+.5,y+.5,w-1,h-1);g.setLineDash([]);g.fillStyle='#64748b';g.font=`italic bold 9px ${FT}`;g.textAlign='center';g.fillText('≈'+Math.round(vv),x+bw*.46,y-3);
-  hit.push({x:x+bw*.46,y:Math.max(y,T+8),t:`${Yr[last]}.${i+1}월 추정 유수율 ≈${vv.toFixed(1)}% (추정 부과 ${Math.round(ES.b[i]).toLocaleString()}㎥/일 = ${ES.Lm}월 실제 부과 × 작년 ${i+1}월/${ES.Lm}월 흐름 · 실제 아님)`,ym:[Yr[last],i+1]})});
+  hit.push({x:x+bw*.46,y:Math.max(y,T+8),t:`${Yr[last]}.${i+1}월 추정 유수율 ≈${vv.toFixed(1)}% (추정 부과 ${Math.round(ES.b[i]).toLocaleString()}㎥/일 = 작년 ${i+1}월 부과 × 올해 1~${ES.Lm}월 증감 ${((ES.k-1)*100).toFixed(1)}% · 실제 아님)`,ym:[Yr[last],i+1]})});
  for(let i=0;i<12;i++)for(let j=0;j<ny;j++){const v=V[j][i];if(v==null)continue;const x=X(i)+gw*.1+bw*j,y=Yv(v);g.fillStyle=j===last?t3Col(v):'#a8b0bc';g.fillRect(x,y,bw*.92,T+H1-y);
   if(j===last){g.fillStyle='#0f172a';g.font=`bold 9px ${FT}`;g.textAlign='center';g.fillText(Math.round(v)+'',x+bw*.46,y-3)}hit.push({x:x+bw*.46,y:Math.max(y,T+8),t:`${Yr[j]}.${i+1}월 유수율 ${v.toFixed(1)}% · 누르면 일별`,ym:[Yr[j],i+1]})}
  const rg=k=>{const a=Ln[k].flat().filter(v=>v!=null);return a.length?[Math.min(...a),Math.max(...a)]:[0,0]};
