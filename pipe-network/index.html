@@ -2726,7 +2726,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v61.1 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v62 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -7155,6 +7155,7 @@ const HELP=[['g','① 찾아 가기'],
  [['수압 낮은 곳 10','유속 0.1 미만','수압 15 미만'],'조건에 맞는 것 골라 선택 (지도 위 선택 막대로 이어서 작업)'],
  [['색 수압','색 유속','등고선 수압','등고선 꺼'],'지도 색 기준'],[['라벨 수압','라벨 유속','라벨 ID','라벨 꺼'],'라벨'],
  [['확대','축소','전체','전체 화면'],'지도 보기'],[['3D','2D'],'3D 보기 켜고 끄기'],
+ [['물길주소 블록','물길주소 블록 지정','물길주소 블록 되돌리기'],'🌊 물길주소 새 소블록 경계로 절점·관로 블록명 다시 지정'],
  ['g','④ 앱 기능 · ⑤ AI'],
  [['급수도달시간','INP 저장','결과 상세','열기'],'리본 단추 이름 그대로 (띄어쓰기 상관없음)'],
  [['? 수압이 낮은 이유'],'💬 AI 대화창으로 넘기기 (못 알아들은 말도 넘길지 물어봄)'],
@@ -7977,6 +7978,161 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&
 try{ui();if($('gp')&&T.rib)gpRib(T.rib)}catch(e){console.warn('v60 ui',e)}
 window.__gw60={find,build,go};
 })()}catch(e){console.warn('v60',e)}
+/* ════ v62 물길주소 새 블록 경계로 절점·관로 블록명 다시 지정 (2026-12-08) ════
+   블록 창(모델 만들기 › 블록 지정)에 '🌊 물길주소 소블록 경계' 상자: 경계 원천 = ① 지금 받아 둔 물길주소 변경분(__gw47.M.v.blk)
+   ② 없으면 공용 보관함 IndexedDB 'mulgil-chg-box'에서 경계가 든 가장 새 것 ③ 파일(물길주소 변경분 .json · 물길주소 backup.json · GeoJSON).
+   미리보기 = 바꾸기 전에 절점·관로 바뀌는 개수, 블록 이름 전→후 표, 블록별 절점·관로 수 전후 비교. 적용 = 절점은 경계 안이면 그 블록,
+   관로는 관 가운데 점이 든 블록 → 없으면 양 끝 절점(같으면 그 블록, 다르면 한쪽) — v33과 같은 규칙. ↶ 블록 되돌리기(v47과 같은 기록 M.bU).
+   💾 INP 저장 때 [TAGS] NODE·LINK dma_name(v21·v33 저장) + 이름을 지운 관로는 옛 dma_name이 남지 않게 지움(__gwInpHook 이어 감쌈).
+   명령 줄: '물길주소 블록'(미리보기 창) · '물길주소 블록 지정'(바로 적용, 확인 물음) · '물길주소 블록 되돌리기'. */
+try{(()=>{
+const G=()=>window.__gw47,MM=()=>G()&&G().M;
+const D={src:null,clr:false,pl:null,last:null,U:null};
+const fN=v=>(+v||0).toLocaleString();
+const when=t=>{const d=new Date(t),z=v=>String(v).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};
+/* ── 경계 원천 ── */
+function bbOf(p){let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0;p.rings.forEach(r=>r.forEach(q=>{if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1]}));p.bb=[x0,y0,x1,y1];return p}
+// [{n, r:[[ [lng,lat],… ]]}] → 모델 좌표 면. 경위도가 아니면(값이 큼) 모델 좌표 그대로로 봄
+function cv(polys){const P=crs();let bad=0;const out=[];
+ (polys||[]).forEach(p=>{const n=String(p.n??'').trim();if(!n)return;const rings=[];(p.r||[]).forEach(r=>{const q=[];(r||[]).forEach(c=>{const x=+c[0],y=+c[1];if(!isFinite(x)||!isFinite(y))return;
+   if(Math.abs(x)<=180&&Math.abs(y)<=90){if(!P){bad++;return}let z=null;try{z=P.fromLL(x,y)}catch(e){}if(z&&isFinite(z[0])&&isFinite(z[1]))q.push(z);else bad++}else q.push([x,y])});if(q.length>=3)rings.push(q)});
+  if(rings.length)out.push(bbOf({n,rings}))});
+ return{bx:out,bad}}
+const okChg=o=>o&&o.app==='geo-addr-chg'&&o.blk&&Array.isArray(o.blk.polys)&&o.blk.polys.length;
+function boxNewest(){return new Promise(ok=>{let r;try{r=indexedDB.open('mulgil-chg-box',1)}catch(e){ok(null);return}
+ r.onupgradeneeded=()=>{try{r.result.createObjectStore('kv')}catch(e){}};r.onerror=()=>ok(null);
+ r.onsuccess=()=>{const d=r.result;let best=null;try{const t=d.transaction('kv','readonly'),c=t.objectStore('kv').openCursor();
+   c.onsuccess=()=>{const x=c.result;if(!x)return;const v=x.value;if(okChg(v)&&(!best||v.at>best.o.at))best={k:x.key,o:v};x.continue()};
+   t.oncomplete=()=>{try{d.close()}catch(e){}ok(best)};t.onerror=t.onabort=()=>{try{d.close()}catch(e){}ok(null)}}catch(e){try{d.close()}catch(_){}ok(null)}}})}
+function setSrc(o,from,k){const c=cv(o.blk.polys);if(!c.bx.length)return c.bad?'경계 좌표를 모델 좌표로 바꾸지 못했습니다. 모델 좌표계(EPSG)를 먼저 고르세요.':'경계 면이 비어 있습니다.';
+ D.src={from,k:k||null,at:o.at||Date.now(),site:o.site&&(o.site.name||o.site.short)||'',field:o.blk.field||'',n:new Set(c.bx.map(p=>p.n)).size,bx:c.bx,bad:c.bad};
+ // 지도 경계선(보라 점선, v49)도 같은 경계로
+ const m=MM();if(m){if(from==='box'&&!m.v){m.v=o;m.k=k||null}m.bx=c.bx;m.showB=true}
+ D.pl=null;return''}
+// 받아 둔 것 → 보관함 순서로 찾음
+async function ensure(force){if(D.src&&!force)return'';const m=MM();if(m&&okChg(m.v))return setSrc(m.v,'have',m.k);
+ const x=await boxNewest();if(x)return setSrc(x.o,'box',x.k);
+ return'받아 둔 물길주소 소블록 경계가 없습니다. 스마트 물길주소에서 🌊 물길해석으로 보내기를 하거나, 📂 경계 파일을 고르세요.'}
+// 파일: 물길주소 변경분(.json) · 물길주소 backup.json(blocks.fc) · GeoJSON FeatureCollection
+const NF=/^(BLK_NM|BLK_NAM|BLS_NAM|소블록|소블록명|블록|블록명|NAME|NAM|명칭|이름)$/i;
+function fromFc(fc,field){const fs=(fc&&fc.features)||[];if(!fs.length)return null;const ks=Object.keys((fs[0]||{}).properties||{});
+ const f=field&&ks.includes(field)?field:(ks.find(k=>NF.test(k))||ks.find(k=>/블록|BLK|BLS|NAM/i.test(k))||ks[0]);if(!f)return null;const polys=[];
+ fs.forEach(ft=>{const g=ft&&ft.geometry;if(!g)return;const n=String((ft.properties||{})[f]??'').trim();if(!n)return;const P=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];P.forEach(pg=>{const r=(pg||[]).filter(x=>x&&x.length>=4);if(r.length)polys.push({n,r})})});
+ return polys.length?{app:'geo-addr-chg',at:Date.now(),blk:{field:f,n:new Set(polys.map(p=>p.n)).size,polys}}:null}
+function pickFile(){const i=document.createElement('input');i.type='file';i.accept='.json,.geojson,application/json';
+ i.onchange=async()=>{const f=i.files&&i.files[0];if(!f)return;let o=null;try{o=JSON.parse(await f.text())}catch(e){toast('JSON 파일을 읽지 못했습니다: '+(e.message||e),6000);return}
+  let c=null;if(okChg(o))c=o;else if(o&&o.blocks&&o.blocks.fc)c=fromFc(o.blocks.fc,o.blocks.field);else if(o&&o.type==='FeatureCollection')c=fromFc(o);
+  if(!c){toast('소블록 경계가 든 파일이 아닙니다(물길주소 변경분·backup.json·GeoJSON).',6000);return}
+  if(c!==o)c.at=o.at||Date.now();if(o.site)c.site=o.site;const e=setSrc(c,'file');if(e){toast(e,7000);return}D.src.file=f.name;D.pl=plan();toolsRender();try{gpLayers()}catch(e){}requestDraw()};i.click()}
+/* ── 미리보기 계산(모델은 안 바꿈) ── */
+function lmid(l){const N=S.net.nodes,a=N[l.n1-1],b=N[l.n2-1];if(!a||!b)return null;const P=[[a.x,a.y],...(l.vs||[]),[b.x,b.y]].filter(p=>isFinite(p[0])&&isFinite(p[1]));if(!P.length)return null;if(P.length===1)return P[0];
+ let L=0;const d=[];for(let j=0;j<P.length-1;j++){const s=Math.hypot(P[j+1][0]-P[j][0],P[j+1][1]-P[j][1]);d.push(s);L+=s}let h=L/2;for(let j=0;j<d.length;j++){if(h<=d[j]){const t=d[j]?h/d[j]:0;return[P[j][0]+(P[j+1][0]-P[j][0])*t,P[j][1]+(P[j+1][1]-P[j][1])*t]}h-=d[j]}return P[P.length-1]}
+function nameAt(x,y,bx){for(const p of bx){const b=p.bb;if(x<b[0]||x>b[2]||y<b[1]||y>b[3])continue;if(pip(x,y,p.rings))return p.n}return''}
+function plan(){if(!S.net||!D.src)return null;const bx=D.src.bx,clr=D.clr,N=S.net.nodes,L=S.net.links;
+ const nn=N.map(n=>{const v=isFinite(n.x)&&isFinite(n.y)?nameAt(n.x,n.y,bx):'';return{v,inn:!!v,nb:v||(clr?'':(n.blk||''))}});
+ const ln=L.map(l=>{let v='',how='';const m=lmid(l);if(m){v=nameAt(m[0],m[1],bx);if(v)how='m'}
+  if(!v){const a=N[l.n1-1],b=N[l.n2-1],ia=l.n1-1,ib=l.n2-1,ba=a&&a.type===0&&nn[ia].inn?nn[ia].v:'',bb=b&&b.type===0&&nn[ib].inn?nn[ib].v:'';v=ba&&ba===bb?ba:(ba||bb||'');if(v)how='n'}
+  return{v,how,nb:v||(clr?'':(l.blk||''))}});
+ const P={nIn:0,nCh:0,nOut:0,nOutOld:0,lIn:0,lCh:0,lMid:0,lEnd:0,lOut:0,tn:new Map(),tl:new Map(),blk:new Map(),nn,ln};
+ const g=k=>{let o=P.blk.get(k);if(!o)P.blk.set(k,o={n0:0,n1:0,l0:0,l1:0});return o};
+ N.forEach((n,i)=>{const x=nn[i],o=n.blk||'';if(x.inn)P.nIn++;else{P.nOut++;if(o)P.nOutOld++}if(o)g(o).n0++;if(x.nb)g(x.nb).n1++;if(o!==x.nb){P.nCh++;const k=(o||'(없음)')+'\t'+(x.nb||'(없음)');P.tn.set(k,(P.tn.get(k)||0)+1)}});
+ L.forEach((l,i)=>{const x=ln[i],o=l.blk||'';if(x.v){P.lIn++;if(x.how==='m')P.lMid++;else P.lEnd++}else P.lOut++;if(o)g(o).l0++;if(x.nb)g(x.nb).l1++;if(o!==x.nb){P.lCh++;const k=(o||'(없음)')+'\t'+(x.nb||'(없음)');P.tl.set(k,(P.tl.get(k)||0)+1)}});
+ P.newB=[...P.blk].filter(([k,o])=>!o.n0&&!o.l0&&(o.n1||o.l1)).length;P.goneB=[...P.blk].filter(([k,o])=>(o.n0||o.l0)&&!o.n1&&!o.l1).length;
+ P.clr=clr;P.at=D.src.at;return P}
+/* ── 적용·되돌리기 ── */
+function tagPut(m,id,v){const t=Object.assign({},m.get(id)||{});if(v)t.dma_name=v;else delete t.dma_name;m.set(id,t)}
+function apply(ask){if(!S.net){toast('관망을 먼저 여세요.');return false}if(!D.src){toast('물길주소 경계가 없습니다.');return false}
+ const P=plan();D.pl=P;if(!P.nCh&&!P.lCh){toast('바뀌는 절점·관로가 없습니다. 이미 물길주소 경계와 같습니다.',6000);toolsRender();return false}
+ if(ask!==false&&!confirm(`물길주소 소블록 경계 ${D.src.n}개로 블록 이름(dma_name)을 다시 지정할까요?\n\n· 절점 ${fN(P.nCh)}개 바뀜 (경계 안 ${fN(P.nIn)} · 밖 ${fN(P.nOut)})\n· 관로 ${fN(P.lCh)}개 바뀜 (관 가운데 기준 ${fN(P.lMid)} · 양 끝 절점 기준 ${fN(P.lEnd)})\n· 경계 밖: ${P.clr?'옛 블록 이름을 지웁니다':'옛 이름 그대로 둡니다'}\n\n↶ 블록 되돌리기로 원래대로 돌릴 수 있습니다. 💾 INP 저장 때 [TAGS]에 씁니다.`))return false;
+ if(!S.tags)S.tags={n:new Map(),l:new Map()};const N=S.net.nodes,L=S.net.links,U={n:new Map(),l:new Map(),tn:new Map(),tl:new Map()};
+ N.forEach(n=>{U.n.set(n.id,n.blk||'');const t=S.tags.n.get(n.id);U.tn.set(n.id,t&&t.dma_name||'')});L.forEach(l=>{U.l.set(l.id,l.blk||'');const t=S.tags.l.get(l.id);U.tl.set(l.id,t&&t.dma_name||'')});
+ let cn=0,cl=0;N.forEach((n,i)=>{const v=P.nn[i].nb;if((n.blk||'')!==v){n.blk=v;tagPut(S.tags.n,n.id,v);cn++}});L.forEach((l,i)=>{const v=P.ln[i].nb;if((l.blk||'')!==v){l.blk=v;tagPut(S.tags.l,l.id,v);cl++}});
+ D.U=U;const m=MM();if(m)m.bU=U;
+ T.bpoly={polys:D.src.bx.map((p,i)=>({rings:p.rings,attr:{__n:p.n,__i:i+1}})),fields:['__n'],field:'__n',name:'물길주소 소블록 경계'};
+ D.last={at:Date.now(),cn,cl,P,src:{n:D.src.n,at:D.src.at}};
+ S.log.push(`물길주소 소블록 경계 ${D.src.n}개(${when(D.src.at)})로 블록 다시 지정: 절점 ${fN(cn)}·관로 ${fN(cl)}개 바뀜`);try{renderLog()}catch(e){}
+ try{m&&m.ch&&m.ch.postMessage({done:D.src.at,n:cn,model:S.name||'',blk:1})}catch(e){}
+ try{setTheme('blk')}catch(e){}try{refresh()}catch(e){}try{gpLayers()}catch(e){}D.pl=plan();if(T.tab==='blk')toolsRender();
+ toast(`🗂 물길주소 새 블록 이름 적용: 절점 ${fN(cn)}개 · 관로 ${fN(cl)}개 바뀜. 다음에 열 때도 남기려면 💾 INP 저장을 누르세요.`,9000);return true}
+function undo(){const m=MM(),U=D.U||(m&&m.bU);if(!U||!S.net){toast('되돌릴 블록 지정이 없습니다.');return false}if(!S.tags)S.tags={n:new Map(),l:new Map()};
+ S.net.nodes.forEach(n=>{if(!U.n.has(n.id))return;n.blk=U.n.get(n.id);tagPut(S.tags.n,n.id,U.tn.get(n.id))});S.net.links.forEach(l=>{if(!U.l.has(l.id))return;l.blk=U.l.get(l.id);tagPut(S.tags.l,l.id,U.tl.get(l.id))});
+ D.U=null;if(m)m.bU=null;D.last=null;S.log.push('물길주소 소블록 경계 블록 지정 되돌림');try{renderLog()}catch(e){}try{refresh()}catch(e){}D.pl=D.src?plan():null;if(T.tab==='blk')toolsRender();try{gpLayers()}catch(e){}requestDraw();toast('↶ 블록 이름을 지정 전으로 되돌렸습니다.');return true}
+function csv(){const P=D.pl||plan();if(!P)return;const q=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};const rows=[['구분','ID','지금 블록','물길주소 블록','기준']];
+ S.net.nodes.forEach((n,i)=>{const x=P.nn[i];if((n.blk||'')!==x.nb)rows.push(['절점',n.id,n.blk||'',x.nb,x.inn?'경계 안':'경계 밖'])});
+ S.net.links.forEach((l,i)=>{const x=P.ln[i];if((l.blk||'')!==x.nb)rows.push(['관로',l.id,l.blk||'',x.nb,x.how==='m'?'관 가운데':x.how==='n'?'양 끝 절점':'경계 밖'])});
+ offer(rows.map(a=>a.map(q).join(',')).join('\n'),`물길주소_블록변경_${(S.name||'모델').replace(/\.inp$/i,'')}.csv`,'text/csv')}
+/* ── 블록 창 상자 ── */
+const TB=(m,cap)=>{const a=[...m].sort((x,y)=>y[1]-x[1]);return a.length?`<div style="max-height:170px;overflow:auto;border:1px solid var(--c-bd,#cbd5e1);border-radius:6px"><table class="w-full text-xs"><thead><tr class="bg-slate-100"><th class="text-left px-1">지금</th><th class="text-left px-1">→ 물길주소</th><th class="text-right px-1">${cap}</th></tr></thead><tbody>${a.slice(0,80).map(([k,c])=>{const [x,y]=k.split('\t');return`<tr class="border-t"><td class="px-1">${esc(x)}</td><td class="px-1 font-bold">${esc(y)}</td><td class="text-right px-1">${fN(c)}</td></tr>`}).join('')}${a.length>80?`<tr><td colspan="3" class="px-1 text-slate-500">… 외 ${a.length-80}가지</td></tr>`:''}</tbody></table></div>`:''};
+function cmpTbl(P){const a=[...P.blk].filter(([k,o])=>o.n0!==o.n1||o.l0!==o.l1).sort((x,y)=>Math.abs(y[1].n1-y[1].n0)-Math.abs(x[1].n1-x[1].n0));if(!a.length)return'';
+ const d=(x,y)=>x===y?`${fN(y)}`:`${fN(x)} → <b style="color:${y>x?'#2563eb':'#dc2626'}">${fN(y)}</b>`;
+ return`<p class="text-xs font-bold mt-1">블록별 전후 비교 (달라지는 ${a.length}개)</p><div style="max-height:200px;overflow:auto;border:1px solid var(--c-bd,#cbd5e1);border-radius:6px"><table class="w-full text-xs"><thead><tr class="bg-slate-100"><th class="text-left px-1">블록</th><th class="text-right px-1">절점 전 → 후</th><th class="text-right px-1">관로 전 → 후</th></tr></thead><tbody>${a.slice(0,120).map(([k,o])=>`<tr class="border-t"><td class="px-1 font-bold">${esc(k)}${!o.n0&&!o.l0?' <span class="text-indigo-600">새</span>':(!o.n1&&!o.l1?' <span class="text-red-600">없어짐</span>':'')}</td><td class="text-right px-1">${d(o.n0,o.n1)}</td><td class="text-right px-1">${d(o.l0,o.l1)}</td></tr>`).join('')}</tbody></table></div>`}
+function ui(){const s=D.src,P=D.pl,L=D.last,canU=!!(D.U||(MM()&&MM().bU));
+ let h=`<p>경계 원천: ${s?`<b>${s.from==='file'?'📂 '+esc(s.file||'파일'):'🌊 물길주소에서 받은 경계'}</b> · 소블록 ${fN(s.n)}개(면 ${fN(s.bx.length)})${s.site?' · '+esc(s.site):''} · ${when(s.at)}${s.bad?` <span class="text-red-600">· 좌표 못 바꾼 점 ${fN(s.bad)}</span>`:''}`:'<span class="text-slate-500">아직 불러오지 않음</span>'}</p>`;
+ h+=`<div class="flex flex-wrap items-center gap-2">${tbtn('g62L',s?'🔄 다시 불러오기':'🌊 물길주소 경계 불러오기')}${tbtn('g62F','📂 경계 파일')}<label class="inline-flex items-center gap-1 text-xs"><input id="g62C" type="checkbox" ${D.clr?'checked':''}> 경계 밖 절점·관로 옛 이름 지우기</label></div>`;
+ if(P){h+=`<p>절점 <b>${fN(S.net.nodes.length)}</b>개 중 경계 안 ${fN(P.nIn)} · 밖 ${fN(P.nOut)}${P.nOutOld?` (옛 이름 있음 ${fN(P.nOutOld)})`:''} → <b style="color:${P.nCh?'#2563eb':'inherit'}">바뀜 ${fN(P.nCh)}</b><br>관로 <b>${fN(S.net.links.length)}</b>개 중 관 가운데 기준 ${fN(P.lMid)} · 양 끝 절점 기준 ${fN(P.lEnd)} · 밖 ${fN(P.lOut)} → <b style="color:${P.lCh?'#2563eb':'inherit'}">바뀜 ${fN(P.lCh)}</b>${P.newB||P.goneB?`<br>새로 생기는 블록 ${P.newB} · 없어지는 블록 ${P.goneB}`:''}</p>`;
+  if(P.tn.size||P.tl.size)h+=`<div class="grid gap-2" style="grid-template-columns:1fr 1fr"><div><p class="text-xs font-bold">절점 이름 바뀜</p>${TB(P.tn,'절점')||'<p class="text-xs text-slate-500">없음</p>'}</div><div><p class="text-xs font-bold">관로 이름 바뀜</p>${TB(P.tl,'관로')||'<p class="text-xs text-slate-500">없음</p>'}</div></div>`+cmpTbl(P);
+  h+=`<div class="flex flex-wrap items-center gap-2">${(P.nCh||P.lCh)?tbtnP('g62Go',`🗂 절점 ${fN(P.nCh)}·관로 ${fN(P.lCh)}개 새 블록명 적용`):'<span class="text-xs text-green-700 font-bold">✔ 모델 블록 이름이 물길주소 경계와 같습니다</span>'}${(P.nCh||P.lCh)?tbtn('g62Csv','⬇ 바뀔 목록 CSV'):''}</div>`}
+ if(L)h+=`<p class="text-xs" style="background:#eef2ff;border-radius:6px;padding:4px 8px">✔ ${when(L.at)} 적용: 절점 <b>${fN(L.cn)}</b> · 관로 <b>${fN(L.cl)}</b>개 바뀜 — 💾 INP 저장 때 [TAGS] dma_name으로 씁니다.</p>`;
+ if(canU)h+=`<div>${tbtn('g62U','↶ 블록 되돌리기 (지정 전으로)')}</div>`;
+ return tbox('🌊 물길주소 새 블록 경계로 블록명 다시 지정',h+tnote('스마트 물길주소에서 보낸 소블록 경계 안의 절점에 그 블록 이름을 붙이고, 관로는 관 가운데 점이 든 블록(없으면 양 끝 절점의 블록)으로 붙입니다. 명령 줄: 물길주소 블록 · 물길주소 블록 지정 · 물길주소 블록 되돌리기'),'border-indigo-300')}
+async function load(force){const e=await ensure(force);if(e){toast(e,8000);return false}D.pl=plan();try{gpLayers()}catch(e){}if(T.tab==='blk')toolsRender();requestDraw();return true}
+function bind(){const c=$('g62L');if(!c)return;c.onclick=()=>load(true);$('g62F').onclick=pickFile;
+ $('g62C').onchange=e=>{D.clr=e.target.checked;if(D.src){D.pl=plan();toolsRender()}};
+ const g=$('g62Go');if(g)g.onclick=()=>apply(true);const v=$('g62Csv');if(v)v.onclick=csv;const u=$('g62U');if(u)u.onclick=undo}
+{const B=TT.blk,u0=B.ui,b0=B.bind;B.ui=function(){let h=u0.apply(this,arguments);try{if(S.net&&D.src&&!D.pl)D.pl=plan();h+=ui()}catch(e){console.warn('v62 ui',e)}return h};
+ B.bind=function(){const r=b0&&b0.apply(this,arguments);try{bind()}catch(e){console.warn('v62 bind',e)}return r}}
+// 블록 창을 열 때 받아 둔 경계가 있으면 미리보기를 바로 채움(창이 그려진 뒤 한 번)
+{const tt0=toolsTab;toolsTab=function(t){const r=tt0.apply(this,arguments);if(t==='blk'&&S.net&&!D.src)ensure(false).then(e=>{if(!e){D.pl=plan();if(T.tab==='blk')toolsRender()}});return r}}
+// 다른 모델을 열면 미리보기·되돌리기 기록은 버림(경계는 그대로)
+{const rn=readNet;let last=null;readNet=function(){const r=rn.apply(this,arguments);try{if(S.net&&S.name!==last){last=S.name;D.pl=null;D.U=null;D.last=null}if(S.net)setTimeout(()=>{try{gpLayers()}catch(e){}},400)}catch(e){}return r}}
+/* ── INP 저장: 이름을 지운 관로의 옛 [TAGS] LINK dma_name이 원본에서 되살아나지 않게 ── */
+{const h0=window.__gwInpHook;window.__gwInpHook=function(t){if(typeof h0==='function')t=h0(t);try{if(!S.net)return t;const no=new Set(S.net.links.filter(l=>!l.blk).map(l=>l.id));if(!no.size)return t;
+ const re=/^[ \t]*\[TAGS\][^\n]*\n([\s\S]*?)(?=^[ \t]*\[|(?![\s\S]))/im,m=t.match(re);if(!m)return t;let ch=false;
+ const body=m[1].split('\n').map(l=>{const w=l.trim().split(/\s+/);if(!/^LINK$/i.test(w[0]||'')||!no.has(w[1])||!/dma_name:/i.test(l))return l;ch=true;const v=(w.slice(2).join(' ')).split('|').filter(x=>!/^dma_name:/i.test(x)).join('|');return v?`LINK \t${w[1]}\t${v}`:null}).filter(l=>l!==null);
+ if(ch)t=t.slice(0,m.index)+m[0].slice(0,m[0].indexOf('\n')+1)+body.join('\n')+t.slice(m.index+m[0].length)}catch(e){console.warn('v62 inp',e)}return t}}
+/* ── 명령 줄 ── */
+(window.__gwCmdHooks=window.__gwCmdHooks||[]).push(async(s0,H)=>{const t=String(s0||'').replace(/\s+/g,'');
+ if(!/^(물길주소|물길|새)(소?블록|경계)/.test(t)&&!/^(소?블록)(물길주소|새경계)/.test(t))return false;
+ if(!S.net){H.say(s0,'관망을 먼저 여세요.');return true}
+ if(/되돌/.test(t)){H.say(s0,undo()?'↶ 물길주소 블록 지정을 되돌렸습니다':'되돌릴 블록 지정이 없습니다');return true}
+ const e=await ensure(false);if(e){H.say(s0,esc(e));return true}D.pl=plan();const P=D.pl;
+ if(/(지정|적용|반영|바꾸|변경)/.test(t)){const ok=apply(true);H.say(s0,ok?`🗂 새 블록명 적용 · 절점 ${fN(D.last.cn)} · 관로 ${fN(D.last.cl)}개 바뀜`:`적용하지 않음 · 바뀔 절점 ${fN(P.nCh)} · 관로 ${fN(P.lCh)}`);toolsTab('blk');return true}
+ toolsTab('blk');H.say(s0,`🌊 물길주소 경계 ${fN(D.src.n)}개 미리보기 · 바뀔 절점 ${fN(P.nCh)} · 관로 ${fN(P.lCh)} — 블록 창에서 적용`);return true});
+/* ── 레이어 창 '소블록 경계' 줄(사용자 요청 2026-12-08): 2D 지도에 블록 경계선·이름표 켜고 끄기
+   경계 = 블록 경계 SHP(T.bpoly) → 물길주소에서 받은 경계(__gw47.M.bx) → 없으면 블록 절점의 바깥 테두리(볼록 껍질, 추정 · 회색 점선).
+   v49 보라 점선(M.showB)은 이 줄이 대신 그림(M.showB = 이 줄 켜기). localStorage gw-blkb {on,lab} ── */
+const LB=(()=>{let o={on:true,lab:true};try{Object.assign(o,JSON.parse(lsGet('gw-blkb')||'{}'))}catch(e){}return o})();
+const lbSave=()=>{try{lsSet('gw-blkb',JSON.stringify({on:LB.on,lab:LB.lab}))}catch(e){}};
+{const m=MM();if(m){try{delete m.showB;Object.defineProperty(m,'showB',{configurable:true,get:()=>false,set:v=>{LB.on=!!v;lbSave();try{gpLayers()}catch(e){}requestDraw()}})}catch(e){}}}
+const LC={k:'',ps:[],src:''};
+function hullP(P){if(P.length<3)return null;P=P.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
+ for(const p of P){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}for(let i=P.length-1;i>=0;i--){const p=P[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}up.pop();lo.pop();const h=lo.concat(up);return h.length>=3?h:null}
+function lsrc(){if(!S.net)return LC;const B=T.bpoly,m=MM();let sig='';
+ if(B&&B.polys&&B.polys.length)sig='S'+B.polys.length+(B.field||'');else if(m&&m.bx&&m.bx.length)sig='M'+m.bx.length+(m.v&&m.v.at||'');
+ else{let c=0,h=0;const N=S.net.nodes;for(let i=0;i<N.length;i++){const b=N[i].blk;if(b){c++;h=(h*31+b.length+b.charCodeAt(0)+i)%1000003}}sig='H'+N.length+'.'+c+'.'+h}
+ if(B&&sig[0]==='S')sig+=(B.polys[0]===LC.p0?'':'*');
+ const k=(S.name||'')+'|'+sig;if(k===LC.k&&(sig[0]!=='S'||B.polys[0]===LC.p0))return LC;LC.k=k;LC.p0=B&&B.polys&&B.polys[0];
+ if(sig[0]==='S'){LC.src=/물길주소/.test(B.name||'')?'물길주소':'SHP';LC.ps=B.polys.map(p=>bbOf({n:String(p.attr&&p.attr[B.field]!=null?p.attr[B.field]:'').trim(),rings:p.rings}))}
+ else if(sig[0]==='M'){LC.src='물길주소';LC.ps=m.bx}
+ else{LC.src='추정';const g=new Map();S.net.nodes.forEach(n=>{if(!n.blk||!isFinite(n.x)||!isFinite(n.y))return;let a=g.get(n.blk);if(!a)g.set(n.blk,a=[]);a.push([n.x,n.y])});LC.ps=[];g.forEach((P,b)=>{const h=hullP(P);if(h)LC.ps.push(bbOf({n:b,rings:[h]}))})}
+ return LC}
+function lLines(ctx,ps,col,dash,w){const vx0=WX(0),vx1=WX(MAP.W),vy0=WY(MAP.H),vy1=WY(0);ctx.save();ctx.setTransform(MAP.dpr,0,0,MAP.dpr,0,0);ctx.beginPath();
+ ps.forEach(p=>{const b=p.bb;if(b[2]<vx0||b[0]>vx1||b[3]<vy0||b[1]>vy1)return;p.rings.forEach(r=>{r.forEach((q,i)=>{const x=SX(q[0]),y=SY(q[1]);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath()})});
+ ctx.setLineDash([]);ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=w+3;ctx.stroke();ctx.setLineDash(dash);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke();ctx.restore()}
+function lLabels(ctx,ps,col){const vx0=WX(0),vx1=WX(MAP.W),vy0=WY(MAP.H),vy1=WY(0),seen=new Set();ctx.save();ctx.setTransform(MAP.dpr,0,0,MAP.dpr,0,0);ctx.font='bold 12px "Noto Sans KR",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ ps.slice().sort((a,b)=>(b.bb[2]-b.bb[0])*(b.bb[3]-b.bb[1])-(a.bb[2]-a.bb[0])*(a.bb[3]-a.bb[1])).forEach(p=>{const b=p.bb;if(!p.n||seen.has(p.n)||b[2]<vx0||b[0]>vx1||b[3]<vy0||b[1]>vy1)return;if(Math.abs(SX(b[2])-SX(b[0]))<60)return;seen.add(p.n);
+  const x=SX((b[0]+b[2])/2),y=SY((b[1]+b[3])/2);ctx.lineWidth=3;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.strokeText(p.n,x,y);ctx.fillStyle=col;ctx.fillText(p.n,x,y)});ctx.restore()}
+{const d0=drawTiles;drawTiles=function(ctx){d0.apply(this,arguments);try{if(LB.on&&S.net){const C=lsrc();if(C.ps.length)C.src==='추정'?lLines(ctx,C.ps,'#64748b',[3,4],1.6):lLines(ctx,C.ps,'#7c3aed',[7,4],1.8)}}catch(e){}};
+ const d1=drawTools;drawTools=function(ctx){d1.apply(this,arguments);try{if(LB.on&&LB.lab&&S.net){const C=lsrc();if(C.ps.length)lLabels(ctx,C.ps,C.src==='추정'?'#475569':'#6d28d9')}}catch(e){}}}
+{const g0=gpLayers;gpLayers=function(){const r=g0.apply(this,arguments);try{const box=$('gpLay');if(!box||!S.net)return r;const C=lsrc();
+  const a=box.querySelector('[data-g43="pulse"]')||box.querySelector('[data-gl="arrows"]');const tr=a&&a.closest('tr');if(!tr)return r;const ep=crsCode()?'EPSG:'+crsCode():'-';
+  const ic=C.src==='추정'?'<i style="display:inline-block;width:14px;border-top:2px dotted #64748b;vertical-align:middle"></i>':'<i style="display:inline-block;width:14px;border-top:2px dashed #7c3aed;vertical-align:middle"></i>';
+  const nb=new Set(C.ps.map(p=>p.n)).size,info=C.ps.length?` · ${C.src} ${nb.toLocaleString()}개`:' · 없음';
+  tr.insertAdjacentHTML('afterend',`<tr><td><input type="checkbox" data-g62="on" ${LB.on?'checked':''} aria-label="소블록 경계"></td><td class="gl-n"><span class="gl-i">${ic}</span>소블록 경계${info}</td><td class="gl-e">${ep}</td></tr>`+
+   `<tr><td><input type="checkbox" data-g62="lab" ${LB.lab?'checked':''} ${LB.on?'':'disabled'} aria-label="소블록 경계 이름"></td><td class="gl-n"><span class="gl-i">${ico('tag',12)}</span>소블록 경계 이름</td><td class="gl-e"></td></tr>`);
+  box.querySelectorAll('[data-g62]').forEach(c=>c.onchange=()=>{LB[c.dataset.g62]=c.checked;lbSave();if(c.dataset.g62==='on'&&c.checked&&!C.ps.length)toast('소블록 경계가 없습니다. 블록 창에서 경계 SHP나 🌊 물길주소 경계를 불러오거나, 절점에 블록이 있으면 추정 경계로 그립니다.',7000);try{gpLayers()}catch(e){}requestDraw()})}catch(e){console.warn('v62 layer',e)}return r}}
+window.__gw62={D,ensure,plan,apply,undo,load,setSrc,fromFc,csv,LB,lsrc};
+})()}catch(e){console.warn('v62',e)}
 AITOOLS.push(...TOOL_AI);Object.assign(TOOLLAB,TOOL_LAB);
 window.__gw={T,winOpen,gpSet,rbAct,run,refresh,AI,AITOOLS,cxSend,draw,fastDraw,fitView,midOf,S,MAP,ED,MS,edClick,setMode,setDual,hit,get SX(){return SX},get SY(){return SY}};
 </script>
