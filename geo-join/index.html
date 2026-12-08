@@ -13143,15 +13143,32 @@ function shutDraw(){if(!map)return;shutLayer();shutLeg();
  /* 단수 대상 수용가 점(가장 가까운 관로 기준): 파랑 = 수용가, 주황 = 대수용가. 이름·주소 없음. 같은 캔버스라 📷 캡처에도 들어감 */
  if(SHUT.opt.cust!==false){const I=telRows();if(I.length&&I.length<=30000){shutRowStats();const src=shutSrc(),big=SHUT.bigSet||new Set(),ord=I.filter(i=>!big.has(i)).concat(I.filter(i=>big.has(i)));
   SHUT.cust=[];ord.forEach(i=>{const r=src[i],la=+r['_위도'],ln=+r['_경도'];if(!la||!ln)return;const b=big.has(i);SHUT.cust.push(i,la,ln);L.circleMarker([la,ln],{...o,radius:b?7:4.2,color:'#fff',weight:b?2:1.2,fillColor:b?'#f59e0b':'#0284c7',fillOpacity:1}).addTo(SHUT.L)})}}
- SHUT.res.V.slice(0,300).forEach(v=>{const cls=v.st===2?'br':v.st===1?'cl':v.de?'de':'',m=L.marker([FAC.y[v.i],FAC.x[v.i]],{icon:L.divIcon({className:'shvi',html:`<span class="shv ${cls}">${v.no}</span>`,iconSize:[24,24],iconAnchor:[12,12]}),zIndexOffset:900,keyboard:false,
+ /* 2026-12-08 같은 자리·가까운 밸브 번호끼리 겹쳐 1·3번이 4번 밑에 가리던 것: 화면에서 겹치면 번호를 빈 쪽으로 비켜 그리고 제자리까지 가는 선을 그음(shutVSpread) */
+ SHUT.vMk=[];shutVSpread();
+ SHUT.res.V.slice(0,300).forEach((v,j)=>{const m=L.marker([FAC.y[v.i],FAC.x[v.i]],{icon:shutVIcon(v,j),zIndexOffset:900+(300-j),keyboard:false,
   title:`${v.no}번 ${facVKind(FAC.pt[v.i].p)} ${FAC.pt[v.i].p&&FAC.pt[v.i].p['관리번호']||''} · ${v.de&&!v.st?'닫지 않아도 됨(하류 관말 · 현장 확인)':['닫을 밸브','이미 닫힘','못 닫음'][v.st]} — 누르면 '못 닫음' 바꾸기`});
-  m.on('click',()=>shutBroken(v.n));m.addTo(SHUT.L)});
+  m.on('click',()=>shutBroken(v.n));m.addTo(SHUT.L);SHUT.vMk.push(m)});
  {const rl=shutRefLL();SHUT.refMk=null;if(rl){L.circleMarker(rl,{...o,radius:3.5*w,color:'#fff',weight:1.5,fillColor:'#f59e0b',fillOpacity:1}).addTo(SHUT.L);
   SHUT.refMk=L.marker(rl,{icon:shutRefIcon(rl),interactive:false,zIndexOffset:850}).addTo(SHUT.L);
-  if(!SHUT.refZ){SHUT.refZ=1;map.on('zoomend',()=>{const m=SHUT.refMk;if(m&&SHUT.L&&SHUT.L.hasLayer(m))m.setIcon(shutRefIcon(m.getLatLng()))})}}}}
+  }
+ if(!SHUT.refZ){SHUT.refZ=1;map.on('zoomend',()=>{if(!SHUT.L)return;const V=SHUT.res&&SHUT.res.V||[];if(SHUT.vMk&&SHUT.vMk.length){shutVSpread();SHUT.vMk.forEach((m,j)=>{if(V[j]&&SHUT.L.hasLayer(m))m.setIcon(shutVIcon(V[j],j))})}
+  const m=SHUT.refMk;if(m&&SHUT.L.hasLayer(m))m.setIcon(shutRefIcon(m.getLatLng()))})}}}
+/* 밸브 번호 자리 고르기: 번호 순서대로, 앞에 놓인 번호와 24px 안이면 둘레 빈 쪽으로 비킴 → SHUT.vOff[j]=[dx,dy] */
+function shutVSpread(){const V=(SHUT.res&&SHUT.res.V||[]).slice(0,300);SHUT.vOff=V.map(()=>[0,0]);
+ try{const Q=V.map(v=>map.latLngToLayerPoint([FAC.y[v.i],FAC.x[v.i]])),put=[],R=24,
+  C=[[0,0],[0,-30],[30,0],[0,30],[-30,0],[22,-22],[-22,-22],[22,22],[-22,22],[0,-54],[54,0],[0,54],[-54,0],[40,-40],[-40,-40],[40,40],[-40,40]];
+  V.forEach((v,j)=>{const p=Q[j],md=([x,y])=>{let d=1e9;for(const q of put)d=Math.min(d,Math.hypot(q.x-p.x-x,q.y-p.y-y));
+   /* 다른 밸브 제자리(점)도 되도록 덮지 않게 */for(let k=0;k<Q.length;k++)if(k!==j&&(x||y))d=Math.min(d,Math.hypot(Q[k].x-p.x-x,Q[k].y-p.y-y)+6);return d};
+   let best=C[0],bv=-1;for(const c of C){const d=md(c);if(d>=R){best=c;bv=d;break}if(d>bv){bv=d;best=c}}
+   SHUT.vOff[j]=best;put.push({x:p.x+best[0],y:p.y+best[1]})})}catch(_){}}
+function shutVIcon(v,j){const cls=v.st===2?'br':v.st===1?'cl':v.de?'de':'',o=SHUT.vOff&&SHUT.vOff[j]||[0,0],dx=o[0],dy=o[1];
+ const col=v.st===2?'#64748b':v.st===1?'#111827':'#1d4ed8';
+ /* 비켰으면: 제자리 작은 점 + 번호까지 가는 선(캡처에도 같이 나옴) */
+ const lead=dx||dy?`<svg style="position:absolute;left:${12-dx-5}px;top:${12-dy-5}px;overflow:visible;pointer-events:none" width="10" height="10"><line x1="5" y1="5" x2="${5+dx}" y2="${5+dy}" stroke="#fff" stroke-width="4"/><line x1="5" y1="5" x2="${5+dx}" y2="${5+dy}" stroke="${col}" stroke-width="2"/><circle cx="5" cy="5" r="3.6" fill="${col}" stroke="#fff" stroke-width="1.5"/></svg>`:'';
+ return L.divIcon({className:'shvi',html:`${lead}<span class="shv ${cls}" style="position:relative">${v.no}</span>`,iconSize:[24,24],iconAnchor:[12-dx,12-dy]})}
 /* 2026-11-26 ! 시작점(누수지점)이 밸브 번호를 가리지 않게: 화면에서 밸브 번호와 겹치면 빈 쪽으로 비켜 그림(제자리는 작은 주황 점). 줌 바뀌면 다시 고름 */
 function shutRefIcon(ll){const html='<span class="shv st">!</span>';let dx=0,dy=0;
- try{const p=map.latLngToLayerPoint(ll),P=(SHUT.res&&SHUT.res.V||[]).slice(0,300).map(v=>map.latLngToLayerPoint([FAC.y[v.i],FAC.x[v.i]])).filter(q=>Math.abs(q.x-p.x)<80&&Math.abs(q.y-p.y)<80);
+ try{const p=map.latLngToLayerPoint(ll),P=(SHUT.res&&SHUT.res.V||[]).slice(0,300).map((v,j)=>{const q=map.latLngToLayerPoint([FAC.y[v.i],FAC.x[v.i]]),f=SHUT.vOff&&SHUT.vOff[j];return f?L.point(q.x+f[0],q.y+f[1]):q}).filter(q=>Math.abs(q.x-p.x)<80&&Math.abs(q.y-p.y)<80);
   if(P.length){const C=[[0,0],[0,-28],[28,0],[0,28],[-28,0],[20,-20],[-20,-20],[20,20],[-20,20],[0,-44],[44,0],[0,44],[-44,0]],md=([x,y])=>Math.min(...P.map(q=>Math.hypot(q.x-p.x-x,q.y-p.y-y)));
    let best=C[0],bv=-1;for(const c of C){const d=md(c);if(d>=25){best=c;bv=d;break}if(d>bv){bv=d;best=c}}dx=best[0];dy=best[1]}}catch(_){}
  return L.divIcon({className:'shvi',html,iconSize:[22,22],iconAnchor:[11-dx,11-dy]})}
