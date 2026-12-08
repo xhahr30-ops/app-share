@@ -13840,13 +13840,25 @@ const LPA={pin:null,at:0,cache:new Map()};
 function lpaBusy(){return(typeof FE!=='undefined'&&FE&&FE.on)||(typeof PH!=='undefined'&&(PH.ed&&PH.ed.on||PH.place))||(typeof SHUT!=='undefined'&&(SHUT.drawing||SHUT.pick||SHUT.mode))||(typeof MLOCK!=='undefined'&&MLOCK.on)||document.querySelector('#map.mkon,.mkon #map')}
 async function lpaAddr(ll){const k=ll.lat.toFixed(5)+','+ll.lng.toFixed(5);if(LPA.cache.has(k))return LPA.cache.get(k);
  const mode=$('gcMode').value,key=$('kakao').value.trim();let r=null;
- const pick=d=>{const x=d&&d[0];return x?{j:x.address&&x.address.address_name||'',d:x.road_address&&x.road_address.address_name||''}:{j:'',d:''}};
+ const pick=d=>{const x=d&&d[0];return x?{j:x.address&&x.address.address_name||'',d:x.road_address&&x.road_address.address_name||'',bn:x.road_address&&x.road_address.building_name||''}:{j:'',d:''}};
  if(mode==='rest'&&key){const res=await fetch(`https://dapi.kakao.com/v2/local/geo/coord2address.json?x=${ll.lng}&y=${ll.lat}`,{headers:{Authorization:'KakaoAK '+key}});if(!res.ok)throw new Error('카카오 좌표→주소 오류('+res.status+')');r=pick((await res.json()).documents)}
  else{const jk=mode==='sdk'&&key?key:kvKey();
   if(jk){const gc=await loadSdk(jk),S=kakao.maps.services.Status;const [d,st]=await new Promise(z=>gc.coord2Address(ll.lng,ll.lat,(d,st)=>z([d,st])));if(st===S.OK)r=pick(d);else if(st===S.ZERO_RESULT)r={j:'',d:''};else throw new Error('카카오 좌표→주소 오류')}
   else if(mode==='osm'){const res=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=ko&lat=${ll.lat}&lon=${ll.lng}`);const d=await res.json();r={j:d&&d.display_name||'',d:''}}
   else throw new Error('주소를 찾으려면 카카오 키가 필요합니다(① 주소 검색 설정의 REST 키, 또는 🚶 로드뷰 패널의 JavaScript 키).')}
  if(LPA.cache.size>300)LPA.cache.clear();LPA.cache.set(k,r);return r}
+/* 수압계 위치도용: 자리 좌표가 도로 땅이면(도로명 주소 없음 = 건물 없음) 둘레 10~60m를 8방향으로 짚어 가장 가까운 건물 주소를 먼저 씀. 못 찾으면 자리 땅 주소 그대로 */
+const NBA={cache:new Map()};
+async function nearBldAddr(ll){const k=ll.lat.toFixed(6)+','+ll.lng.toFixed(6);if(NBA.cache.has(k))return NBA.cache.get(k);
+ const own=await lpaAddr(ll);let r;
+ if(own&&own.d)r={j:own.j,d:own.d,bn:own.bn||'',m:0,dir:'',own};
+ else{r=null;const DIR=['북','북동','동','남동','남','남서','서','북서'],cl=Math.cos(ll.lat*Math.PI/180);
+  for(const m of [10,20,30,45,60]){const got=await Promise.all(DIR.map(async(_,i)=>{const a=i*Math.PI/4,p=L.latLng(ll.lat+m*Math.cos(a)/111320,ll.lng+m*Math.sin(a)/(111320*cl));
+     try{const x=await lpaAddr(p);return x&&x.d?{x,i,dm:ll.distanceTo(p)}:null}catch(_){return null}}));
+   const ok=got.filter(Boolean).sort((a,b)=>a.dm-b.dm);
+   if(ok.length){const g=ok[0];r={j:g.x.j,d:g.x.d,bn:g.x.bn||'',m:Math.round(g.dm),dir:DIR[g.i],own};break}}
+  if(!r)r={j:own&&own.j||'',d:'',bn:'',m:-1,dir:'',own}}
+ if(NBA.cache.size>300)NBA.cache.clear();NBA.cache.set(k,r);return r}
 function lpaClear(){if(LPA.pin){map.removeLayer(LPA.pin);LPA.pin=null}}
 window.lpaClear=lpaClear;
 window.lpaCopy=(a,t)=>{const v=decodeURIComponent(t);const ok=()=>{a.textContent='복사됨'};try{navigator.clipboard.writeText(v).then(ok,()=>prompt('복사하세요',v))}catch(_){prompt('복사하세요',v)}return false};
@@ -19166,20 +19178,22 @@ async function lqLocReport(){const nm=$('lqBlk').value,b=lqPB(nm),k=+$('lqK').va
  const c0=map.getCenter(),z0=map.getZoom();
  try{set('⏳ 자리 계산 중…');const list=await lqRecList(nm,b,k);if(!list||!list.length){w.close();alert('수압계 자리를 고르지 못했습니다. 📍 수압계 추천 자리를 먼저 눌러 보세요.');return}
   try{map.closePopup()}catch(_){}lqClear();
-  /* 주소: 카카오 좌표→주소(지번·도로명). 키가 없으면 '확인 필요' */
-  const ad=[];let adErr='';for(let j=0;j<list.length;j++){set(`⏳ 주소 찾는 중 ${j+1}/${list.length}`);say(`주소 찾는 중 ${j+1}/${list.length}`);const r=list[j];try{ad.push(await lpaAddr(L.latLng(b.lat[r.i],b.lng[r.i])))}catch(e){adErr=e&&e.message||'주소 못 찾음';ad.push(null)}}
+  /* 주소: 카카오 좌표→주소. 자리가 도로 땅이면 바로 옆 건물 주소(지번·도로명)를 먼저, 60m 안에 건물 없으면 자리 땅 주소. 키가 없으면 '확인 필요' */
+  const ad=[];let adErr='';for(let j=0;j<list.length;j++){set(`⏳ 주소 찾는 중 ${j+1}/${list.length}`);say(`주소(가까운 건물) 찾는 중 ${j+1}/${list.length}`);const r=list[j];try{ad.push(await nearBldAddr(L.latLng(b.lat[r.i],b.lng[r.i])))}catch(e){adErr=e&&e.message||'주소 못 찾음';ad.push(null)}}
   set('⏳ 배치도 찍는 중…');say('전체 배치도 찍는 중…');const ov=await lqLocShot(nm,b,list,-1,178/146),shots=[];
   for(let j=0;j<list.length;j++){set(`⏳ 위치도 ${j+1}/${list.length}`);say(`자리별 위치도 찍는 중 ${j+1}/${list.length}`);shots.push(await lqLocShot(nm,b,list,j,178/100))}
   const ph=lqLocPhotoBox(),e=esc,today=fmtD(Date.now()),SITEN=(typeof SITE!=='undefined'&&SITE.name)||'',f6=v=>isFinite(v)?(+v).toFixed(6):'-';
   const kind=r=>{const h=String(r.hyd||'');return/유입점/.test(r.name)||/유입점/.test(h)?'소블록 유입점':/지상식/.test(h)?'지상식 소화전':/지하식/.test(h)?'지하식 소화전':/대수용가/.test(h)?'대수용가 인근 수용가':'관로 절점'};
   const inner=r=>/대수용가/.test(String(r.hyd||''));
-  const aj=j=>ad[j]?(ad[j].j||'확인 필요'):'확인 필요',adr=j=>ad[j]?(ad[j].d||'-'):'확인 필요',mp=r=>LQ.prep.hours.map(h=>`${h}시 ${lqF(b.p0[h][r.i])}m`).join(' · ');
+  const aj=j=>ad[j]?(ad[j].j||'확인 필요'):'확인 필요',adr=j=>ad[j]?(ad[j].d?ad[j].d+(ad[j].bn?' ('+ad[j].bn+')':''):'-'):'확인 필요',
+   anote=j=>{const a=ad[j];if(!a)return'';if(a.m>0)return`자리에서 ${a.dir}쪽 ${a.m}m 건물`;if(a.m===0)return'자리 땅의 건물';return'60m 안 건물 없음 · 자리 땅(도로 등) 주소'},
+   aown=j=>{const a=ad[j];return a&&a.m!==0&&a.own&&a.own.j?a.own.j:''},mp=r=>LQ.prep.hours.map(h=>`${h}시 ${lqF(b.p0[h][r.i])}m`).join(' · ');
   const T=(h,rows)=>`<table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
   const sec=[];
-  sec.push(`<h2>1. 수압계 자리 목록</h2>${T(['이름','설치 순서','자리 종류','지번 주소','도로명 주소','절점','표고 m'],list.map((r,j)=>`<tr><td><b>${e(r.name)}</b></td><td>${r.fixed?'이미 측정':j+1}</td><td>${kind(r)}${inner(r)?' <span class="rd">(내부용)</span>':''}</td><td>${e(aj(j))}</td><td>${e(adr(j))}</td><td>${e(b.ids[r.i])}</td><td class="r">${lqF(b.elev[r.i])}</td></tr>`))}<p class="n">주소 = 카카오 좌표→주소(자리 좌표에서 가장 가까운 지번·도로명)${adErr?` · <span class="rd">주소를 못 찾은 자리: ${e(adErr)}</span>`:''} · '내부용' = 대수용가 인근 수용가 자리라 주소가 곧 수용가 주소이므로 외부에 내지 마세요</p>`);
+  sec.push(`<h2>1. 수압계 자리 목록</h2>${T(['이름','설치 순서','자리 종류','지번 주소','도로명 주소','절점','표고 m'],list.map((r,j)=>`<tr><td><b>${e(r.name)}</b></td><td>${r.fixed?'이미 측정':j+1}</td><td>${kind(r)}${inner(r)?' <span class="rd">(내부용)</span>':''}</td><td>${e(aj(j))}${anote(j)?`<br><span class="n">${e(anote(j))}</span>`:''}</td><td>${e(adr(j))}</td><td>${e(b.ids[r.i])}</td><td class="r">${lqF(b.elev[r.i])}</td></tr>`))}<p class="n">주소 = 자리 바로 옆 건물의 지번·도로명(카카오 좌표→주소로 자리 둘레 10~60m를 짚어 가장 가까운 건물, 60m 안에 없으면 자리 땅 주소)${adErr?` · <span class="rd">주소를 못 찾은 자리: ${e(adErr)}</span>`:''} · '내부용' = 대수용가 인근 수용가 자리라 주소가 곧 수용가 주소이므로 외부에 내지 마세요</p>`);
   sec.push(`<h2>2. 전체 배치도</h2>${ov?`<img class="map" src="${ov.url}" data-hmm="${Math.max(90,175-9*list.length)}" alt="수압계 자리 전체 배치도">${ov.note?`<p class="n">${e(ov.note)}</p>`:''}`:'<p class="n">배치도를 만들지 못했습니다 (지도·배경 확인 필요)</p>'}`);
   list.forEach((r,j)=>{const S=shots[j];sec.push(`<div class="pgb"></div><h2>${j+3}. ${e(r.name)} 위치도 ${r.fixed?'(이미 잰 측정 지점)':`(설치 순서 ${j+1})`}</h2>${S?`<img class="map" src="${S.url}" data-hmm="112" alt="${e(r.name)} 위치도">`:'<p class="n">위치도를 만들지 못했습니다 (지도·배경 확인 필요)</p>'}
-<table class="kv"><tbody><tr><th>지번 주소</th><td colspan="3"><b>${e(aj(j))}</b>${inner(r)?' <span class="rd">(내부용)</span>':''}</td></tr><tr><th>도로명 주소</th><td colspan="3">${e(adr(j))}</td></tr>
+<table class="kv"><tbody><tr><th>지번 주소</th><td colspan="3"><b>${e(aj(j))}</b>${inner(r)?' <span class="rd">(내부용)</span>':''}</td></tr><tr><th>도로명 주소</th><td colspan="3">${e(adr(j))}</td></tr><tr><th>주소 기준</th><td colspan="3">${e(anote(j)||'-')}${aown(j)?` · 자리 땅 지번 ${e(aown(j))}`:''}</td></tr>
 <tr><th>자리 종류</th><td>${kind(r)}</td><th>가까운 시설물</th><td>${e(String(r.hyd||'-').replace(/^[🧯🏭🚰]\s*/u,''))}</td></tr>
 <tr><th>절점 · 표고</th><td>${e(b.ids[r.i])} · ${lqF(b.elev[r.i])}m</td><th>모델 수압</th><td>${mp(r)}</td></tr>
 <tr><th>좌표 (위도, 경도)</th><td colspan="3">${f6(b.lat[r.i])}, ${f6(b.lng[r.i])}</td></tr></tbody></table>
