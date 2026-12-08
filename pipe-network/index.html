@@ -2726,7 +2726,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v58.2 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v59 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -6743,15 +6743,21 @@ window.__gw47={show,openBox,plan,apply,custGo,M,check,bPlan,bApply,bUndo,stRows,
    관로 색 기준(수압 구간·수두 6단계·2D와 같게), 수두면 내림선도 수압 색, 범위 안 최저·평균·최고 요약, PC 마우스 올림 정보, 표고가 범위 밑인 절점은 땅 높이로.
    v55: 🏷 라벨 켬/끔 단추(종류는 그대로 둠, O.lbOn, 키보드 L, 명령 줄 '라벨 켜기/끄기'), overlay(g,k)로 라벨·요약 줄을 캡처 그림에 그려 넣음(v53 3D 캡처가 부름).
    ⧉ 새 창: #g50을 통째로 새 브라우저 창으로 옮김(adoptNode, WebGL 그대로). 본 창은 2D로 돌아가고 시간 막대·해석은 계속 따라감. 창을 닫거나 '⧉ 창 합치기'면 본 창 3D 탭으로 되돌림.
-   새 창에서도 찾도록 블록 안 $는 #g50 안을 먼저 찾음(__gw50.$). */
+   새 창에서도 찾도록 블록 안 $는 #g50 안을 먼저 찾음(__gw50.$).
+   v59: 블록 고르기(#g50bk: 2D 화면 범위 / 급수구역 / 소블록 — 고르면 그 블록 관망만 3D, 범위도 블록에 맞춤, setBlk(list,label)),
+   블록 경사도: 관로 경사(|표고차|/연장, 연장 가중 평균·최대), 지형 기울기(절점 표고 평면 맞춤)와 낮아지는 쪽, 고저차(2~98%) → 위 요약 둘째 줄,
+   노란 화살표(낮아지는 쪽), 관로 색 '경사도', 라벨 '경사(%)'(절점에 붙은 관로 평균), 📐 블록 경사표(정렬·행 누르면 그 블록 3D·CSV). */
 try{(()=>{
-let W3=null,pop=null,ro2=null;const $=id=>(W3&&W3.querySelector('#'+id))||document.getElementById(id);
+let W3=null,pop=null,ro2=null,BK=null,BST=null;const $=id=>(W3&&W3.querySelector('#'+id))||document.getElementById(id);
 const WIN=()=>(W3&&W3.ownerDocument.defaultView)||window,RAF=f=>WIN().requestAnimationFrame(f);
 const KS='gw-3d';const O={m:'pil',terr:true,bg:true,cb:'p',lb:'p',lbOn:true};try{Object.assign(O,JSON.parse(localStorage.getItem(KS)||'{}'))}catch(e){}if(O.lb==='off'){O.lb='p';O.lbOn=false}
 const save=()=>{try{localStorage.setItem(KS,JSON.stringify(O))}catch(e){}};
 const MOB=matchMedia('(pointer:coarse)').matches,LIM=MOB?8000:60000;
 let TH=null,R3=null,SC=null,CAM=null,CTL=null,V=null,on=false,sig='',rq=0,LBM=MOB?50:150;
 const HC=['#e5484d','#f59e0b','#eab308','#22c55e','#38bdf8','#6366f1'];
+const SCL=[[2,'#22c55e','2% 미만(평탄)'],[5,'#a3e635','2~5%'],[10,'#facc15','5~10%'],[15,'#f97316','10~15%'],[1e9,'#ef4444','15% 이상']];
+const scol=v=>{for(const c of SCL)if(v<c[0])return c[1];return SCL[4][1]};
+const DIR8=['북','북동','동','남동','남','남서','서','북서'];
 const PC=[[15,'#e5484d','15 미만'],[25,'#f59e0b','15 ~ 25'],[50,'#22c55e','25 ~ 50'],[70,'#38bdf8','50 ~ 70'],[1e9,'#a78bfa','70 이상']];
 const pcol=p=>{for(const c of PC)if(p<c[0])return c[1];return PC[4][1]};
 const st=document.createElement('style');st.textContent=
@@ -6767,7 +6773,7 @@ const st=document.createElement('style');st.textContent=
 '#g50i table{border-collapse:collapse;margin:4px 0}#g50i td{padding:1px 6px 1px 0}#g50i td:first-child{color:#8ea0b8}#g50i button{padding:3px 7px;border:1px solid #3d6fb8;border-radius:4px;background:#1d3b6b;color:#fff;font-size:12px;cursor:pointer}'+
 '#g50w{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);color:#cdd8e6;font-size:13px;background:rgba(15,23,38,.9);border:1px solid #2a3b57;border-radius:6px;padding:10px 14px;display:none;max-width:80%;text-align:center}';
 st.textContent+='#g50L{position:absolute;inset:0;pointer-events:none;overflow:hidden}#g50L span{position:absolute;transform:translate(-50%,-100%);margin-top:-3px;padding:0 4px;border-left:3px solid #22c55e;border-radius:2px;background:rgba(11,18,32,.82);color:#f1f5f9;font:600 11px/15px "Noto Sans KR",sans-serif;white-space:nowrap}'+
- '#g50L span.lo{background:rgba(127,29,29,.92);border-left-color:#fecaca;color:#fff}#g50sum{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:rgba(15,23,38,.9);color:#cbd5e1;border:1px solid #2a3b57;border-radius:14px;padding:3px 12px;font-size:12px;white-space:nowrap;pointer-events:none}#g50sum:empty{display:none}#g50sum b{color:#fff}#g50sum .lo{color:#fca5a5}#g50p .g50s{background:#0b1220;color:#fff;border:1px solid #2a3b57;border-radius:3px;font-size:12px;padding:1px 2px}'+
+ '#g50L span.lo{background:rgba(127,29,29,.92);border-left-color:#fecaca;color:#fff}#g50sum{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:rgba(15,23,38,.9);color:#cbd5e1;border:1px solid #2a3b57;border-radius:14px;padding:3px 12px;font-size:12px;white-space:nowrap;pointer-events:none}#g50sum:empty,#g50sum.none{display:none}#g50sum>div{line-height:18px}#g50sum>div:empty{display:none}#g50sum .sl b{color:#fde68a}#g50tb{position:absolute;left:222px;top:8px;width:520px;max-width:calc(100% - 240px);max-height:62%;display:none;flex-direction:column;background:rgba(15,23,38,.95);color:#dbe4f0;border:1px solid #2a3b57;border-radius:6px;font-size:12px;box-shadow:0 2px 10px rgba(0,0,0,.4)}#g50tb.on{display:flex}#g50tb .h{display:flex;align-items:center;gap:6px;padding:5px 8px;background:#16233a;border-bottom:1px solid #2a3b57;font-weight:700}#g50tb .h span{flex:1}#g50tb .h button{padding:2px 7px;border:1px solid #2a3b57;border-radius:4px;background:#131d30;color:#cdd8e6;font-size:12px;cursor:pointer}#g50tb .b{overflow:auto}#g50tb table{border-collapse:collapse;width:100%}#g50tb th{position:sticky;top:0;background:#16233a;color:#aebdd1;font-weight:600;padding:3px 5px;cursor:pointer;white-space:nowrap;text-align:right}#g50tb th:first-child,#g50tb td:first-child{text-align:left}#g50tb td{padding:2px 5px;border-top:1px solid #1e2b42;text-align:right;white-space:nowrap}#g50tb tr.r:hover td{background:#1d3b6b;cursor:pointer}#g50tb tr.on td{background:#1e3a8a}#g50tb i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}#g50tb .n{color:#8ea0b8;font-weight:400;padding:4px 8px}#g50sum b{color:#fff}#g50sum .lo{color:#fca5a5}#g50p .g50s{background:#0b1220;color:#fff;border:1px solid #2a3b57;border-radius:3px;font-size:12px;padding:1px 2px}'+
  '#g50tt{position:absolute;pointer-events:none;display:none;background:rgba(15,23,38,.95);color:#e2e8f0;border:1px solid #3d6fb8;border-radius:4px;padding:3px 7px;font-size:12px;white-space:nowrap}';
 document.head.appendChild(st);
 // 탭
@@ -6778,22 +6784,24 @@ if(bar&&t2){t2.classList.add('g50on');t2.title='2D 지도';t3=document.createEle
 const box=$('mapbox');W3=document.createElement('div');W3.id='g50';W3.innerHTML=
 '<div id="g50p"><div class="h"><span>3D 보기</span><span id="g50mn">▾</span></div>'+
 '<div class="r"><span class="t">보기</span><button data-m="pil">수압 기둥</button><button data-m="hgl">수두면</button><button data-m="ter">지형만</button></div>'+
-'<div class="r">관로 색 <select id="g50cb" class="g50s"><option value="p">수압</option><option value="h">수두</option><option value="2d">2D와 같게</option></select> </div>'+
-'<div class="r"><button type="button" id="g50lt" title="값 라벨 켜기/끄기 (키보드 L)">🏷 라벨 켬</button><select id="g50lb" class="g50s" aria-label="라벨 종류"><option value="p">수압</option><option value="h">수두</option><option value="e">표고</option><option value="id">절점 ID</option></select></div>'+
+'<div class="r" id="g50bkr">블록 <select id="g50bk" class="g50s" style="max-width:128px" title="고른 블록 관망만 3D로"><option value="">2D 화면 범위</option></select><button type="button" id="g50btb" title="블록별 표고·경사 표">📐 경사표</button></div>'+
+'<div class="r">관로 색 <select id="g50cb" class="g50s"><option value="p">수압</option><option value="h">수두</option><option value="s">경사도</option><option value="2d">2D와 같게</option></select></div>'+
+'<div class="r"><button type="button" id="g50lt" title="값 라벨 켜기/끄기 (키보드 L)">🏷 라벨 켬</button><select id="g50lb" class="g50s" aria-label="라벨 종류"><option value="p">수압</option><option value="h">수두</option><option value="e">표고</option><option value="sl">경사(%)</option><option value="id">절점 ID</option></select></div>'+
 '<div class="r"><span class="t">높이 과장 <b id="g50xv">×5</b></span><input id="g50x" type="range" min="1" max="40" step="1" value="5" aria-label="높이 과장"></div>'+
 '<div class="r"><label><input type="checkbox" id="g50tr"> 지형면(절점 표고)</label><label><input type="checkbox" id="g50bg"> 배경지도 덮기</label></div>'+
 '<div class="r"><button data-v="top">위에서</button><button data-v="obl">비스듬히</button><button data-v="re" title="2D에서 옮기거나 확대한 범위로 다시 만들기">2D 범위로 다시</button><button data-v="pop" id="g50pb" title="3D를 새 브라우저 창으로 띄워 2D와 나란히 보기">⧉ 새 창</button></div>'+
 '<div class="r" id="g50lg"></div><div class="r t" id="g50s"></div>'+
 '<div class="r t">왼쪽 끌기 회전 · 오른쪽 끌기 이동 · 휠 확대 · 클릭 = 절점 정보</div></div>'+
-'<div id="g50i"></div><div id="g50w"></div><div id="g50sum"></div><div id="g50tt"></div>';
+'<div id="g50i"></div><div id="g50w"></div><div id="g50sum"><div id="g50sp"></div><div id="g50ss" class="sl"></div></div><div id="g50tb"></div><div id="g50tt"></div>';
 box.appendChild(W3);{const L=document.createElement('div');L.id='g50L';W3.insertBefore(L,W3.firstChild)}
 const P_=$('g50p');if(MOB&&innerWidth<700){P_.classList.add('min');setTimeout(()=>{const m=$('g50mn');if(m)m.textContent='▸'})}P_.querySelector('.h').onclick=()=>{P_.classList.toggle('min');$('g50mn').textContent=P_.classList.contains('min')?'▸':'▾'};
 P_.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{O.m=b.dataset.m;save();ui();upd(true)});
+$('g50bk').onchange=()=>{const v=$('g50bk').value;BK=bkOf(v);if(on)build()};$('g50btb').onclick=()=>tbl(!$('g50tb').classList.contains('on'));
 $('g50cb').onchange=()=>{O.cb=$('g50cb').value;save();ui();upd(true)};$('g50lb').onchange=()=>{O.lb=$('g50lb').value;O.lbOn=true;save();ui();rnd()};
 function setLb(v){O.lbOn=v==null?!O.lbOn:!!v;save();ui();rnd()}$('g50lt').onclick=()=>setLb();
 const keyL=e=>{if(!on||e.ctrlKey||e.altKey||e.metaKey||(e.key!=='l'&&e.key!=='L'))return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;setLb();e.preventDefault()};document.addEventListener('keydown',keyL);
 P_.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const v=b.dataset.v;if(v==='re')build();else if(v==='pop'){if(pop)popIn(true);else popOut()}else cam(v)});
-$('g50x').oninput=()=>{if(!V)return;V.ex=+$('g50x').value;$('g50xv').textContent='×'+V.ex;terrZ();upd(true)};
+$('g50x').oninput=()=>{if(!V)return;V.ex=+$('g50x').value;$('g50xv').textContent='×'+V.ex;terrZ();mkArrow();upd(true)};
 $('g50tr').onchange=()=>{O.terr=$('g50tr').checked;save();if(V&&V.terr)V.terr.visible=O.terr;if(O.terr&&O.bg)bgTex();rnd()};
 $('g50bg').onchange=()=>{O.bg=$('g50bg').checked;save();bgTex();rnd()};
 function ui(){P_.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===O.m));$('g50cb').value=O.cb;$('g50lb').value=O.lb;{const b=$('g50lt');b.classList.toggle('on',!!O.lbOn);b.textContent=O.lbOn?'🏷 라벨 켬':'🏷 라벨 끔';b.setAttribute('aria-pressed',O.lbOn?'true':'false');$('g50lb').disabled=!O.lbOn}
@@ -6801,6 +6809,7 @@ $('g50tr').checked=O.terr;$('g50bg').checked=O.bg;legend()}
 function legend(){const el=$('g50lg');if(!el)return;const pl=PC.map(c=>`<div class="lg"><b style="background:${c[1]}"></b>${c[2]}</div>`).join('');let h='';
  if(O.m==='pil'||O.cb==='p')h+=`<span class="t">${O.m==='pil'&&O.cb!=='p'?'기둥':O.m==='pil'?'기둥·관로':'관로'} 색 = 수압(m)</span>`+pl;
  if(O.cb==='h'){const a=V&&V.hb;h+='<span class="t">관로 색 = 수두(m, 범위 안)</span>'+(a?HC.map((c,k)=>`<div class="lg"><b style="background:${c}"></b>${k?'':'~'}${Math.round(a[0]+(a[1]-a[0])*k/HC.length)}${k===HC.length-1?'~':''}</div>`).join(''):'')}
+ if(O.cb==='s')h+='<span class="t">관로 색 = 경사도(|표고차|÷연장)</span>'+SCL.map(c=>`<div class="lg"><b style="background:${c[1]}"></b>${c[2]}</div>`).join('');
  if(O.cb==='2d')h+='<span class="t">관로 색 = 2D 지도의 색 기준과 같음</span>';
  if(O.m==='hgl')h+='<span class="t">세로선 길이 = 수압 (색도 수압)</span>';el.innerHTML=h}
 const warn=m=>{const w=$('g50w');w.textContent=m||'';w.style.display=m?'block':'none'};
@@ -6821,16 +6830,18 @@ function rnd(){if(!R3||!on||rq)return;rq=RAF(()=>{rq=0;R3.render(SC,CAM);labels(
 function clear(){if(!V)return;V.objs.forEach(o=>{SC.remove(o);o.geometry&&o.geometry.dispose();const m=o.material;if(m){m.map&&m.map.dispose();m.dispose()}});V=null}
 function open(){if(!S.net){toast('관망을 먼저 열어 주세요.');return}
  try{init()}catch(e){console.warn('v50',e);toast('3D 보기를 시작하지 못했습니다: '+e.message,6000);return}
- on=true;W3.classList.add('on');t2&&t2.classList.remove('g50on');t3&&t3.classList.add('g50on');ui();size();build()}
+ fillBk();on=true;W3.classList.add('on');t2&&t2.classList.remove('g50on');t3&&t3.classList.add('g50on');ui();size();build()}
 function close(){if(pop)return;on=false;W3.classList.remove('on');t3&&t3.classList.remove('g50on');t2&&t2.classList.add('g50on');$('g50i').classList.remove('on');$('g50L').style.display='none';$('g50tt').style.display='none';try{draw()}catch(e){}}
 // 범위 안 관망으로 장면 만들기
-function build(){const T=TH;clear();warn('');$('g50i').classList.remove('on');if(!S.net||!S.view)return;
- const vx0=WX(0),vx1=WX(MAP.W),vy0=WY(MAP.H),vy1=WY(0);
- const ls=S.net.links.filter(l=>!l._h&&l.xs&&l.bb&&l.bb[2]>=vx0&&l.bb[0]<=vx1&&l.bb[3]>=vy0&&l.bb[1]<=vy1);
- if(!ls.length){warn('2D 화면 안에 관로가 없습니다. 2D에서 관망이 보이게 옮긴 뒤 다시 눌러 주세요.');$('g50s').textContent='';rnd();return}
- if(ls.length>LIM){warn(`화면 안 관로가 ${ls.length.toLocaleString()}개라 ${MOB?'휴대폰에서는':''} 3D로 그리기 어렵습니다. 2D에서 관로 ${LIM.toLocaleString()}개 이하가 되게 확대한 뒤 다시 눌러 주세요.`);$('g50s').textContent='';rnd();return}
+function build(){const T=TH;fillBk();clear();warn('');$('g50i').classList.remove('on');if(!S.net||!S.view)return;
+ let vx0=WX(0),vx1=WX(MAP.W),vy0=WY(MAP.H),vy1=WY(0),ls;const BS=BK&&BK.set,NN=S.net.nodes;
+ if(BS){ls=S.net.links.filter(l=>l.xs&&l.bb&&inBk(l,BS));if(ls.length){vx0=1e18;vx1=-1e18;vy0=1e18;vy1=-1e18;ls.forEach(l=>{vx0=Math.min(vx0,l.bb[0]);vy0=Math.min(vy0,l.bb[1]);vx1=Math.max(vx1,l.bb[2]);vy1=Math.max(vy1,l.bb[3])});
+  const mx=Math.max(20,(vx1-vx0)*.04),my=Math.max(20,(vy1-vy0)*.04);vx0-=mx;vx1+=mx;vy0-=my;vy1+=my}}
+ else ls=S.net.links.filter(l=>!l._h&&l.xs&&l.bb&&l.bb[2]>=vx0&&l.bb[0]<=vx1&&l.bb[3]>=vy0&&l.bb[1]<=vy1);
+ if(!ls.length){warn(BS?'고른 블록에 관로가 없습니다. 다른 블록을 고르세요.':'2D 화면 안에 관로가 없습니다. 2D에서 관망이 보이게 옮긴 뒤 다시 눌러 주세요.');$('g50s').textContent='';rnd();return}
+ if(ls.length>LIM){warn(`화면 안 관로가 ${ls.length.toLocaleString()}개라 ${MOB?'휴대폰에서는':''} 3D로 그리기 어렵습니다. ${BS?'더 작은 블록을 고르세요.':'2D에서 관로 '+LIM.toLocaleString()+'개 이하가 되게 확대한 뒤 다시 눌러 주세요.'}`);$('g50s').textContent='';rnd();return}
  const NS=new Set();ls.forEach(l=>{NS.add(l.n1-1);NS.add(l.n2-1)});
- S.net.nodes.forEach((n,i)=>{if(!n._h&&n.x>=vx0&&n.x<=vx1&&n.y>=vy0&&n.y<=vy1)NS.add(i)});
+ if(BS)NN.forEach((n,i)=>{if(BS.has(n.blk))NS.add(i)});else NN.forEach((n,i)=>{if(!n._h&&n.x>=vx0&&n.x<=vx1&&n.y>=vy0&&n.y<=vy1)NS.add(i)});
  const ni=[...NS].filter(i=>{const n=S.net.nodes[i];return n&&isFinite(n.x)&&isFinite(n.y)});
  // 범위: 화면과 관망 범위의 겹침
  // 좌표가 튀는 절점에 끌려가지 않게 0.5~99.5% 범위로
@@ -6839,7 +6850,10 @@ function build(){const T=TH;clear();warn('');$('g50i').classList.remove('on');if
  const x0=Math.max(vx0,bx0),x1=Math.min(vx1,bx1),y0=Math.max(vy0,by0),y1=Math.min(vy1,by1),ox=(x0+x1)/2,oy=(y0+y1)/2,w=Math.max(50,x1-x0),h=Math.max(50,y1-y0),span=Math.max(w,h);
  const ev=ni.map(i=>S.net.nodes[i].elev).filter(isFinite).sort((a,b)=>a-b),q=f=>ev.length?ev[Math.min(ev.length-1,Math.floor(f*(ev.length-1)))]:0;
  const z0=q(.01),rel=Math.max(10,q(.95)-q(.05)),ex=Math.max(1,Math.min(40,Math.round(.08*span/Math.max(rel,30))));
- V={net:S.net,ls,ni,ox,oy,w,h,span,z0,ex,objs:[],x0,y0};$('g50x').value=ex;$('g50xv').textContent='×'+ex;
+ V={net:S.net,ls,ni,ox,oy,w,h,span,z0,ex,objs:[],x0,y0};
+ // 관로 경사(%)·절점 경사(붙은 관로 평균)·범위 경사 요약
+ {const sl=new Float32Array(ls.length),ns=new Map();ls.forEach((l,k)=>{const v=pSlope(l);sl[k]=v<0?0:v;if(v>=0)[l.n1-1,l.n2-1].forEach(i=>{const a=ns.get(i)||[0,0];a[0]+=v;a[1]++;ns.set(i,a)})});V.sl=sl;V.ns=ns;
+  V.st=bstat(ni,ls);V.stL=BK?BK.label:'2D 화면 범위'}$('g50x').value=ex;$('g50xv').textContent='×'+ex;
  // 관로 꼭짓점(한 번만)
  let ns=0;ls.forEach(l=>ns+=l.xs.length-1);const LP=new Float32Array(ns*6),LC=new Float32Array(ns*6),LF=new Float32Array(ns*2);
  let o=0;ls.forEach(l=>{const xs=l.xs,ys=l.ys;let tot=0;const d=[0];for(let j=1;j<xs.length;j++){tot+=Math.hypot(xs[j]-xs[j-1],ys[j]-ys[j-1]);d.push(tot)}
@@ -6865,7 +6879,8 @@ function build(){const T=TH;clear();warn('');$('g50i').classList.remove('on');if
  const terr=new T.Mesh(tg,new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2}));terr.visible=O.terr;SC.add(terr);V.terr=terr;V.objs.push(terr);
  CAM.near=span/2000;CAM.far=span*30;CAM.updateProjectionMatrix();
  $('g50s').textContent=`관로 ${ls.length.toLocaleString()} · 절점 ${ni.length.toLocaleString()} (2D 화면 범위)`+(S.res?'':' · 해석 전이라 수압 0');
- terrZ();sig='';upd(true);cam('obl');bgTex()}
+ if(BK)$('g50s').textContent=$('g50s').textContent.replace('2D 화면 범위',BK.label);
+ terrZ();mkArrow();slSum();sig='';upd(true);cam('obl');bgTex();if($('g50tb').classList.contains('on'))tbl(true)}
 function terrZ(){if(!V)return;const T=TH,g=V.terr.geometry,pos=g.attributes.position,col=g.attributes.color,ex=V.ex;
  const r=Math.max(1,(Math.max(...V.TE)-V.z0));for(let i=0;i<pos.count;i++){const z=V.TE[i]-V.z0;pos.setZ(i,z*ex);const t=Math.min(1,z/r);col.setXYZ(i,.12+.26*t,.18+.2*t,.15+.1*t)}
  pos.needsUpdate=true;col.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()}
@@ -6883,11 +6898,11 @@ function upd(force){if(!V||!on)return;const ls=V.ls,step=Math.max(1,Math.floor(l
  // 범위 안 수두 범위(2~98%)·수압 요약·최저 5곳
  {const H=V.ni.map(headv).filter(isFinite).sort((a,b)=>a-b),qh=f=>H[Math.min(H.length-1,Math.floor(f*(H.length-1)))];V.hb=H.length?[qh(.02),qh(.98)]:null;
   const J=V.ni.filter(i=>N[i].type===0&&isFinite(rawP(i)));V.low=new Set(S.res?J.slice().sort((a,b)=>rawP(a)-rawP(b)).slice(0,5):[]);
-  const el=$('g50sum');if(S.res&&J.length){let mn=J[0],mx=J[0],sm=0;J.forEach(i=>{const p=rawP(i);sm+=p;if(p<rawP(mn))mn=i;if(p>rawP(mx))mx=i});
+  const el=$('g50sp');if(S.res&&J.length){let mn=J[0],mx=J[0],sm=0;J.forEach(i=>{const p=rawP(i);sm+=p;if(p<rawP(mn))mn=i;if(p>rawP(mx))mx=i});
    const e=x=>String(x).replace(/[<&]/g,'');el.innerHTML=`3D 범위 수압(${e($('tSl')&&S.res.t[S.k]!=null?String(Math.floor(S.res.t[S.k]/3600)).padStart(2,'0')+'시':'')}) 최저 <b class="lo">${rawP(mn).toFixed(1)}</b> (${e(N[mn].id)}) · 평균 <b>${(sm/J.length).toFixed(1)}</b> · 최고 <b>${rawP(mx).toFixed(1)}</b> m`}else el.textContent=''}
- const vc=i=>O.cb==='h'?headv(i):pres(i),cf=v=>O.cb==='h'?hcol(v):pcol(v);
+ const vc=i=>O.cb==='h'?headv(i):pres(i),cf=v=>O.cb==='h'?hcol(v):pcol(v);sumVis();
  const LP=V.lines.geometry.attributes.position.array,LC=V.lines.geometry.attributes.color.array,LF=V.LF;let o=0;
- ls.forEach(l=>{const za=zN(l.n1-1),zb=zN(l.n2-1),k=l.xs.length-1,va=O.cb==='2d'?0:vc(l.n1-1),vb=O.cb==='2d'?0:vc(l.n2-1);for(let j=0;j<k;j++,o++){const c=O.cb==='2d'?c3(l.col):c3(cf(va+(vb-va)*(LF[o*2]+LF[o*2+1])/2));LP[o*6+2]=za+(zb-za)*LF[o*2];LP[o*6+5]=za+(zb-za)*LF[o*2+1];LC[o*6]=LC[o*6+3]=c.r;LC[o*6+1]=LC[o*6+4]=c.g;LC[o*6+2]=LC[o*6+5]=c.b}});
+ ls.forEach((l,li)=>{const za=zN(l.n1-1),zb=zN(l.n2-1),k=l.xs.length-1,cl=O.cb==='2d'||O.cb==='s',va=cl?0:vc(l.n1-1),vb=cl?0:vc(l.n2-1),cs=O.cb==='s'?c3(scol(V.sl[li])):null;for(let j=0;j<k;j++,o++){const c=cs||(O.cb==='2d'?c3(l.col):c3(cf(va+(vb-va)*(LF[o*2]+LF[o*2+1])/2)));LP[o*6+2]=za+(zb-za)*LF[o*2];LP[o*6+5]=za+(zb-za)*LF[o*2+1];LC[o*6]=LC[o*6+3]=c.r;LC[o*6+1]=LC[o*6+4]=c.g;LC[o*6+2]=LC[o*6+5]=c.b}});
  V.lines.geometry.attributes.position.needsUpdate=true;V.lines.geometry.attributes.color.needsUpdate=true;
  const im=V.pil,M=new TH.Matrix4(),bw=V.span/450;im.visible=O.m==='pil';
  if(im.visible){V.ni.forEach((i,k)=>{const n=N[i],p=pres(i),hh=Math.max(.3,p)*ex*.35;M.makeScale(n.type===0?bw:bw*2.2,n.type===0?bw:bw*2.2,hh);M.setPosition(n.x-V.ox,n.y-V.oy,gz(i)*ex+lift);im.setMatrixAt(k,M);im.setColorAt(k,c3(n.type===0?pcol(p):'#6366f1'))});
@@ -6924,13 +6939,13 @@ function selMark(i){const n=S.net.nodes[i],a=V.sel.geometry.attributes.position.
 // 값 라벨: 화면에 보이는 절점을 겹치지 않게(70×22 칸에 하나), 최저 수압 5곳 먼저, 가까운 것 먼저
 const LP_=[];function labels(){const box=$('g50L');if(!box)return;if(!V||!on||!O.lbOn){box.style.display='none';return}box.style.display='';
  const T=TH,r=R3.domElement.getBoundingClientRect(),W=r.width,H=r.height,p=new T.Vector3(),c=[];const pr=P_.getBoundingClientRect(),px1=pr.right-r.left+4,py1=pr.bottom-r.top+4;
- V.ni.forEach(i=>{const n=S.net.nodes[i];p.set(n.x-V.ox,n.y-V.oy,topZ(i)).project(CAM);if(p.z>1||p.z<-1)return;const x=(p.x+1)/2*W,y=(1-p.y)/2*H;if(x<4||y<18||x>W-4||y>H-4)return;if(x<px1+30&&y<py1+16)return;c.push([V.low.has(i)?-1:p.z,x,y,i])});
+ V.ni.forEach(i=>{const n=S.net.nodes[i];p.set(n.x-V.ox,n.y-V.oy,topZ(i)).project(CAM);if(p.z>1||p.z<-1)return;const x=(p.x+1)/2*W,y=(1-p.y)/2*H;if(x<4||y<18||x>W-4||y>H-4)return;if(x<px1+30&&y<py1+16)return;c.push([V.low.has(i)&&(O.lb==='p'||O.lb==='h')?-1:p.z,x,y,i])});
  c.sort((a,b)=>a[0]-b[0]);const occ=new Set(),out=[];
  for(const [z,x,y,i] of c){const k=Math.floor(x/70)+','+Math.floor(y/22);if(z>=0&&occ.has(k))continue;occ.add(k);out.push([x,y,i,z<0]);if(out.length>=LBM)break}
  while(LP_.length<out.length){const e=document.createElement('span');box.appendChild(e);LP_.push(e)}
  const N=S.net.nodes;out.forEach(([x,y,i,lo],k)=>{const e=LP_[k],n=N[i],pv=rawP(i);let t;
-  if(O.lb==='p')t=isFinite(pv)?pv.toFixed(1):'-';else if(O.lb==='h')t=headv(i).toFixed(1);else if(O.lb==='e')t=isFinite(n.elev)?(+n.elev).toFixed(1):'-';else t=String(n.id);
-  e.textContent=(lo?'▼ ':'')+t;e.className=lo?'lo':'';e.style.borderLeftColor=lo?'':(O.lb==='h'?hcol(headv(i)):O.lb==='p'?pcol(pres(i)):'#94a3b8');e.style.left=x+'px';e.style.top=y+'px';e.style.display=''});
+  if(O.lb==='p')t=isFinite(pv)?pv.toFixed(1):'-';else if(O.lb==='h')t=headv(i).toFixed(1);else if(O.lb==='e')t=isFinite(n.elev)?(+n.elev).toFixed(1):'-';else if(O.lb==='sl'){const a=V.ns.get(i);t=a&&a[1]?(a[0]/a[1]).toFixed(1)+'%':'-'}else t=String(n.id);
+  e.textContent=(lo?'▼ ':'')+t;e.className=lo?'lo':'';e.style.borderLeftColor=lo?'':(O.lb==='h'?hcol(headv(i)):O.lb==='p'?pcol(pres(i)):O.lb==='sl'?(a=>a&&a[1]?scol(a[0]/a[1]):'#94a3b8')(V.ns.get(i)):'#94a3b8');e.style.left=x+'px';e.style.top=y+'px';e.style.display=''});
  for(let k=out.length;k<LP_.length;k++)LP_[k].style.display='none'}
 // 캡처용: 지금 보이는 라벨·요약 줄을 2D 캔버스에 그림(k = 캔버스 픽셀/화면 픽셀)
 function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
@@ -6938,14 +6953,72 @@ function overlay(g,k){if(!V||!on)return;const F='"Noto Sans KR","Malgun Gothic",
  if(O.lbOn){const box=$('g50L');if(box&&box.style.display!=='none'){g.font=`600 ${11*k}px ${F}`;g.textBaseline='middle';g.textAlign='left';
   LP_.forEach(e=>{if(e.style.display==='none'||!e.textContent)return;const x=parseFloat(e.style.left)*k,y=parseFloat(e.style.top)*k,t=e.textContent,lo=e.className==='lo',w=g.measureText(t).width+11*k,h=15*k,x0=x-w/2,y0=y-3*k-h;
    g.fillStyle=lo?'rgba(127,29,29,.92)':'rgba(11,18,32,.82)';rr(g,x0,y0,w,h,2*k);g.fill();g.fillStyle=lo?'#fecaca':(e.style.borderLeftColor||'#22c55e');g.fillRect(x0,y0,3*k,h);g.fillStyle=lo?'#fff':'#f1f5f9';g.fillText(t,x0+6*k,y0+h/2+.5*k)})}}
- const sm=$('g50sum'),st=sm&&sm.textContent.trim();if(st){g.font=`${12*k}px ${F}`;g.textBaseline='middle';g.textAlign='center';const W=g.canvas.width,w=g.measureText(st).width+24*k,h=22*k,x0=W/2-w/2,y0=8*k;
-  g.fillStyle='rgba(15,23,38,.9)';rr(g,x0,y0,w,h,11*k);g.fill();g.strokeStyle='#2a3b57';g.lineWidth=k;g.stroke();g.fillStyle='#e2e8f0';g.fillText(st,W/2,y0+h/2+.5*k)}
+ const L2=['g50sp','g50ss'].map(id=>{const e=$(id);return e&&e.style.display!=='none'?e.textContent.trim():''}).filter(Boolean);if(L2.length){g.font=`${12*k}px ${F}`;g.textBaseline='middle';g.textAlign='center';const W=g.canvas.width,w=Math.max(...L2.map(t=>g.measureText(t).width))+24*k,h=(6+18*L2.length)*k,x0=W/2-w/2,y0=8*k;
+  g.fillStyle='rgba(15,23,38,.9)';rr(g,x0,y0,w,h,11*k);g.fill();g.strokeStyle='#2a3b57';g.lineWidth=k;g.stroke();L2.forEach((t,j)=>{g.fillStyle=j?'#fde68a':'#e2e8f0';g.fillText(t,W/2,y0+(3+9+18*j)*k+.5*k)})}
  g.restore()}
 // PC: 마우스를 올리면 그 절점 값
 function hover(e){const tt=$('g50tt');if(!V||!on){tt.style.display='none';return}const T=TH,r=R3.domElement.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,p=new T.Vector3();let best=-1,bd=144;
  V.ni.forEach(i=>{const n=S.net.nodes[i];p.set(n.x-V.ox,n.y-V.oy,topZ(i)).project(CAM);if(p.z>1)return;const d=((p.x+1)/2*r.width-mx)**2+((1-p.y)/2*r.height-my)**2;if(d<bd){bd=d;best=i}});
  if(best<0){tt.style.display='none';return}const n=S.net.nodes[best],pv=rawP(best),f=(x,d)=>isFinite(x)?(+x).toFixed(d):'-';
  tt.textContent=`${n.id} · 수압 ${f(pv,1)} m · 수두 ${f(headv(best),1)} m · 표고 ${f(n.elev,1)} m`;tt.style.display='block';tt.style.left=Math.min(mx+14,r.width-tt.offsetWidth-4)+'px';tt.style.top=Math.max(4,my-28)+'px'}
+// ── v59 블록 고르기·경사 ──
+const inBk=(l,B)=>{if(l.blk&&B.has(l.blk))return true;const N=S.net.nodes,a=N[l.n1-1],b=N[l.n2-1];return!!(a&&b&&B.has(a.blk)&&B.has(b.blk))};
+const grpOf=b=>(window.__gw56&&window.__gw56.grpOf)?window.__gw56.grpOf(b):(String(b).replace(/[-_ .]?\d+(?:[-_.]\d+)*$/,'')||String(b));
+let FB=null;function blocks(){if(FB&&FB.net===S.net)return FB;const s=new Set();S.net.nodes.forEach(n=>{if(n.blk)s.add(n.blk)});
+ const bl=[...s].sort((a,b)=>String(a).localeCompare(String(b),'ko',{numeric:true})),g=new Map();bl.forEach(b=>{const k=grpOf(b);if(!g.has(k))g.set(k,[]);g.get(k).push(b)});return FB={net:S.net,bl,g}}
+const ea=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fillBk(){const sel=$('g50bk');if(!sel||!S.net)return;const F=blocks();$('g50bkr').style.display=F.bl.length?'':'none';if(sel._net===S.net)return;if(sel._net)BK=null;sel._net=S.net;
+ let h='<option value="">2D 화면 범위</option>';if(F.g.size>1||[...F.g.values()].some(a=>a.length>1)){h+='<optgroup label="급수구역">';F.g.forEach((a,k)=>{if(a.length>1||F.g.size>1)h+=`<option value="g:${ea(k)}">${ea(k)} (${a.length})</option>`});h+='</optgroup>'}
+ h+='<optgroup label="소블록">'+F.bl.map(b=>`<option value="b:${ea(b)}">${ea(b)}</option>`).join('')+'</optgroup>';sel.innerHTML=h;if(BK&&BK.v)sel.value=BK.v}
+function bkOf(v){if(!v)return null;const F=blocks();if(v.startsWith('g:')){const k=v.slice(2),a=F.g.get(k);return a?{v,set:new Set(a),label:'급수구역 '+k+' ('+a.length+'개)'}:null}
+ const b=v.slice(2);return{v,set:new Set([b]),label:'소블록 '+b}}
+function setBlk(list,label){if(!S.net)return;const L=[...new Set(list||[])].filter(Boolean);fillBk();
+ if(!L.length)BK=null;else{const F=blocks();let v='';if(L.length===1)v='b:'+L[0];else{for(const [k,a] of F.g)if(a.length===L.length&&a.every(x=>L.includes(x))){v='g:'+k;break}}
+  BK=v?bkOf(v):{v:'',set:new Set(L),label:label||('소블록 '+L.length+'개')}}
+ const sel=$('g50bk');if(sel)sel.value=BK&&BK.v?BK.v:'';if(on)build();else open()}
+// 관로 경사(%) = |양 끝 표고차| ÷ 연장, 연장 1 m 미만·펌프·밸브는 -1
+function pSlope(l){const N=S.net.nodes,a=N[l.n1-1],b=N[l.n2-1];if(l.type>1||!(l.len>=1)||!a||!b||!isFinite(a.elev)||!isFinite(b.elev))return-1;return Math.min(100,Math.abs(a.elev-b.elev)/l.len*100)}
+// 절점 표고 평면 맞춤(기울기·낮아지는 쪽)·고저차·관로 경사(연장 가중 평균·최대)
+function bstat(ni,ls){const N=S.net.nodes,P=[];ni.forEach(i=>{const n=N[i];if(n&&n.type===0&&isFinite(n.elev)&&isFinite(n.x))P.push(n)});
+ const r={n:P.length,L:0,mean:NaN,max:NaN,zmin:NaN,zmax:NaN,rng:NaN,grad:NaN,dir:'',a:0,b:0,cx:0,cy:0,cz:0};if(!P.length)return r;
+ const E=P.map(n=>n.elev).sort((a,b)=>a-b),q=f=>E[Math.min(E.length-1,Math.floor(f*(E.length-1)))];r.zmin=q(.02);r.zmax=q(.98);r.rng=r.zmax-r.zmin;
+ let cx=0,cy=0,cz=0;P.forEach(n=>{cx+=n.x;cy+=n.y;cz+=n.elev});cx/=P.length;cy/=P.length;cz/=P.length;r.cx=cx;r.cy=cy;r.cz=cz;
+ let xx=0,xy=0,yy=0,xz=0,yz=0;P.forEach(n=>{const x=n.x-cx,y=n.y-cy,z=n.elev-cz;xx+=x*x;xy+=x*y;yy+=y*y;xz+=x*z;yz+=y*z});const d=xx*yy-xy*xy;
+ if(P.length>=3&&Math.abs(d)>1e-6){r.a=(xz*yy-yz*xy)/d;r.b=(yz*xx-xz*xy)/d;r.grad=Math.hypot(r.a,r.b)*100;const brg=(Math.atan2(-r.a,-r.b)*180/Math.PI+360)%360;r.dir=DIR8[Math.round(brg/45)%8]}
+ let sw=0,L=0;const SV=[];ls.forEach(l=>{const v=pSlope(l);if(v<0)return;sw+=v*l.len;L+=l.len;if(l.len>=5)SV.push(v)});r.L=L;if(L)r.mean=sw/L;if(SV.length){SV.sort((a,b)=>a-b);r.max=SV[Math.min(SV.length-1,Math.floor(.95*(SV.length-1)))]}return r}
+const f1=(x,d=1)=>isFinite(x)?(+x).toFixed(d):'-';
+function slSum(){const el=$('g50ss');if(!el)return;const t=V&&V.st;if(!t||!t.n){el.textContent='';sumVis();return}
+ el.innerHTML=`📐 ${ea(V.stL)} · 표고 ${f1(t.zmin)}~${f1(t.zmax)} m (고저차 <b>${f1(t.rng)}</b>) · 관로 평균 경사 <b>${f1(t.mean)}%</b> · 지형 기울기 <b>${f1(t.grad)}%</b>${t.dir?' ('+t.dir+'쪽으로 낮아짐)':''}`;sumVis()}
+function sumVis(){const b=$('g50sum');if(!b)return;const a=$('g50sp'),c=$('g50ss');b.classList.toggle('none',!(a&&a.textContent.trim())&&!(c&&c.textContent.trim()))}
+// 낮아지는 쪽 노란 화살표(평면 맞춤 기울기 0.3% 이상일 때)
+function mkArrow(){if(!V)return;const T=TH;if(V.arw){SC.remove(V.arw);V.arw.geometry.dispose();V.arw.material.dispose();V.objs=V.objs.filter(o=>o!==V.arw);V.arw=null}
+ const t=V.st;if(!t||!(t.grad>=.3))return;const g=Math.hypot(t.a,t.b),ux=-t.a/g,uy=-t.b/g,vx=-uy,vy=ux,Ln=V.span*.24,w=V.span*.006,hw=V.span*.02,hl=V.span*.05,ex=V.ex,lift=V.span*.03;
+ const cx=t.cx-V.ox,cy=t.cy-V.oy,zz=(x,y)=>Math.max(0,t.cz+t.a*(x+V.ox-t.cx)+t.b*(y+V.oy-t.cy)-V.z0)*ex+lift;
+ const P2=(s,o)=>[cx+ux*s+vx*o,cy+uy*s+vy*o],pts=[P2(-Ln/2,-w),P2(Ln/2-hl,-w),P2(Ln/2-hl,w),P2(-Ln/2,w),P2(Ln/2-hl,-hw),P2(Ln/2,0),P2(Ln/2-hl,hw)],idx=[0,1,2,0,2,3,4,5,6];
+ const pos=new Float32Array(idx.length*3);idx.forEach((k,j)=>{const [x,y]=pts[k];pos[j*3]=x;pos[j*3+1]=y;pos[j*3+2]=zz(x,y)});
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xfbbf24,side:T.DoubleSide,transparent:true,opacity:.92,depthTest:false}));
+ m.renderOrder=5;m.frustumCulled=false;SC.add(m);V.arw=m;V.objs.push(m)}
+// 📐 블록 경사표
+let TS={k:'mean',d:-1},BSC=null;
+function allStats(){if(BSC&&BSC.net===S.net)return BSC.r;const F=blocks(),N=S.net.nodes,nb=new Map(),lb=new Map();
+ N.forEach((n,i)=>{if(!n.blk)return;(nb.get(n.blk)||nb.set(n.blk,[]).get(n.blk)).push(i)});
+ const BB=new Set(F.bl);S.net.links.forEach(l=>{let b=BB.has(l.blk)?l.blk:'';if(!b){const a=N[l.n1-1],c=N[l.n2-1];if(a&&c&&a.blk&&a.blk===c.blk)b=a.blk}if(!b)return;(lb.get(b)||lb.set(b,[]).get(b)).push(l)});
+ const r=F.bl.map(b=>Object.assign({b,g:grpOf(b)},bstat(nb.get(b)||[],lb.get(b)||[])));BSC={net:S.net,r};return r}
+function tbl(show){const box=$('g50tb');if(!show){box.classList.remove('on');return}if(!S.net)return;let r=allStats();
+ if(BK&&BK.v&&BK.v.startsWith('g:'))r=r.filter(x=>BK.set.has(x.b));
+ const C=[['b','블록'],['n','절점'],['zmin','최저 표고'],['zmax','최고 표고'],['rng','고저차 m'],['mean','관로 평균 경사%'],['max','급경사(상위5%)%'],['grad','지형 기울기%'],['dir','낮아지는 쪽'],['L','관로 km']];
+ const v=(x,k)=>k==='L'?x.L/1000:x[k];r=r.slice().sort((a,b)=>{const A=v(a,TS.k),B=v(b,TS.k);if(typeof A==='string'||typeof B==='string')return TS.d*String(A).localeCompare(String(B),'ko',{numeric:true});return TS.d*((isFinite(A)?A:-1e9)-(isFinite(B)?B:-1e9))});
+ const fm=(x,k)=>k==='b'?`<i style="background:${scol(x.mean)}"></i>${ea(x.b)}`:k==='dir'?(x.dir||'-'):k==='n'?x.n:k==='L'?f1(x.L/1000,2):f1(x[k]);
+ box.innerHTML=`<div class="h"><span>📐 블록 경사표${BK&&BK.v&&BK.v.startsWith('g:')?' · '+ea(BK.label):''} · ${r.length}개</span><button type="button" data-a="csv">CSV 저장</button><button type="button" data-a="x" aria-label="닫기">✕</button></div>`+
+ `<div class="n">경사 = |관로 양 끝 표고차| ÷ 연장(연장 가중 평균) · 지형 기울기 = 절점 표고로 맞춘 평면의 기울기 · 고저차 = 표고 2~98% 범위 · 급경사 = 5 m 이상 관로 경사의 상위 5% · 행을 누르면 그 블록만 3D</div>`+
+ `<div class="b"><table><thead><tr>${C.map(([k,t])=>`<th data-k="${k}">${t}${TS.k===k?(TS.d<0?' ▼':' ▲'):''}</th>`).join('')}</tr></thead><tbody>${r.map(x=>`<tr class="r${BK&&BK.set.size===1&&BK.set.has(x.b)?' on':''}" data-b="${ea(x.b)}">${C.map(([k])=>`<td>${fm(x,k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+ box.classList.add('on');
+ box.querySelector('[data-a=x]').onclick=()=>tbl(false);
+ box.querySelector('[data-a=csv]').onclick=()=>{const rows=[C.map(c=>c[1])].concat(r.map(x=>C.map(([k])=>k==='b'?x.b:k==='dir'?x.dir:k==='n'?x.n:k==='L'?f1(x.L/1000,3):f1(x[k],2))));
+  const csv='\ufeff'+rows.map(a=>a.map(c=>/[",\n]/.test(String(c))?'"'+String(c).replace(/"/g,'""')+'"':c).join(',')).join('\r\n');const D=W3.ownerDocument,u=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),a=D.createElement('a');
+  a.href=u;a.download='블록경사표_'+String(S.name||'관망').replace(/[^\w가-힣-]/g,'_')+'.csv';D.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)};
+ box.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(TS.k===k)TS.d=-TS.d;else{TS.k=k;TS.d=(k==='b'||k==='dir')?1:-1}tbl(true)});
+ box.querySelectorAll('tr.r').forEach(tr=>tr.onclick=()=>setBlk([tr.dataset.b]))}
 // ⧉ 새 창으로 띄우기 / 되돌리기
 function popOut(){if(!on)open();if(!on||!V)return;let w=null;try{w=window.open('','g50pop','width=1280,height=820')}catch(e){}
  if(!w){toast('팝업이 막혀 새 창을 열지 못했습니다. 주소창 오른쪽에서 팝업을 허용해 주세요.',6000);return}
@@ -6963,7 +7036,7 @@ function popIn(show3){const w=pop;if(!w)return;pop=null;try{ro2&&ro2.disconnect(
 window.addEventListener('pagehide',()=>{try{pop&&pop.close()}catch(e){}});
 // 2D가 다시 그려질 때(시간 막대·해석·색 기준) 3D도 따라감
 const _draw=draw;draw=function(){const r=_draw.apply(this,arguments);if(on){if(V&&S.net!==V.net)build();else upd(false)}return r};
-window.__gw50={open,close,build,upd,pick,overlay,setLb,popOut,popIn,$,O,get pop(){return pop},get canvas(){return R3&&R3.domElement},get on(){return on},get V(){return V},get cam(){return CAM},render:()=>{if(R3){R3.render(SC,CAM);labels()}}};
+window.__gw50={open,close,build,upd,pick,overlay,setLb,popOut,popIn,setBlk,bstat,allStats,tbl,$,O,get BK(){return BK},get pop(){return pop},get canvas(){return R3&&R3.domElement},get on(){return on},get V(){return V},get cam(){return CAM},render:()=>{if(R3){R3.render(SC,CAM);labels()}}};
 // 명령 줄(v51): '라벨 켜기/끄기'·'3D 라벨 끄기'
 (window.__gwCmdHooks=window.__gwCmdHooks||[]).push(async(s0,H)=>{const t=String(s0||'').trim(),m=t.match(/^(?:3\s*D\s*)?(?:값\s*)?라벨\s*(켜기|켜|켬|on|끄기|꺼|끔|off)$/i);if(!m||!on)return false;setLb(/^(켜|켬|on)/i.test(m[1]));H.say(s0,O.lbOn?'🏷 3D 라벨을 켰습니다':'🏷 3D 라벨을 껐습니다');return true});
 })()}catch(e){console.warn('v50',e)}
@@ -7167,7 +7240,7 @@ async function run1(s0){const up=NZ(s0);
   if(bk){C.blk=bk;
    if(/진단/.test(r)){blkSel(bk);winOpen('diag');say(s0,`📋 진단 표 · ${e2(bk)}`);return}
    if(/만|범위/.test(r)||/만$/.test(s0)){blkSel(bk);const G=window.__gw31;if(G&&G.fcSet)G.fcSet(true);say(s0,`👁 ${e2(bk)}만 보기 · 지도 위 ✕ 해제로 되돌림`);return}
-   if(/3\s*D|입체/i.test(r)){blkSel(bk);if(g50())setTimeout(()=>window.__gw50.open(),300);say(s0,`🧊 ${e2(bk)} 3D`);return}
+   if(/3\s*D|입체/i.test(r)){blkSel(bk);if(g50())setTimeout(()=>{const g=window.__gw50;if(g.setBlk)g.setBlk([bk],'소블록 '+bk);else g.open()},300);say(s0,`🧊 ${e2(bk)} 3D`);return}
    if(/요약|현황|수압|상태/.test(r)){const o=await runTool('block_summary',{});const b=(o.blocks||[]).find(x=>x.block===bk);blkSel(bk);
     if(!b){say(s0,`${e2(bk)} 요약을 만들지 못했습니다.`);return}
     say(s0,`📊 ${e2(bk)}${o.time?' ('+o.time+')':''}: 절점 ${b.nodes} · 최저 수압 ${r1(b.min_pressure_m)}m · 평균 ${r1(b.avg_pressure_m)}m · 부족 ${b.low_pressure_nodes}곳 · 유입 ${r1(b.inflow_Ls,2)} / 유출 ${r1(b.outflow_Ls,2)} L/s`);return}
@@ -7654,7 +7727,7 @@ function selBlks(bs){const B=new Set(bs),N=S.net.nodes,L=S.net.links,m=T.multi;m
  if(miss.length){H.say(s0,`'${esc(miss.join(', '))}'은(는) 소블록·급수구역 이름이 아닙니다. 급수구역: ${[...groups().keys()].slice(0,20).map(esc).join(' · ')}`);return true}
  const u=[...new Set(bs)],c=selBlks(u),nm=names.map(esc).join(', ');
  if(mode==='only'){const F=window.__gw31;if(F&&F.fcSet)F.fcSet(true);H.say(s0,`👁 ${nm}만 보기 · 소블록 ${u.length}개 · 절점 ${c.n.toLocaleString()} · 지도 위 ✕ 해제로 되돌림`);return true}
- if(mode==='3d'){if(window.__gw50&&window.__gw50.open)setTimeout(()=>window.__gw50.open(),300);H.say(s0,`🧊 ${nm} 3D`);return true}
+ if(mode==='3d'){if(window.__gw50&&window.__gw50.open)setTimeout(()=>{const g=window.__gw50;if(g.setBlk)g.setBlk(u,nm.replace(/<[^>]*>/g,''));else g.open()},300);H.say(s0,`🧊 ${nm} 3D`);return true}
  H.say(s0,`📍 ${nm} · 소블록 ${u.length}개 · 절점 ${c.n.toLocaleString()} · 관로 ${c.l.toLocaleString()} 골랐습니다 · 이어서 "${esc(t)}만"`);return true});
 
 /* ── ② 레이어 창: 급수구역 단추 ── */
