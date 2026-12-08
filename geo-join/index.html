@@ -364,6 +364,18 @@ html.dark .btMini .btTx{background:rgba(15,23,42,.94);border-color:rgba(226,232,
 .pleg .plt{cursor:pointer;user-select:none}.pleg.min>:not(b){display:none!important}
 @media (max-width:640px){.uiset{top:auto;left:0;right:0;bottom:0;width:auto;max-width:none;max-height:72%;border-radius:16px 16px 0 0;padding:12px 14px calc(14px + env(safe-area-inset-bottom))}.uiset .uitop{top:-12px;margin:-12px -14px 4px;padding:12px 14px 6px}.uiset .uitabs button{padding:7px 6px;font-size:12px}.uiset .uir,.uiset .uif{padding:7px 0}.uiset .uir input{width:20px;height:20px}}
 @media print{.uiset,.uibtn{display:none!important}}
+/* 🪟 PC 설정 창 반투명 C안(2026-12-08): PC(작업 화면 또는 마우스 큰 화면)에서 ⚙ 설정·🏷️ 라벨 설정 창만. 폰은 그대로 불투명.
+   투명도 UI.gla: off 불투명 · lo 약하게 92%(기본) · md 보통 80% · hi 강하게 65%. 👁 누르는 동안 거의 투명(.glpk). 지도 움직이는 동안 흐림 끔(.glmv, 약한 기기 버벅임 막기) */
+.uiset.gl{--glc:255,255,255;background:rgba(var(--glc),var(--gla,.92));-webkit-backdrop-filter:blur(8px) saturate(1.3);backdrop-filter:blur(8px) saturate(1.3);border-color:rgba(203,213,225,.75);transition:opacity .12s}
+html.dark .uiset.gl{--glc:22,32,51;border-color:rgba(255,255,255,.14)}
+.uiset.gl .uitop{background:rgba(var(--glc),calc(var(--gla,.92) - .08))}
+.uiset.gl.glmv,.uiset.gl.glof{-webkit-backdrop-filter:none;backdrop-filter:none}
+.uiset.gl.glpk{opacity:.16}
+.uiset .glPk,.uiset .glRow{display:none}
+.uiset.gl .glPk{display:inline-block;margin-left:auto;margin-right:4px;border:1.5px solid var(--line2);background:var(--card);color:var(--ink2);border-radius:999px;font:700 11px 'Noto Sans KR',sans-serif;padding:3px 9px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+.uiset.gl .glPk:hover{border-color:var(--ind);color:var(--ind)}
+.uiset.gl .glRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0 1px;font-weight:600;font-size:12px}
+.uiset .glSeg{display:flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden}.uiset .glSeg button{border:0;background:var(--card);color:var(--ink2);font:700 11px 'Noto Sans KR',sans-serif;padding:4px 9px;cursor:pointer}.uiset .glSeg button+button{border-left:1px solid var(--line2)}.uiset .glSeg button.on{background:var(--ind);color:#fff}
 /* 💧 단수구역 패널 · 밸브 번호 */
 .uiset.shutp{top:auto;left:auto;right:10px;bottom:24px;width:340px;max-height:min(72%,620px)}
 .shutp .shk{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:4px 0 6px}.shutp .shk>div{background:var(--sub);border:1px solid var(--line2);border-radius:10px;padding:5px 7px;min-width:0}
@@ -6297,7 +6309,26 @@ function uiAllToggle(){
 /* ---------- 설정 패널 ---------- */
 let uiTab='map';
 function uiTabSet(t){const p=document.getElementById('uiSet');if(!p)return;uiTab=t||uiTab;p.querySelectorAll('.uitabs button').forEach(b=>{const on=b.dataset.t===uiTab;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});p.querySelectorAll('.uit').forEach(s=>s.hidden=s.dataset.t!==uiTab);p.scrollTop=0}
-function uiPanel(show,tab){const p=document.getElementById('uiSet');if(!p)return;p.hidden=show==null?!p.hidden:!show;if(tab)uiTabSet(tab);if(!p.hidden){uiPanelSync();const l=document.getElementById('lblSet');if(l&&!l.hidden)lblOpen(false)}}
+/* 🪟 PC 설정 창 반투명 C안 — glAttach(창): ⚙ 설정·🏷️ 라벨 설정 창에 👁 비쳐 보기 단추·투명도 줄 붙이기 */
+const GLA={off:1,lo:.92,md:.80,hi:.65},GLN=[['off','끔'],['lo','약하게'],['md','보통'],['hi','강하게']];
+function glPC(){return document.documentElement.classList.contains('gwOn')||matchMedia('(hover:hover) and (pointer:fine) and (min-width:900px)').matches}
+function glApply(){const k=GLA[UI.gla]!=null?UI.gla:'lo',pc=glPC();
+ ['uiSet','lblSet'].forEach(id=>{const p=document.getElementById(id);if(!p)return;p.classList.toggle('gl',pc);p.style.setProperty('--gla',GLA[k]);
+  p.classList.toggle('glof',k==='off');p.querySelectorAll('.glSeg button').forEach(b=>b.classList.toggle('on',b.dataset.gla===k))})}
+function glAttach(p){if(!p||p.dataset.gl)return;p.dataset.gl='1';const h=p.querySelector('.uih');if(!h)return;
+ const b=document.createElement('button');b.type='button';b.className='glPk';b.textContent='👁 비쳐 보기';b.title='누르고 있는 동안 창이 거의 투명해져 뒤 지도를 봅니다 (손을 떼면 돌아옴)';
+ const on=e=>{e.preventDefault();p.classList.add('glpk')},off=()=>p.classList.remove('glpk');
+ b.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel','blur'].forEach(t=>b.addEventListener(t,off));
+ b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')on(e)});b.addEventListener('keyup',off);
+ h.insertBefore(b,h.querySelector('.uix'));
+ const r=document.createElement('div');r.className='glRow';r.innerHTML='<span>🪟 창 투명도</span><span class="glSeg" role="group" aria-label="창 투명도">'+GLN.map(([k,t])=>`<button type="button" data-gla="${k}">${t}</button>`).join('')+'</span>';
+ r.addEventListener('click',e=>{const x=e.target.closest('[data-gla]');if(!x)return;UI.gla=x.dataset.gla;uiSave();glApply()});
+ const top=p.querySelector('.uitop');if(top)top.appendChild(r);else h.after(r);
+ if(!window.__glMv&&typeof map!=='undefined'&&map){window.__glMv=1;const mv=v=>document.querySelectorAll('.uiset.gl').forEach(e=>e.classList.toggle('glmv',v));
+  map.on('movestart zoomstart',()=>mv(true));map.on('moveend zoomend',()=>mv(false))}
+ glApply()}
+document.addEventListener('visibilitychange',()=>document.querySelectorAll('.glpk').forEach(e=>e.classList.remove('glpk')));
+function uiPanel(show,tab){const p=document.getElementById('uiSet');if(!p)return;p.hidden=show==null?!p.hidden:!show;if(tab)uiTabSet(tab);if(!p.hidden){glApply();uiPanelSync();const l=document.getElementById('lblSet');if(l&&!l.hidden)lblOpen(false)}}
 function uiPanelSync(){const a=document.getElementById('uiAllBtn');if(a){a.textContent=UI.allOff?'👁️':'🙈';a.title=UI.allOff?'표시 다시 켜기 (Alt+H) · 끄기 직전 상태로':'표시 모두 끄기 (Alt+H) · 배경 지도와 소블록 경계만 남김';a.setAttribute('aria-label',a.title);a.classList.toggle('on',UI.allOff)}
  const p=document.getElementById('uiSet');if(!p||p.hidden)return;const q=id=>document.getElementById(id);
  q('uiPt').checked=!PT.off;const hasPh=typeof PH!=='undefined'&&PH.list&&PH.list.length>0;q('uiPh').checked=$('phShow').value!=='off';q('uiPh').disabled=!hasPh;q('uiPh').closest('label').classList.toggle('uidis',!hasPh);
@@ -6439,7 +6470,7 @@ function uiInit(){if(!map)return;plblInit();
  p.querySelectorAll('a[data-go]').forEach(a=>a.onclick=e=>{e.preventDefault();uiTabSet(a.dataset.go)});
  uiTabSet('map');
  const q=id=>document.getElementById(id);
- q('uiX').onclick=()=>uiPanel(false);
+ q('uiX').onclick=()=>uiPanel(false);glAttach(p);
  q('uiPt').onchange=e=>{if(!!PT.off===e.target.checked)ptToggle()};
  q('uiPh').onchange=e=>{if(($('phShow').value!=='off')!==e.target.checked)phToggle()};
  q('uiLeg').onchange=e=>{UI.leg=e.target.checked;uiSave();renderLegend();if(polyL)blkColorApply();if(typeof phDraw==='function')phDraw()};
@@ -17643,9 +17674,9 @@ function lblOpen(show){if(!map)return;let p=$('lblSet');
   `<details class="lstD"><summary>🎨 글자 색·테두리·크기·글꼴 (종류별)</summary><div class="lstBox"></div></details><div class="uib"><button type="button" class="btn ol" data-off>🙈 라벨 모두 끄기</button><button type="button" class="btn ol" data-ui>⚙️ 설정 창</button></div>
 <p class="uin">⚙️ 설정 창의 같은 칸과 값이 이어져 있어, 어느 쪽에서 바꿔도 같이 바뀝니다.</p>`;
   p.querySelector('[data-x]').onclick=()=>lblOpen(false);p.querySelector('[data-off]').onclick=lmOff;
-  p.querySelector('[data-ui]').onclick=()=>{lblOpen(false);uiPanel(true,'map')}}
+  p.querySelector('[data-ui]').onclick=()=>{lblOpen(false);uiPanel(true,'map')};glAttach(p)}
  p.hidden=show==null?!p.hidden:!show;
- if(!p.hidden){const u=$('uiSet');if(u&&!u.hidden)uiPanel(false);try{lstRender()}catch(_){}lmSync()}
+ if(!p.hidden){glApply();const u=$('uiSet');if(u&&!u.hidden)uiPanel(false);try{lstRender()}catch(_){}lmSync()}
  const a=$('lblChip');if(a)a.classList.toggle('on',!p.hidden)}
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.id&&!(t.dataset&&t.dataset.lm))return;
  if(t.dataset&&t.dataset.lm){lmSet(t.dataset.lm,t.value);return}
