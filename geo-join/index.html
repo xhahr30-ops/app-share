@@ -2372,7 +2372,7 @@ html.qzon,html.qzon body{overflow:hidden!important}
   <label class="f">📁 보기 종류<select id="phKF" title="지도·갤러리·내보내기에 이 종류 사진만 보입니다 (지도 왼쪽 아래 범례의 📁 사진 종류를 눌러도 됨)"></select></label></div>
   <label class="f">📁 파일명 자동 구분 <small style="font-weight:400;color:var(--mute)">글자=종류, 쉼표로 여러 개 · 민원대응·누수탐사·경계밸브·시설물관리·누수징후·기타</small><input id="phKdW" placeholder="예: 탐사=누수탐사, 경계=경계밸브" title="파일명에 이 글자가 있으면 올릴 때 그 종류로 정합니다 (예: 탐사_대이동_01.jpg → 누수탐사). 긴 글자부터 맞춥니다"></label>
   <p class="hint" style="margin:0 0 4px">민원 기능(접수번호 묶음·민원지점 위치·접수 리스트 메모·📤 민원대장용·🔎 위치 점검)은 <b>민원대응</b> 사진에만 씁니다. 다른 종류는 번호가 있어도 거리·시간으로만 묶습니다.</p>
-  <div class="g2"><label class="f">묶음 거리<select id="phR"><option value="10">10m 이내</option><option value="20" selected>20m 이내</option><option value="30">30m 이내</option><option value="50">50m 이내</option></select></label>
+  <div class="g2"><label class="f" title="이 거리 안이면 한 묶음. 같은 날 10분 안에 연달아 찍은 사진은 50m까지, 파일명 장소 글자가 같으면 두 배 거리까지 묶습니다(타임마크 이름 앞 날짜·시각은 빼고 비교)">묶음 거리<select id="phR"><option value="10">10m 이내</option><option value="20" selected>20m 이내</option><option value="30">30m 이내</option><option value="50">50m 이내</option></select></label>
   <label class="f">촬영 시간 간격<select id="phT"><option value="30">30분 이내</option><option value="120" selected>2시간 이내</option><option value="1440">같은 날</option><option value="0">따지지 않음</option></select></label>
   <label class="f">저장 크기<select id="phSize"><option value="1600">보통 (1600px)</option><option value="2400">크게 (2400px)</option><option value="0">원본 그대로</option></select></label>
   <label class="f">지도 표시<select id="phShow"><option value="on">표시</option><option value="off">숨김</option></select></label>
@@ -10480,6 +10480,8 @@ const phTs=s=>{const m=/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})(?::(\d{2}))?/.e
 function phHash(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)}
 /* 파일명 '줄기' — 끝 번호·괄호·구분자를 떼어 비교 (마산리누수 (3).jpg → 마산리누수). 카메라 기본 이름(IMG_·KakaoTalk_ 등)은 비교하지 않음 */
 function phStem(name){let s=String(name||'').replace(/\.[^.]+$/,'').normalize('NFC'),p;
+ /* 타임마크·카메라 앱 이름 앞 찍은 날짜·시각(2026-01-07 13.42.23_1203-4, 흥해읍 / 20260107_134223_…)은 떼고 장소 글자로 비교 — 2026-12-08 */
+ s=s.replace(/^\s*(?:19|20)\d\d[-._]?\d\d[-._]?\d\d(?:[\sT_-]*\d\d[.:_-]?\d\d(?:[.:_-]?\d\d)?)?[\s_\-.,]*/,'');
  do{p=s;s=s.replace(/[\s_\-.()\[\]~#]*\d+[\s_\-.()\[\]~#]*$/,'').replace(/[\s_\-.()\[\]~#]+$/,'')}while(s!==p);
  s=s.trim().toLowerCase();if(s.length<2||/^(img|dsc|dscn|dscf|dcim|pxl|mvimg|kakaotalk|kakaotalk_photo|kakaotalk_\d*|photo|image|pic|picture|사진|스크린샷|screenshot|camera|cam|gopr|dji|samsung|wp|snapchat|line|band|naver|임시|제목 없음|untitled)$/.test(s))return '';return s}
 /* IndexedDB: 여러 개를 한 번에 */
@@ -10741,6 +10743,7 @@ function phLbStyle(){let el=document.getElementById('phLbSt');if(!el){el=documen
  const g0=css(G);if(g0)r.push(`.phcd,.phcd.no{${g0}}`);
  for(const kd of PH_KDS){const K=A.k['ph:'+kd]||{},c=css(K);if(c)r.push(`.phcd.k-${kd}{${c}}`);const zz=+K.z||+UI.phLbZ||0;if(KL[kd]==='off'||zz&&z<zz)r.push(`.phcd.k-${kd}{display:none!important}`)}
  const t=r.join('\n');if(el.textContent!==t)el.textContent=t}
+const PH_SEQ_M=50,PH_SEQ_MIN=10;
 const phCodeNum=c=>{const x=/(\d+)$/.exec(c||'');return x?+x[1]:Infinity};
 function phGroup(){
  /* 💧 누수징후(2026-11-26부터 생긴 종류) 사진인데 촬영 시각이 없으면 등록 시각(at)을 씀 → 연도·기간 보기에서 '시각 없음'으로 빠지지 않게(2026-11-27 PC에서 안 보임). 다른 종류의 옛 사진은 그대로 */
@@ -10749,7 +10752,8 @@ function phGroup(){
  const FL=phFacLinks();
  /* 민원 외 종류(누수탐사·경계밸브·시설물관리·기타)도 파일명 번호로 묶음 — '종류|번호@연도'. 민원 접수번호·민원지점 기준 위치와는 섞지 않음 */
  const kcode=new Map();for(const m of PH.list){if(m.solo||phKd(m)==='mw'||FL.has(m.id))continue;const c=phCodeOf(m,re);if(c)kcode.set(m.id,c)}PH.kcode=kcode;
- const R=+$('phR').value||20,T=+$('phT').value,kx=111320*Math.cos(36.2*Math.PI/180),ky=110574,cs=R*2;
+ /* 연달아 찍은 사진(같은 날 PH_SEQ_MIN분 안) — 묶음 거리보다 멀어도 PH_SEQ_M까지 이어 묶음(한 현장을 돌며 찍은 사진, 2026-12-08) */
+ const R=+$('phR').value||20,T=+$('phT').value,kx=111320*Math.cos(36.2*Math.PI/180),ky=110574,R2=R*2,cs=Math.max(R2,PH_SEQ_M),SQ=PH_SEQ_MIN*60000;
  const A=PH.list.filter(m=>m.lat!=null&&!code.has(m.id)&&!kcode.has(m.id)&&!FL.has(m.id)),n=A.length,par=new Int32Array(n);for(let i=0;i<n;i++)par[i]=i;
  const fd=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i},un=(a,b)=>{a=fd(a);b=fd(b);if(a!==b)par[b]=a};
  const X=new Float64Array(n),Y=new Float64Array(n),K=A.map(phKd),S=A.map(m=>phStem(m.name)),D=A.map(m=>(m.dt||'').slice(0,10)),grid=new Map();
@@ -10759,7 +10763,7 @@ function phGroup(){
  const tOK=(a,b)=>{if(!T)return true;const ta=A[a].ts,tb=A[b].ts;if(!ta||!tb)return true;if(T>=1440)return D[a]===D[b];return Math.abs(ta-tb)<=T*60000};
  for(let i=0;i<n;i++){if(A[i].solo)continue;const gx=Math.floor(X[i]/cs),gy=Math.floor(Y[i]/cs);
   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const c=grid.get((gx+dx)+','+(gy+dy));if(!c)continue;
-   const chk=j=>{if(j<=i||A[j].solo||K[i]!==K[j])return;const dd=Math.hypot(X[i]-X[j],Y[i]-Y[j]);if(dd>cs)return;if((dd<=R||(S[i]&&S[i]===S[j]))&&tOK(i,j))un(i,j)};
+   const chk=j=>{if(j<=i||A[j].solo||K[i]!==K[j])return;const dd=Math.hypot(X[i]-X[j],Y[i]-Y[j]);if(dd>cs)return;const ta=A[i].ts,tb=A[j].ts,sq=dd<=PH_SEQ_M&&ta&&tb&&Math.abs(ta-tb)<=SQ&&D[i]===D[j];if((dd<=R||(dd<=R2&&S[i]&&S[i]===S[j])||sq)&&tOK(i,j))un(i,j)};
     if(TW&&A[i].ts){const t0=A[i].ts-TW,t1=A[i].ts+TW;for(let k=lb(c.t,t0);k<c.t.length&&A[c.t[k]].ts<=t1;k++)chk(c.t[k])}else c.t.forEach(chk);c.z.forEach(chk)}}
  const gm=new Map();A.forEach((m,i)=>{const r=fd(i);let g=gm.get(r);if(!g)gm.set(r,g={ids:[],la:0,ln:0,k:0});g.ids.push(m.id);g.la+=m.lat;g.ln+=m.lng;g.k++});
  const groups=[...gm.values()].map(g=>({ids:g.ids,code:'',lat:g.la/g.k,lng:g.ln/g.k,ref:false}));
