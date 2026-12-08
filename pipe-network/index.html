@@ -2726,7 +2726,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v55 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v56 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -7010,7 +7010,7 @@ const HELP=[['g','① 찾아 가기'],
  [['J-12','P-305','YD09','관리번호','주소'],'절점·관로·시설물·소블록·주소로 이동 (위쪽 🔍 찾기와 같음)'],
  ['g','② ID + 할 일'],
  [['J-12 수압','P-305 유속'],'📈 시간별 그래프'],[['P-305 상류','P-305 하류','P-305 연결'],'🧭 흐름 추적'],[['P-305 단수'],'🚧 사고 시 닫을 밸브·단수 범위'],
- [['J-12 J-80 종단'],'두 절점 사이 종단면(동수경사도)'],[['YD09 요약','YD09 진단'],'소블록 수압 요약 · 📋 진단 표'],[['YD09만','YD09 3D'],'👁 그 블록만 보기 · 3D로 보기'],
+ [['J-12 J-80 종단'],'두 절점 사이 종단면(동수경사도)'],[['YD09 요약','YD09 진단'],'소블록 수압 요약 · 📋 진단 표'],[['YD09만','YD09 3D'],'👁 그 블록만 보기 · 3D로 보기'],[['YD만','YD,YG만','YD01,YD05만'],'👁 급수구역(YD=YD01~)·여러 구역 함께 보기 · 쉼표로 묶음'],
  ['g','③ 해석·결과'],
  [['해석','8시','07:30','최저 시각'],'▶ 해석 실행 · 아래 시간 막대 시각 바꾸기'],[['재생','정지'],'시간 막대 재생'],
  [['수압 낮은 곳 10','유속 0.1 미만','수압 15 미만'],'조건에 맞는 것 골라 선택 (지도 위 선택 막대로 이어서 작업)'],
@@ -7619,6 +7619,65 @@ try{cap3Btn();if(!$('g53c3')){const mo=new MutationObserver(()=>{if($('g50p')){c
 
 window.__gw53={shot,renderTo,legItems,bpOpen,bStat,page,bpRun,BP,BPO,dwOpen,dwToggle,dwData,DW,setK};
 })()}catch(e){console.warn('v53',e)}
+
+/* ════ v56 급수구역(소블록 이름 앞부분)만 보기 · 여러 구역 함께 (2026-12-08) ════
+   급수구역 = 소블록 이름에서 끝 번호를 뗀 앞부분(YD01·YD14-1 → YD, YG03 → YG, GD2-1 → GD). 진단 표 '중블록'과 같은 뜻.
+   ① 명령 줄(v51 훅): "YD만" · "YD,YG만" · "YD YG 만 보기" · "YD01,YD05만" · "YD" (고르기) · "YD,YG 3D"
+   ② 레이어 창 '소블록 레이어'에 급수구역 단추 줄: 누르면 그 구역만 켜고(나머지 끔), 더 누르면 함께 보기, 다시 누르면 뺌. */
+try{(()=>{
+const W=s=>{s=String(s==null?'':s);try{s=s.normalize('NFKC')}catch(_){}return s.replace(/[　 ]/g,' ')};
+const NZ=s=>W(s).toUpperCase().replace(/[\s\-_·.()]/g,'');
+const grpOf=b=>String(b).replace(/[-_ .]?\d+(?:[-_.]\d+)*$/,'')||String(b);
+const G={net:null,m:null,solo:new Set()};
+function groups(){if(!S.net)return new Map();if(G.net===S.net&&G.m)return G.m;const s=new Set();S.net.nodes.forEach(n=>{if(n.blk)s.add(n.blk)});S.net.links.forEach(l=>{if(l.blk)s.add(l.blk)});
+ const m=new Map();[...s].sort((a,b)=>String(a).localeCompare(String(b),'ko',{numeric:true})).forEach(b=>{const g=grpOf(b);if(!m.has(g))m.set(g,[]);m.get(g).push(b)});G.net=S.net;G.m=m;G.solo.clear();return m}
+const gFind=t=>{const q=NZ(t);if(!q)return'';for(const g of groups().keys())if(NZ(g)===q)return g;return''};
+const isEl=t=>{try{if(findNode(t)>=0||findLink(t)>=0)return true}catch(_){}return false};
+/* 여러 소블록을 한꺼번에 고르기(v51 blkSel과 같은 규칙) */
+function selBlks(bs){const B=new Set(bs),N=S.net.nodes,L=S.net.links,m=T.multi;m.n.clear();m.l.clear();const xs=[],ys=[];
+ N.forEach((n,i)=>{if(B.has(n.blk)){m.n.add(i);if(isFinite(n.x)){xs.push(n.x);ys.push(n.y)}}});
+ L.forEach((l,i)=>{const a=N[l.n1-1],c=N[l.n2-1];if(B.has(l.blk)||(!l.blk&&a&&c&&B.has(a.blk)&&B.has(c.blk)))m.l.add(i)});
+ S.hl=null;try{renderMulti()}catch(_){}if(xs.length)zoomTo(xs,ys);requestDraw();return{n:m.n.size,l:m.l.size}}
+
+/* ── ① 명령 줄 ── */
+(window.__gwCmdHooks=window.__gwCmdHooks||[]).push(async(s0,H)=>{if(!S.net)return false;
+ let t=W(H.strip?H.strip(s0):s0).trim(),mode='sel';
+ const mm=/\s*(만\s*보기|만\s*보이기|만)$/.exec(t);if(mm){mode='only';t=t.slice(0,mm.index)}
+ else{const m3=/\s+(3\s*D|입체)$/i.exec(t);if(m3){mode='3d';t=t.slice(0,m3.index)}}
+ t=t.replace(/\s*(급수\s*구역|배수\s*구역|구역|계통|중블록)$/,'').trim();
+ const toks=t.split(/\s*[,，、+/]\s*|\s+(?:및|와|과|하고)\s+|\s+/).map(x=>x.trim()).filter(Boolean);if(!toks.length)return false;
+ if(toks.some(isEl))return false;
+ const bs=[],names=[],miss=[];let grp=0;
+ toks.forEach(k=>{const b=H.blkOf&&H.blkOf(k);if(b){bs.push(b);names.push(b);return}const g=gFind(k);if(g){grp++;bs.push(...groups().get(g));names.push(g+'('+groups().get(g).length+')');return}miss.push(k)});
+ if(!names.length)return false;
+ if(!grp&&toks.length<2)return false;           /* 소블록 하나는 v51 그대로 */
+ if(miss.length){H.say(s0,`'${esc(miss.join(', '))}'은(는) 소블록·급수구역 이름이 아닙니다. 급수구역: ${[...groups().keys()].slice(0,20).map(esc).join(' · ')}`);return true}
+ const u=[...new Set(bs)],c=selBlks(u),nm=names.map(esc).join(', ');
+ if(mode==='only'){const F=window.__gw31;if(F&&F.fcSet)F.fcSet(true);H.say(s0,`👁 ${nm}만 보기 · 소블록 ${u.length}개 · 절점 ${c.n.toLocaleString()} · 지도 위 ✕ 해제로 되돌림`);return true}
+ if(mode==='3d'){if(window.__gw50&&window.__gw50.open)setTimeout(()=>window.__gw50.open(),300);H.say(s0,`🧊 ${nm} 3D`);return true}
+ H.say(s0,`📍 ${nm} · 소블록 ${u.length}개 · 절점 ${c.n.toLocaleString()} · 관로 ${c.l.toLocaleString()} 골랐습니다 · 이어서 "${esc(t)}만"`);return true});
+
+/* ── ② 레이어 창: 급수구역 단추 ── */
+const st=document.createElement('style');st.textContent=`.g56row{display:flex;gap:3px;flex-wrap:wrap;align-items:center}.g56row .bl-b{height:22px;padding:0 6px}.g56row .bl-b.on{background:#dbeafe;color:#1d4ed8;border-color:#93c5fd;font-weight:700}html.dark .g56row .bl-b.on{background:#1e3a8a;color:#dbeafe}`;document.head.appendChild(st);
+function soloApply(){const BL=T.blkLay;if(!BL)return;const m=groups();BL.off.clear();
+ if(G.solo.size){const keep=new Set();G.solo.forEach(g=>(m.get(g)||[]).forEach(b=>keep.add(b)));
+  const all=new Set();S.net.nodes.forEach(n=>all.add(n.blk||'(블록 미지정)'));all.forEach(k=>{if(!keep.has(k)&&!BL.frz.has(k))BL.off.add(k)});
+  const xs=[],ys=[];S.net.nodes.forEach(n=>{if(keep.has(n.blk)&&isFinite(n.x)){xs.push(n.x);ys.push(n.y)}});if(xs.length)zoomTo(xs,ys)}
+ if(S.sel){try{const e=S.sel.t==='n'?S.net.nodes[S.sel.i]:S.net.links[S.sel.i];const n=S.sel.t==='n'?e:S.net.nodes[e.n1-1];if(n&&BL.off.has(n.blk||'(블록 미지정)')){S.sel=null;closePop()}}catch(_){}}
+ gpLayers();requestDraw()}
+const _gl=gpLayers;gpLayers=function(){_gl.apply(this,arguments);try{const box=$('gpLay'),BL=T.blkLay;if(!box||!S.net||!BL||!BL.open)return;
+ const m=groups();if(m.size<2&&![...m.values()].some(a=>a.length>1))return;
+ if(!BL.off.size)G.solo.clear();
+ const a=box.querySelector('[data-bla="solo"]'),tr=a&&a.closest('tr');if(!tr)return;
+ let h=`<tr><td colspan="3" style="padding:2px 4px 4px"><div class="g56row"><span style="font-size:11px;color:var(--c-tx2)" title="소블록 이름 앞부분(YD01 → YD). 누르면 그 구역만 켜고, 더 누르면 함께, 다시 누르면 뺍니다.">급수구역만</span>`;
+ m.forEach((bs,g)=>{h+=`<button type="button" class="bl-b${G.solo.has(g)?' on':''}" data-g56="${esc(g)}" title="${esc(g)} 소블록 ${bs.length}개만 보기: ${esc(bs.slice(0,12).join(', '))}${bs.length>12?' …':''}">${esc(g)} <span style="font-size:10px;opacity:.7">${bs.length}</span></button>`});
+ h+=`</div></td></tr>`;tr.insertAdjacentHTML('afterend',h);
+ box.querySelectorAll('[data-g56]').forEach(b=>b.onclick=()=>{const g=b.dataset.g56;if(G.solo.has(g))G.solo.delete(g);else G.solo.add(g);soloApply();
+  toast(G.solo.size?`급수구역 ${[...G.solo].join(', ')}만 보기 · 레이어 창 '모두 켜기'로 되돌림`:'모든 급수구역을 켰습니다.')});
+}catch(e){console.warn('v56 layer',e)}};
+window.__gw56={grpOf,groups,selBlks,G,soloApply};
+try{gpLayers()}catch(_){}
+})()}catch(e){console.error('v56',e)}
 
 AITOOLS.push(...TOOL_AI);Object.assign(TOOLLAB,TOOL_LAB);
 window.__gw={T,winOpen,gpSet,rbAct,run,refresh,AI,AITOOLS,cxSend,draw,fastDraw,fitView,midOf,S,MAP,ED,MS,edClick,setMode,setDual,hit,get SX(){return SX},get SY(){return SY}};
