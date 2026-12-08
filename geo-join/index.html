@@ -9558,9 +9558,9 @@ async function meterSave(mt,file,merge){const m=merge?await meterGet():new Map()
  try{await IDB.set('meterIdx',{at:m.at,file:m.file,d:[...m].map(([k,c])=>[k,c[0],c[1]])})}catch(_){}return{n:m.size,dup}}
 
 /* ---------- 지도: 점은 캔버스 1장(격자 색인으로 화면 안 점만), 면(유량계 구역 등)은 캔버스 렌더러 ---------- */
-function facIndex(){FAC.lt=new Map();const fs=FAC.feats,pts=fs.filter(f=>f.c),n=pts.length;FAC.kc=FAC.kinds=[...new Set(fs.map(f=>f.k))].sort((a,b)=>(FK[a]?0:1)-(FK[b]?0:1)||a.localeCompare(b));{const G=FAC.grp=new Map(FAC.kc.map(k=>[k,facGrp(k)]));FAC.kinds=[...FAC.kc].sort((a,b)=>G.get(a)-G.get(b)||facKindInfo(a).name.localeCompare(facKindInfo(b).name,'ko'))}
+function facIndex(){FAC.lt=new Map();if(typeof FEROT!=='undefined'&&FEROT)FEROT.a=null;const fs=FAC.feats,pts=fs.filter(f=>f.c),n=pts.length;FAC.kc=FAC.kinds=[...new Set(fs.map(f=>f.k))].sort((a,b)=>(FK[a]?0:1)-(FK[b]?0:1)||a.localeCompare(b));{const G=FAC.grp=new Map(FAC.kc.map(k=>[k,facGrp(k)]));FAC.kinds=[...FAC.kc].sort((a,b)=>G.get(a)-G.get(b)||facKindInfo(a).name.localeCompare(facKindInfo(b).name,'ko'))}
  FAC.ki=new Map(FAC.kinds.map((k,i)=>[k,i]));FAC.n=n;FAC.x=new Float64Array(n);FAC.y=new Float64Array(n);FAC.px=new Float64Array(n);FAC.py=new Float64Array(n);FAC.k=new Uint16Array(n);FAC.cl=new Uint8Array(n);FAC.dl=new Uint8Array(n);FAC.ed=new Uint8Array(n);FAC.sk=new Array(n);FAC.rot=new Float32Array(n);FAC.pt=pts;FAC.grid=new Map();const KI=FAC.kinds.map(facKindInfo);
- pts.forEach((f,i)=>{FAC.x[i]=f.c[0];FAC.y[i]=f.c[1];FAC.k[i]=FAC.ki.get(f.k);FAC.cl[i]=facClosed(f.p)?1:0;FAC.dl[i]=f.p&&f.p._삭제?1:0;FAC.ed[i]=f.p&&(f.p._현장수정||f.p._추가)?1:0;const sk=facSymOf(KI[FAC.k[i]],f.p);FAC.sk[i]=sk;FAC.rot[i]=FROT.has(sk)?facRot(f.p):NaN;if(map){const q=map.project([f.c[1],f.c[0]],0);FAC.px[i]=q.x;FAC.py[i]=q.y}
+ pts.forEach((f,i)=>{FAC.x[i]=f.c[0];FAC.y[i]=f.c[1];FAC.k[i]=FAC.ki.get(f.k);FAC.cl[i]=facClosed(f.p)?1:0;FAC.dl[i]=f.p&&f.p._삭제?1:0;FAC.ed[i]=f.p&&(f.p._현장수정||f.p._추가)?1:0;const sk=facSymOf(KI[FAC.k[i]],f.p);FAC.sk[i]=sk;FAC.rot[i]=FROT.has(sk)||sk==='end'?facRot(f.p):NaN;if(map){const q=map.project([f.c[1],f.c[0]],0);FAC.px[i]=q.x;FAC.py[i]=q.y}
   const g=Math.floor(f.c[0]/FAC.cs)+','+Math.floor(f.c[1]/FAC.cs);let a=FAC.grid.get(g);if(!a)FAC.grid.set(g,a=[]);a.push(i)});
  facAreas();facKindsUi();facDraw();try{if(PH.list.some(phFcKd)){clearTimeout(PH.fcT);PH.fcT=setTimeout(phRefresh,300)}}catch(_){}}
 function facQuery(w,s,e,n){const cs=FAC.cs,r=[];for(let gx=Math.floor(w/cs);gx<=Math.floor(e/cs);gx++)for(let gy=Math.floor(s/cs);gy<=Math.floor(n/cs);gy++){const a=FAC.grid.get(gx+','+gy);if(a)for(const i of a)r.push(i)}return r}
@@ -9592,6 +9592,22 @@ const facSzK=(z,I,k)=>Math.max(6,Math.round(facSz(z,I.z===0)*(+UI.fsz||1)*facKS(
 function facShape(g,sh,x,y,r){if(sh==='ci'){g.moveTo(x+r,y);g.arc(x,y,r,0,6.2832)}else if(sh==='di'){g.moveTo(x,y-r*1.25);g.lineTo(x+r*1.25,y);g.lineTo(x,y+r*1.25);g.lineTo(x-r*1.25,y);g.closePath()}
  else if(sh==='tr'){g.moveTo(x,y-r*1.3);g.lineTo(x+r*1.2,y+r*.9);g.lineTo(x-r*1.2,y+r*.9);g.closePath()}else{const s=sh==='SQ'?r*1.6:r;g.rect(x-s,y-s,s*2,s*2)}}
 function facDraw(){if(!FAC.cv||FAC.raf)return;FAC.raf=requestAnimationFrame(()=>{FAC.raf=0;try{facRender()}catch(e){console.warn('시설물 표시',e)}try{if(typeof hlFacDraw==='function')hlFacDraw()}catch(e){console.warn('새 항목 강조',e)}})}
+/* 2026-12-08 사용자 "관말 표기 관로 방향에 맞게": 관말 심볼(가운데→오른쪽 짧은 선 + 끝 막음 ]) 은 FROT에 없어 늘 동쪽(]가 세로)으로만 그려졌음.
+   rotation 칸이 없으면 5m 안 가장 가까운 관로 선분(폐관 포함 — 관말이 폐관 끝에 찍힌 경우가 있음)에서 관말 쪽 끝을 향하는 방향(동쪽 기준 시계방향)으로 돌림.
+   관로 끝 꼭짓점(관로의 처음·마지막 점)이 1m 안이면 그 관로의 끝 선분을 우선. 관로 자료가 바뀌면 다시 계산(FEROT 기억) */
+var FEROT={segs:null,pt:null,a:null};
+function facEndRot(i){const S=PIPE.segs,G=PIPE.grid;if(!S||!G||!S.length)return NaN;
+ if(FEROT.segs!==S||FEROT.pt!==FAC.pt||!FEROT.a||FEROT.a.length!==FAC.n){FEROT.segs=S;FEROT.pt=FAC.pt;FEROT.a=new Float32Array(FAC.n).fill(-1)}
+ const v=FEROT.a[i];if(v!==-1)return v;
+ const [px,py]=toM(FAC.x[i],FAC.y[i]),R=5,C=100;let bd=Infinity,bs=null,td=Infinity,ts=null,tEnd=0;
+ const isT=(si,e)=>{const s=S[si],fi=s[4];if(e){const n=S[si+1];return !n||n[4]!==fi||Math.hypot(n[0]-s[2],n[1]-s[3])>.01}const p=S[si-1];return !p||p[4]!==fi||Math.hypot(p[2]-s[0],p[3]-s[1])>.01};
+ for(let gx=Math.floor((px-R)/C);gx<=Math.floor((px+R)/C);gx++)for(let gy=Math.floor((py-R)/C);gy<=Math.floor((py+R)/C);gy++){const a=G.get(gx+','+gy);if(!a)continue;
+  for(const si of a){const s=S[si];if(s[4]<0)continue;const dx=s[2]-s[0],dy=s[3]-s[1],L2=dx*dx+dy*dy;let t=L2?((px-s[0])*dx+(py-s[1])*dy)/L2:0;t=t<0?0:t>1?1:t;const d=Math.hypot(px-s[0]-t*dx,py-s[1]-t*dy);
+   if(d<bd){bd=d;bs=si}
+   for(const e of [0,1]){const ex=e?s[2]:s[0],ey=e?s[3]:s[1],de=Math.hypot(px-ex,py-ey);if(de<=1&&de<td&&isT(si,e)){td=de;ts=si;tEnd=e}}}}
+ let r=NaN,s=null,e=0;if(ts!=null){s=S[ts];e=tEnd}else if(bs!=null&&bd<=R){s=S[bs];e=Math.hypot(px-s[2],py-s[3])<Math.hypot(px-s[0],py-s[1])?1:0}
+ if(s){const ox=e?s[0]:s[2],oy=e?s[1]:s[3],ex=e?s[2]:s[0],ey=e?s[3]:s[1];if(ex!==ox||ey!==oy){r=-Math.atan2(ey-oy,ex-ox)*180/Math.PI;r=((r%360)+360)%360}}
+ FEROT.a[i]=r;return r}
 function facRender(){if(!map||!FAC.cv)return;const sz=map.getSize(),pad=.25,W=Math.round(sz.x*(1+2*pad)),H=Math.round(sz.y*(1+2*pad)),dpr=mapDpr(2),cv=FAC.cv;
  const tl=map.containerPointToLayerPoint([-sz.x*pad,-sz.y*pad]).round();L.DomUtil.setPosition(cv,tl);
  if(cv.width!==W*dpr||cv.height!==H*dpr){cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px'}
@@ -9611,7 +9627,7 @@ function facRender(){if(!map||!FAC.cv)return;const sz=map.getSize(),pad=.25,W=Ma
  by.map((a,k)=>k).sort((x,y)=>by[y].length-by[x].length).forEach(k=>{const a=by[k];if(!a.length)return;const I=KI[k],op=facKO(FAC.kinds[k]),s0=facSzK(z,I,FAC.kinds[k]),sb=facSzK(z,I,'#bnd'),si=facSzK(z,I,'#ind'),sv=facSzK(z,I,'#vil'); /* 경계·공업밸브는 크기 따로 (범례 경계밸브 줄 −/＋) */
   for(let j=0;j<a.length;j+=3){const i=a[j+2],x=a[j],y=a[j+1],s=(facBndI(i)?sb:facIndI(i)?si:facVilI(i)?sv:s0)*(FAC.bpSm&&!BP_KEEP.test(FAC.sk[i])?FAC.bpSm:1),sp=I.sym?facSprite(FAC.sk[i],s,dpr):null;g.globalAlpha=(FAC.dl[i]?.35:1)*op;
    if(!sp){g.beginPath();facShape(g,'ci',x,y,R);g.fillStyle=I.col;g.fill();g.lineWidth=1.3;g.strokeStyle='#fff';g.stroke();continue}
-   const r=FAC.rot[i];if(r===r){g.save();g.translate(x,y);g.rotate(r*Math.PI/180);g.drawImage(sp,-s/2,-s/2,s,s);g.restore()}else g.drawImage(sp,x-s/2,y-s/2,s,s)}})
+   let r=FAC.rot[i];if(r!==r&&FAC.sk[i]==='end'&&FSVG.end===FSVG._O.end)r=facEndRot(i);if(r===r){g.save();g.translate(x,y);g.rotate(r*Math.PI/180);g.drawImage(sp,-s/2,-s/2,s,s);g.restore()}else g.drawImage(sp,x-s/2,y-s/2,s,s)}})
  g.globalAlpha=1;
  /* 📷 사진 있는 시설물: 아이콘 네 모서리에 파란 꺾쇠(┌┐└┘), 줌 13부터는 오른쪽 아래에 장수 배지.
     새로 받은 항목의 노란 원 링과 모양(네모 꺾쇠)·색(파랑)을 다르게 함. 범례 '📷 사진 있는 시설물 표시'로 끄고 켬 */
@@ -9695,7 +9711,7 @@ async function facEdit(i,patch,label){const f=FAC.pt[i];if(!f)return;FAC.keyI=nu
   if('_삭제' in patch){const v=patch._삭제;delete patch._삭제;if(!!v!==!!P._삭제){if(v)P._삭제=v;else delete P._삭제;n++;re=true}}
   const pm={...patch};n+=facPatch(P,patch);if(!n)return;mtAuto(P,label,pm);facMark(P)}
  if(re)facIndex(); /* 위치·삭제 표시가 바뀌면 색인을 다시 만듦 (번호 i는 그대로) */
- else{const KI=facKindInfo(f.k);FAC.cl[i]=facClosed(P)?1:0;FAC.sk[i]=facSymOf(KI,P);FAC.rot[i]=FROT.has(FAC.sk[i])?facRot(P):NaN;FAC.ed[i]=P._현장수정||P._추가?1:0;facDraw();try{facKindsUi()}catch(_){}}
+ else{const KI=facKindInfo(f.k);FAC.cl[i]=facClosed(P)?1:0;FAC.sk[i]=facSymOf(KI,P);FAC.rot[i]=FROT.has(FAC.sk[i])||FAC.sk[i]==='end'?facRot(P):NaN;if(FEROT.a&&i<FEROT.a.length)FEROT.a[i]=-1;FAC.ed[i]=P._현장수정||P._추가?1:0;facDraw();try{facKindsUi()}catch(_){}}
  if(map&&map._popup&&map._popup.isOpen()){const pp=map._popup;setTimeout(()=>{if(pp.isOpen()&&pp._fi===i)pp.setContent(pp._hit?hitHtml(pp._hit):facPopup(i)+elevPop(FAC.y[i],FAC.x[i]))},0)}
  if(typeof shutRefresh==='function')shutRefresh();
  try{chgFacMine(f,label)}catch(_){}
@@ -13722,7 +13738,7 @@ function pipeDirs(x,y,r){const C=100,S=PIPE.segs,out=[];if(!S)return out;
 const feMpp=()=>156543.03392*Math.cos(map.getCenter().lat*Math.PI/180)/2**map.getZoom();
 /* 화면 점 → 놓을 자리 (자석 켜짐이면 관로에 붙임) */
 function feSnapAt(cp){const ll=map.containerPointToLatLng(cp);if(!FE.snap)return{lat:ll.lat,lng:ll.lng,raw:1};const m=feMpp(),s=pipeSnap(ll.lng,ll.lat,FE_R*m,FE_VR*m);return s||{lat:ll.lat,lng:ll.lng,raw:1}}
-const feRotKind=i=>FROT.has(FAC.sk[i]);
+const feRotKind=i=>FROT.has(FAC.sk[i])||FAC.sk[i]==='end';
 function feKinds(){const s=new Set(FAC.kinds.filter(k=>FAC.feats.some(f=>f.k===k&&f.c)));Object.keys(FK).forEach(k=>s.add(k));return [...s]}
 function feSnapTxt(s){if(!s)return '';if(s.raw)return FE.snap?'관로가 가까이 없습니다 (화면 25픽셀 밖) · 누른 자리에 놓습니다':'🧲 자석 꺼짐 · 누른 자리에 놓습니다';
  let a={};try{a=attrOf(PIPE.feats[s.fi])}catch(_){}return `🧲 ${s.v?'관로 끝·접합점':'관로 위'}에 붙음 · ${esc(a.mat||'관종 미상')}${a.dia?' '+a.dia+'mm':''} · 관로 방향 ${s.ang}°`}
@@ -13794,7 +13810,7 @@ async function feAdd(s){const k=FE.addK;if(!k){feMsg('추가할 종류를 고르
  const f={k,c:[+s.lng.toFixed(7),+s.lat.toFixed(7)],p};FAC.feats.push(f);if(!FAC.layers)FAC.layers=[];$('fPanel').hidden=false;facIndex();FE.sel=FAC.pt.indexOf(f);FE.tool='sel';feUi();
  try{chgFacMine(f,'현장 추가')}catch(_){}
  await facSave('현장 수정',I.name+' 현장 추가',{add:1})}
-async function feMove(i,s){const f=FAC.pt[i];if(!f||!s)return;const pt={c:[+s.lng.toFixed(7),+s.lat.toFixed(7)]};if(feRotKind(i)&&!s.raw)pt.rotation=String(s.ang);
+async function feMove(i,s){const f=FAC.pt[i];if(!f||!s)return;const pt={c:[+s.lng.toFixed(7),+s.lat.toFixed(7)]};if(feRotKind(i)&&!s.raw&&FAC.sk[i]!=='end')pt.rotation=String(s.ang);/* 관말은 옮긴 뒤 관로 끝 방향을 다시 계산(facEndRot) */
  await facEdit(i,pt,'위치 옮김'+(s.raw?'':' (관로에 붙임)'));feUi();feMsg('📍 옮겼습니다. '+feSnapTxt(s)+(pt.rotation?' · 회전 '+pt.rotation+'°':''))}
 async function facRemove(i){const f=FAC.pt[i];if(!f)return;if(f.p&&f.p._fid){const s=await fsyGet();if(!s.rm.includes(f.p._fid))s.rm.push(f.p._fid)}const j=FAC.feats.indexOf(f);if(j>=0)FAC.feats.splice(j,1);FE.sel=-1;facIndex();feUi();
  await facSave('현장 수정',facKindInfo(f.k).name+' 추가 취소',{del:1})}
