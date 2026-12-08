@@ -2726,7 +2726,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v56 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v58 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -7678,6 +7678,97 @@ const _gl=gpLayers;gpLayers=function(){_gl.apply(this,arguments);try{const box=$
 window.__gw56={grpOf,groups,selBlks,G,soloApply};
 try{gpLayers()}catch(_){}
 })()}catch(e){console.error('v56',e)}
+
+/* ════ v58 레이어·속성 창 따로 쓰기 (2026-12-08) ════
+   왼쪽 '레이어 | 속성' 탭 한 창을 고르는 배치로 바꿈. 기본 = 위아래로 나눠 둘 다 보기.
+   ① 위아래: 레이어(위)·속성(아래) 동시 표시, 가운데 경계 끌어 높이 조절, 각 창 ▾ 접기
+   ② 속성 오른쪽: 속성을 지도 오른쪽 별도 창으로(너비 조절·✕ 닫기, 요소 편집 누르면 다시 열림)
+   ③ 탭: 예전처럼 한 창에서 탭 전환
+   배치 단추 ⊞ = 왼쪽 창 머리. 상태 localStorage gw-lmode(S/R/T)·gw-gpPH·gw-gpR·gw-lmin. 휴대폰(≤900px)에서는 '오른쪽'도 위아래로. */
+try{(()=>{
+const gp=$('gp'),L=$('gpLeft'),LW=$('gpLayW'),PR=$('gpProp'),body=$('gpBody');if(!gp||!L||!LW||!PR||!body)return;
+const de=document.documentElement;
+const st=document.createElement('style');st.textContent=
+'#gpPropBox{display:flex;flex-direction:column;min-height:0;flex:1}'+
+'#gpPropH{display:none}#gpHS{display:none}#gpLayW.hidden{display:none!important}#gp:not(.lmS):not(.lmR) #gpPropBox:has(>#gpProp.hidden){display:none}'+
+'#gp.lmS #gpPropH,#gp.lmR #gpPropH{display:flex}'+
+'#gp.lmS #gpLeft [data-lt="prop"],#gp.lmS #gpLeft #popProp,#gp.lmR #gpLeft [data-lt="prop"],#gp.lmR #gpLeft #popProp{display:none}'+
+'#gp.lmS #gpLeft [data-lt="lay"],#gp.lmR #gpLeft [data-lt="lay"]{cursor:default}'+
+'#gp.lmS #gpLayW{flex:1 1 0;min-height:60px}'+
+'#gp.lmS #gpPropBox{flex:0 0 var(--gpPH,45%);border-top:1px solid var(--c-bd)}'+
+'#gp.lmS #gpHS{display:block;height:5px;flex:none;cursor:row-resize;background:var(--c-ch)}#gpHS:hover,#gpHS.on{background:var(--c-ac)}'+
+'#gp.lmS.lpMin #gpPropBox{flex:0 0 auto}#gp.lmS.lpMin #gpProp,#gp.lmS.lpMin #gpHS{display:none}'+
+'#gp.lmS.llMin #gpLayW,#gp.lmS.llMin #gpHS{display:none}#gp.lmS.llMin #gpPropBox{flex:1 1 0}'+
+'#gp.lmS.llMin.lpMin #gpPropBox{flex:0 0 auto}'+
+'.g58b{padding:0 6px;font-size:13px;color:var(--c-tx2);border-radius:3px;line-height:22px}.g58b:hover{background:var(--c-hv);color:var(--c-tx)}.g58b.on{color:var(--c-ac)}'+
+'#gpLx{margin-left:0}.gp-ph .g58sp{flex:1}'+
+'#gpPropH .t{padding:3px 10px;font-size:13px;font-weight:600;border-bottom:2px solid var(--c-ac);color:var(--c-tx)}'+
+'#gpPropH .nm{font-size:11px;color:var(--c-tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px;margin-left:4px}'+
+'#gpRight{display:none;flex-direction:column;min-height:0;min-width:0;background:var(--c-pn);border:1px solid var(--c-bd)}#gpSplitR{display:none;cursor:col-resize}#gpSplitR:hover{background:var(--c-hv)}'+
+'#gp.lmR #gpRight,#gp.lmR #gpSplitR{display:flex}'+
+'#gp.lmR #gpBody{grid-template-columns:var(--gpL) 5px minmax(0,1fr) 5px var(--gpR,330px)}'+
+'#gp.lmR.nol #gpBody{grid-template-columns:minmax(0,1fr) 5px var(--gpR,330px)}'+
+'#gp.lmR.nor #gpBody{grid-template-columns:var(--gpL) 5px minmax(0,1fr)}#gp.lmR.nor.nol #gpBody{grid-template-columns:minmax(0,1fr)}#gp.lmR.nor #gpRight,#gp.lmR.nor #gpSplitR{display:none}'+
+'#gp.mfull #gpRight,#gp.mfull #gpSplitR{display:none!important}'+
+'html.gp #gpRight{zoom:var(--uiz,1)}html.uiFs #gpPropH .t{font-size:calc(13px*var(--uif))}'+
+'#g58dd label{display:flex;gap:6px;align-items:center;padding:6px 10px;border-radius:3px;cursor:pointer;white-space:nowrap}#g58dd label:hover{background:var(--c-hv)}#g58dd small{color:var(--c-tx2);display:block;font-size:10.5px}';
+document.head.appendChild(st);
+
+/* DOM: 속성 상자(머리+본문), 위아래 경계, 오른쪽 창 */
+const box=document.createElement('div');box.id='gpPropBox';
+box.innerHTML=`<div id="gpPropH" class="gp-ph"><span class="t">속성</span><span class="nm" id="gpPropNm"></span><span class="g58sp"></span><button type="button" class="g58b" id="g58pop" title="속성 창을 새 브라우저 창으로 떼기(듀얼 모니터)">⧉</button><button type="button" class="g58b g58lm" title="레이어·속성 배치 바꾸기">⊞</button><button type="button" class="g58b" id="g58pMin" title="속성 창 접기·펴기">▾</button></div>`;
+const hs=document.createElement('div');hs.id='gpHS';hs.title='끌어서 레이어·속성 높이 조절';
+PR.before(box);box.appendChild(PR);box.before(hs);
+const ph=L.querySelector('.gp-ph'),lx=$('gpLx');
+lx.insertAdjacentHTML('beforebegin','<span class="g58sp"></span><button type="button" class="g58b g58lm" title="레이어·속성 배치 바꾸기">⊞</button><button type="button" class="g58b" id="g58lMin" title="레이어 창 접기·펴기">▾</button>');
+const R=document.createElement('aside');R.id='gpRight';const sr=document.createElement('div');sr.id='gpSplitR';sr.setAttribute('aria-hidden','true');
+$('gpMain').after(sr);sr.after(R);
+
+const small=()=>matchMedia('(max-width:900px)').matches;
+let M=lsGet('gw-lmode')||'S';if(!/^[SRT]$/.test(M))M='S';
+const eff=()=>M==='R'&&small()?'S':M;
+const kick=()=>{try{resizeMap();requestDraw()}catch(e){}};
+function apply(){const m=eff();gp.classList.toggle('lmS',m==='S');gp.classList.toggle('lmR',m==='R');
+ if(m==='R'){if(box.parentNode!==R)R.appendChild(box)}else if(box.parentNode!==L)L.appendChild(box);
+ if(m==='T'){_gl(lsGet('gw-lt')||'lay')}else{LW.classList.remove('hidden');PR.classList.remove('hidden');document.querySelectorAll('[data-lt]').forEach(b=>b.classList.toggle('on',b.dataset.lt==='lay'))}
+ $('g58pMin').textContent=m==='R'?'✕':(gp.classList.contains('lpMin')?'▸':'▾');$('g58pMin').title=m==='R'?'속성 창 닫기(요소 편집을 누르면 다시 열림)':'속성 창 접기·펴기';
+ $('g58lMin').style.display=m==='S'?'':'none';$('g58lMin').textContent=gp.classList.contains('llMin')?'▸':'▾';
+ setTimeout(kick,30)}
+function setMode(m){M=m;lsSet('gw-lmode',m);gp.classList.remove('nor');apply();toast(m==='S'?'레이어·속성을 위아래로 나눠 함께 봅니다.':m==='R'?'속성 창을 지도 오른쪽에 따로 둡니다.':'레이어·속성을 탭 한 창으로 봅니다.')}
+/* gpLeft: 나눔 배치에서는 숨기지 않고 해당 창을 펼침 */
+const _gl=gpLeft;gpLeft=function(t){const m=eff();if(m==='T')return _gl.apply(this,arguments);
+ if(t==='prop'){gp.classList.remove('lpMin','nor');if(gp.classList.contains('nol')&&m==='S')gp.classList.remove('nol')}else gp.classList.remove('llMin');
+ lsSet('gw-lt',t);saveMin();apply()};
+const saveMin=()=>lsSet('gw-lmin',(gp.classList.contains('llMin')?'l':'')+(gp.classList.contains('lpMin')?'p':''));
+{const v=lsGet('gw-lmin')||'';gp.classList.toggle('llMin',v.includes('l'));gp.classList.toggle('lpMin',v.includes('p'))}
+$('g58pMin').onclick=()=>{if(eff()==='R'){gp.classList.add('nor');setTimeout(kick,30);return}gp.classList.toggle('lpMin');if(gp.classList.contains('lpMin'))gp.classList.remove('llMin');saveMin();apply()};
+$('g58lMin').onclick=()=>{gp.classList.toggle('llMin');if(gp.classList.contains('llMin'))gp.classList.remove('lpMin');saveMin();apply()};
+$('g58pop').onclick=()=>{const b=$('popProp');if(b)b.click()};
+{const pb=$('popProp');if(pb){const sync=()=>{const b=$('g58pop'),on=pb.classList.contains('on');b.classList.toggle('on',on);b.title=pb.title||''};new MutationObserver(sync).observe(pb,{attributes:true,attributeFilter:['class','title']});sync()}else $('g58pop').style.display='none'}
+/* 배치 고르기 */
+function dd(btn){let d=$('g58dd');if(d){d.remove();return}d=document.createElement('div');d.id='g58dd';d.className='gp-dd';
+ const it=[['S','⬒ 위아래로 나눠 보기','레이어·속성 함께, 경계 끌어 높이 조절'],['R','◨ 속성은 지도 오른쪽','레이어 왼쪽 · 속성 오른쪽 따로'],['T','▭ 탭 한 창(예전 방식)','레이어 | 속성 탭 전환']];
+ d.innerHTML=it.map(([k,a,b])=>`<label><input type="radio" name="g58m" value="${k}"${k===M?' checked':''}><span>${a}<small>${b}${k==='R'&&small()?' · 작은 화면은 위아래로':''}</small></span></label>`).join('');
+ document.body.appendChild(d);const r=btn.getBoundingClientRect();d.style.left=Math.min(r.left,innerWidth-250)+'px';d.style.top=(r.bottom+2)+'px';
+ d.onchange=e=>{setMode(e.target.value);d.remove()};
+ setTimeout(()=>document.addEventListener('pointerdown',function f(e){if(!d.contains(e.target)&&e.target!==btn){d.remove();document.removeEventListener('pointerdown',f)}}),0)}
+document.querySelectorAll('.g58lm').forEach(b=>b.onclick=e=>{e.stopPropagation();dd(b)});
+/* 위아래 경계 끌기 */
+{let d0=null;hs.addEventListener('pointerdown',e=>{d0={y:e.clientY,h:box.offsetHeight};hs.setPointerCapture(e.pointerId);hs.classList.add('on')});
+ hs.addEventListener('pointermove',e=>{if(!d0)return;const tot=L.clientHeight;const h=Math.max(80,Math.min(tot-110,d0.h-(e.clientY-d0.y)));gp.style.setProperty('--gpPH',h+'px')});
+ hs.addEventListener('pointerup',()=>{if(d0){d0=null;hs.classList.remove('on');lsSet('gw-gpPH',gp.style.getPropertyValue('--gpPH'))}});
+ const v=lsGet('gw-gpPH');if(v)gp.style.setProperty('--gpPH',v)}
+/* 오른쪽 창 너비 */
+{let d0=null;sr.addEventListener('pointerdown',e=>{d0={x:e.clientX,w:R.offsetWidth};sr.setPointerCapture(e.pointerId)});
+ sr.addEventListener('pointermove',e=>{if(!d0)return;de.style.setProperty('--gpR',Math.max(240,Math.min(640,d0.w-(e.clientX-d0.x)))+'px')});
+ sr.addEventListener('pointerup',()=>{if(d0){d0=null;lsSet('gw-gpR',getComputedStyle(de).getPropertyValue('--gpR'));kick()}});
+ const v=lsGet('gw-gpR');if(v)de.style.setProperty('--gpR',v)}
+/* 속성 머리에 선택 요소 이름 */
+const _rs=refreshSel;refreshSel=function(){const r=_rs.apply(this,arguments);try{const s=S.sel,n=$('gpPropNm');if(n){let t='';if(s&&S.net){const e=s.t==='n'?S.net.nodes[s.i]:S.net.links[s.i];if(e)t=e.id||''}n.textContent=t;n.title=t}}catch(e){}return r};
+let wasSmall=small();addEventListener('resize',()=>{const s=small();if(s!==wasSmall){wasSmall=s;apply()}});
+apply();
+window.__gw58={show:t=>gpLeft(t),setMode,apply,get mode(){return M},eff};
+})()}catch(e){console.error('v58',e)}
 
 AITOOLS.push(...TOOL_AI);Object.assign(TOOLLAB,TOOL_LAB);
 window.__gw={T,winOpen,gpSet,rbAct,run,refresh,AI,AITOOLS,cxSend,draw,fastDraw,fitView,midOf,S,MAP,ED,MS,edClick,setMode,setDual,hit,get SX(){return SX},get SY(){return SY}};
