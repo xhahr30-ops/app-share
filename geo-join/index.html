@@ -21881,10 +21881,12 @@ try{emInit()}catch(e){console.warn('긴급 점검',e)}
    관리번호·소블록만 씀(고객 이름·주소·연락처 없음). 계산값은 검토용 참고값 — 설계 전에 관망해석으로 다시 확인 */
 const HX={k:'geo-hx',tab:'ms',box:null,fold:false,L:null,cvR:null,ov:null,pick:null,msg:'',res:{},nb:null,nbKey:'',
  c:{sc:'blk',blk:'',man:'',kAuto:1,K:'',pf:'',wy:'auto',wyV:'',pp:'',pop:'',fire:'auto',fireV:'',hmin:'150',vb:'tab',vlo:'',vhi:'',cS:'model',cV:'',pmin:'150',pmax:'700',fmT:'em',hfd:'',ptype:'boost',np:'1',eff:'',alpha:'0.15',L:'',D:'',Hs:'',bcHH:'',bcQ:'',bcIn:'24',bcR:'10',bcFmD:''},
- ms:{mode:'line',pts:[],fi:[]},pt:{}};
+ ms:{mode:'line',pts:[],fi:[]},pt:{},rg:null};
 try{const v=JSON.parse(localStorage.getItem(HX.k)||'null');if(v&&v.c)Object.assign(HX.c,v.c);if(v&&v.tab)HX.tab=v.tab}catch(_){}
 /* 2026-12-01 옛 판 bcR = '세대수 ±%'(기본 40)이 저장돼 있으면 지금 판에서 40곳으로 읽혀 비교 목록이 길어짐 → 5·10·15·20곳만 받고 나머지는 10곳 */
 if(!['5','10','15','20'].includes(String(HX.c.bcR)))HX.c.bcR='10';
+/* 2026-12-08 범위 '📏 그린 범위'(재기 탭 면적) → '⬚ 지도에 그린 범위'(적정 구경 탭에서 바로 그리기) */
+if(HX.c.sc==='ms')HX.c.sc='rg';
 function hxSave(){try{localStorage.setItem(HX.k,JSON.stringify({c:HX.c,tab:HX.tab}))}catch(_){}}
 /* 근거(원문 조항) — 보고서 '참고 기준' 표와 창 안 ⓘ 글에 같이 씀 */
 const HX_REF={
@@ -21949,22 +21951,22 @@ function hxNodeZ(i){const I=ELEV.hi;if(ELEV.n===I.n&&ELEV.lng&&ELEV.lng[i]===I.l
 function hxScope(){const c=HX.c;
  if(c.sc==='man')return{how:'직접 입력',man:true,blocks:[]};
  if(c.sc==='blk'){const B=hxBlkList(c.blk);if(!B.length)return{err:'소블록 이름을 넣으세요 (예: YD02, 앞글자만 써도 됨)'};const s=new Set(B);return{how:'소블록 '+B.join(', '),blocks:B,test:(x,y)=>s.has(blkAt(x,y)),blk:s}}
- if(c.sc==='ms'){const P=HX.ms.mode==='area'&&HX.ms.pts.length>2?HX.ms.pts:null;if(!P)return{err:'📏 재기 탭 면적으로 범위를 먼저 그리세요'};const ring=P.map(p=>[p[1],p[0]]);ring.push(ring[0]);const pg=turf.polygon([ring]),bb=turf.bbox(pg);
-  return{how:'📏 그린 범위 ('+hxF(turf.area(pg)/1e4,2)+' ha)',blocks:[],ring,test:(x,y)=>x>=bb[0]&&x<=bb[2]&&y>=bb[1]&&y<=bb[3]&&turf.booleanPointInPolygon([x,y],pg)}}
+ if(c.sc==='rg'||c.sc==='ms'){const G=HX.rg;if(!G||!G.R.length)return{err:'지도에 범위를 먼저 그리세요 — 범위 칸 아래 ▭ 네모·⬠ 다각형·✍ 손·▢ 지금 화면, 또는 ☑ 관로 선택·⬚ 개략공사비·📏 재기 범위 가져오기'};
+  const RG=G.R;return{how:G.how+' ('+hxF(G.area/1e4,2)+' ha)',part:true,blocks:[],ring:(RG.find(r=>!r.sub)||RG[0]).ring,rings:RG,test:(x,y)=>{let v=false;for(const r of RG){const b=r.bb;if(x<b[0]||x>b[2]||y<b[1]||y>b[3])continue;if(axPip(r.ring,x,y))v=!r.sub}return v}}}
  if(c.sc==='view'){if(!map)return{err:'지도가 없습니다'};const B=map.getBounds();return{how:'지금 지도 화면',blocks:[],test:(x,y)=>B.contains([y,x])}}
  return{how:'전체',blocks:[],test:()=>true}}
 /* ── 사용량(공급량) ── */
-function hxUse(S){const r={n:0,q:0,h:0,hn:0,big:0,how:'',blocks:new Map()};if(S.man){r.how='직접 입력';return r}
+function hxUse(S){const r={n:0,q:0,h:0,hn:0,big:0,how:'',blocks:new Map(),L:S.part?[]:null};if(S.man){r.how='직접 입력';return r}
  const bq=+(typeof SHUT!=='undefined'&&SHUT.opt&&SHUT.opt.bigQ)||500,add=(b,q,h)=>{r.n++;r.q+=q;if(h>0){r.h+=h;r.hn++}if(q>=bq)r.big++;const k=b||'(미지정)';const o=r.blocks.get(k)||{n:0,q:0};o.n++;o.q+=q;r.blocks.set(k,o)};
  const hasB=typeof BILL!=='undefined'&&BILL.R&&BILL.R.length,src=(typeof shutSrc==='function'?shutSrc():[])||[];
  if(hasB){let an=[];try{an=billAnalyze()}catch(_){an=BILL.R.map(c=>({c,a6:0}))}let loc=null;
   if(!S.blk){loc=new Map();for(const o of src){if(o['_위도']==null||o['_위도']===''||o['_경도']==null)continue;const ll=[+o['_경도'],+o['_위도']];for(const k of ['관리번호','수용가번호']){const v=bNorm(o[k]);if(v&&!loc.has(k+v))loc.set(k+v,ll)}}}
-  let miss=0;for(const x of an){const c=x.c,b=bNorm(c.b);if(S.blk){if(![...S.blk].some(n=>bNorm(n)===b))continue}else{const ll=loc.get('관리번호'+bNorm(c.mg))||loc.get('수용가번호'+bNorm(c.id));if(!ll){miss++;continue}if(!S.test(ll[0],ll[1]))continue}add(b,x.a6||0,+c.h||0)}
+  let miss=0;for(const x of an){const c=x.c,b=bNorm(c.b);if(S.blk){if(![...S.blk].some(n=>bNorm(n)===b))continue}else{const ll=loc.get('관리번호'+bNorm(c.mg))||loc.get('수용가번호'+bNorm(c.id));if(!ll){miss++;continue}if(!S.test(ll[0],ll[1]))continue;if(r.L)r.L.push([ll[0],ll[1],x.a6||0,String(c.mg??''),b])}add(b,x.a6||0,+c.h||0)}
   r.how='📥 부과량 연동 (최근 6개월 월평균, 소블록 Y열)'+(miss&&!S.blk?` · 위치 못 찾은 수용가 ${miss.toLocaleString()}곳 뺌`:'');return r}
  const o0=src.find(o=>o&&('월평균(㎥)' in o))||null;if(!o0){r.how='';return r}
  const kH=('가구수' in o0)?'가구수':null;
  for(const o of src){const q=hxN(o['월평균(㎥)']);if(q==null)continue;const b=bNorm(o['소블록']||o['_결합블록']);
-  if(S.blk){if(![...S.blk].some(n=>bNorm(n)===b))continue}else{if(o['_위도']==null||o['_위도']==='')continue;if(!S.test(+o['_경도'],+o['_위도']))continue}add(b,q,kH?hxN(o[kH]):0)}
+  if(S.blk){if(![...S.blk].some(n=>bNorm(n)===b))continue}else{if(o['_위도']==null||o['_위도']==='')continue;if(!S.test(+o['_경도'],+o['_위도']))continue;if(r.L)r.L.push([+o['_경도'],+o['_위도'],q,String(o['관리번호']??''),b])}add(b,q,kH?hxN(o[kH]):0)}
  r.how='① 주소 결과의 월평균(㎥)';return r}
 /* ── 관망해석 .inp 시간 패턴(블록별) → 최대÷평균·최소÷평균 ── */
 const hxPK=s=>String(s||'').toUpperCase().replace(/패턴$/,'').replace(/^([A-Z]+)-(\d)/,'$1$2').trim();
@@ -21979,9 +21981,11 @@ function hxFlow(S){const c=HX.c,U=hxUse(S),why=[],F={U,why};let Qd=null,qsrc='';
  let sup=null,wy=null,wyHow='';
  if(c.wy==='auto'&&S.blocks&&S.blocks.length&&typeof axcBlkNrw==='function'){let ss=0,ok=0,rr=[];for(const b of S.blocks){const o=axcBlkNrw(b);if(o&&o.sup!=null){ss+=o.sup;ok++}if(o&&o.r!=null)rr.push(o.r)}
   if(ok===S.blocks.length&&ss>0){sup=ss;wyHow=`유수율 시트 공급량 실적(최근 12개월 평균) ${hxF(ss,0)}㎥/일`}else if(rr.length){wy=rr.reduce((a,b)=>a+b,0)/rr.length;if(wy>1.5)wy/=100;wyHow=`유수율 ${hxF(wy*100,1)}% (부과량 연동·공사 추천 자료 평균)`}}
+ let wyCk2=false;if(c.wy==='auto'&&S.part&&U.n&&typeof axcBlkNrw==='function'){let qs=0;const used=[],miss=[];for(const [b,o] of U.blocks){const x=axcBlkNrw(b);let r=x&&x.r;if(r>1.5)r/=100;if(r>0&&r<=1){qs+=o.q/30/r;used.push(b+' '+hxF(r*100,1)+'%')}else{qs+=o.q/30;miss.push(b)}}
+  if(used.length){sup=qs;wyCk2=miss.length>0;wyHow=`범위 안 블록별 유수율로 나눔 (${used.slice(0,6).join(', ')}${used.length>6?' 외 '+(used.length-6)+'곳':''})`+(miss.length?` · 유수율 없는 ${miss.slice(0,4).join(', ')}${miss.length>4?' 등':''}은 부과량 그대로`:'')}}
  if(c.wy==='man'&&hxN(c.wyV)>0){wy=hxN(c.wyV);if(wy>1.5)wy/=100;wyHow=`직접 넣은 유수율 ${hxF(wy*100,1)}%`}
  if(sup!=null&&!S.man)F.Qd=sup;else if(wy>0&&wy<=1)F.Qd=Qd/wy;else{F.Qd=Qd;wyHow=c.wy==='none'?'부과량 그대로 (누수·무수 사용 빠짐)':'유수율 자료 없음 → 부과량 그대로 · 확인 필요';F.wyCk=c.wy!=='none'}
- F.qsrc=qsrc;F.wyHow=wyHow;
+ if(wyCk2)F.wyCk=true;F.qsrc=qsrc;F.wyHow=wyHow;
  /* 시간 변동 */
  const P=c.kAuto&&!S.man?hxPat(S.blocks&&S.blocks.length?S.blocks:[...U.blocks.keys()]):null;
  if(P){const w=b=>{const o=U.blocks.get(bNorm(b));return o&&o.q>0?o.q:1};let sw=0,smx=0,smn=0;P.forEach(p=>{const x=w(p.b);sw+=x;smx+=p.mx*x;smn+=p.mn*x});F.Kt=smx/sw;F.Kn=smn/sw;F.pf=1;F.K=F.Kt;
@@ -22003,7 +22007,7 @@ function hxDiaCalc(){const S=hxScope();if(S.err)return{err:S.err};const F=hxFlow
  let rec=rows.find(r=>r.ok);if(!rec)rec=rows[rows.length-1];{const ri=rows.indexOf(rec);rows.forEach((r,i)=>r.show=i>=ri-4&&i<=ri+5)}
  const why=[`시간최대 ${hxF(F.qp,1)}㎥/h에서 유속 ${hxF(rec.vp,2)} m/s ≤ 경제적 유속 위 ${rec.b.hi} m/s (${rec.b.t})`];if(hmin&&rec.D<=hmin)why.push(`소화전 최소 관경 ${hmin} mm`);
  /* 지금 블록 배수관 최대 관경(유입 본관 추정) */
- let cur=null;if(S.blocks&&S.blocks.length&&PIPE.feats){const s=new Set(S.blocks);let mx=0,id='';for(const f of PIPE.feats){if(!f.geometry||(f.properties||{})._빈||(f.properties||{})._폐관)continue;const a=attrOf(f);if(a.use!=='배수관'||!(a.dia>mx))continue;const p=lineParts(f.geometry)[0]||[],m=p[Math.floor(p.length/2)];if(!m||!s.has(blkAt(m[0],m[1])))continue;mx=a.dia;id=a.id}if(mx)cur={D:mx,id}}
+ let cur=null;const curIn=S.blocks&&S.blocks.length?(s=>(x,y)=>s.has(blkAt(x,y)))(new Set(S.blocks)):S.part?S.test:null;if(curIn&&PIPE.feats){let mx=0,id='';for(const f of PIPE.feats){if(!f.geometry||(f.properties||{})._빈||(f.properties||{})._폐관)continue;const a=attrOf(f);if(a.use!=='배수관'||!(a.dia>mx))continue;const p=lineParts(f.geometry)[0]||[],m=p[Math.floor(p.length/2)];if(!m||!curIn(m[0],m[1]))continue;mx=a.dia;id=a.id}if(mx)cur={D:mx,id,t:S.part?'범위 안':'지금 블록'}}
  return{S,F,rows,rec,why,Cv,cur,hmin,at:Date.now()}}
 /* ── 📟 유량계 ── */
 function hxFmCalc(){const S=hxScope();if(S.err)return{err:S.err};const F=hxFlow(S);if(F.err)return{err:F.err};const c=HX.c,Sz=hxSizes();
@@ -22076,6 +22080,10 @@ function hxDraw(){if(!map)return;if(!HX.L){HX.cvR=L.canvas({padding:.3});HX.L=L.
  if(HX.tab==='ms'){if(M.mode==='pipe'){for(const fi of M.fi){const f=PIPE.feats[fi];if(!f)continue;for(const p of lineParts(f.geometry))L.polyline(p.map(c=>[c[1],c[0]]),{color:col,weight:7,opacity:.75,interactive:false}).addTo(HX.L)}}
   else if(P.length){const ll=P.map(L_);(M.mode==='area'&&P.length>2?L.polygon(ll,{color:col,weight:3,fillOpacity:.12,dashArray:'6 4',interactive:false}):L.polyline(ll,{color:col,weight:3,dashArray:'6 4',interactive:false})).addTo(HX.L);
    let acc=0;P.forEach((p,i)=>{L.circleMarker(L_(p),{radius:5,color:'#fff',weight:2,fillColor:col,fillOpacity:1,interactive:false}).addTo(HX.L);if(i>0){const d=map.distance(L_(P[i-1]),L_(p));acc+=d;const m=L.latLng((P[i-1][0]+p[0])/2,(P[i-1][1]+p[1])/2);L.marker(m,{interactive:false,icon:L.divIcon({className:'hxLbl',html:`<span>${d<1000?hxF(d,1)+' m':hxF(d/1000,3)+' km'}${M.mode==='line'&&i>1?`<i>누계 ${acc<1000?hxF(acc,1)+' m':hxF(acc/1000,3)+' km'}</i>`:''}</span>`,iconSize:null})}).addTo(HX.L)}})}}
+ /* ⬚ 그린 범위(적정 구경·유량계·감압·가압 탭) + 범위 안 수용가 점 */
+ if(HX.rg&&(HX.c.sc==='rg'||HX.c.sc==='ms')&&['dia','fm','prv','bp'].includes(HX.tab)){HX.rg.R.forEach(r=>L.polygon(r.ring.map(c=>[c[1],c[0]]),{color:r.sub?'#dc2626':'#4338ca',weight:3,dashArray:'7 5',fillColor:r.sub?'#fecaca':'#6366f1',fillOpacity:r.sub?.18:.08,interactive:false}).addTo(HX.L));
+  const I=hxRgInfo();if(I&&I.U&&I.U.L){if(!HX.cvU){if(!map.getPane('hxRgP')){const pn=map.createPane('hxRgP');pn.style.zIndex=645;pn.style.pointerEvents='none'}HX.cvU=L.canvas({pane:'hxRgP',padding:.3})}
+   /* 범위 안 수용가: 수용가 점 위에 하늘색 고리로 강조(8,000곳까지) */I.U.L.slice(0,8000).forEach(u=>L.circleMarker([u[1],u[0]],{renderer:HX.cvU,radius:5,color:'#0ea5e9',weight:2.5,fill:false,interactive:false}).addTo(HX.L))}}
  /* 수압 점검 점: 높은 수압(빨강 ▲ 느낌의 진한 테두리) · 낮은 수압(파랑) */
  const R=(HX.tab==='prv'||HX.tab==='bp')&&HX.res[HX.tab];if(R&&R.P&&!R.P.err&&ELEV.hi){const I=ELEV.hi,H=ELEV.hyd,lim=2500;const dot=(i,c)=>L.circleMarker([I.lat[i],I.lng[i]],{renderer:HX.cvR,radius:4,color:'#fff',weight:1,fillColor:c,fillOpacity:.95,interactive:false}).addTo(HX.L);
   (HX.tab==='prv'?R.P.hi:R.P.lo).slice(0,lim).forEach(i=>dot(i,HX.tab==='prv'?'#dc2626':'#2563eb'));if(HX.tab==='prv')R.P.lo.slice(0,800).forEach(i=>dot(i,'#60a5fa'))}
@@ -22117,7 +22125,9 @@ function hxBoxInit(){if(HX.box||!map)return;const p=L.DomUtil.create('div','uise
   else if(a==='undo'){if(HX.ms.mode==='pipe')HX.ms.fi.pop();else HX.ms.pts.pop();hxRender();hxDraw()}
   else if(a==='clr'){HX.ms.pts=[];HX.ms.fi=[];hxRender();hxDraw()}
   else if(a==='selin'){const s=typeof selFeats==='function'?selFeats():[];if(!s.length){alert('☑ 관로 선택에서 고른 관로가 없습니다.');return}HX.ms.fi=s.map(x=>x.fi);hxRender();hxDraw()}
-  else if(a==='toDia'){HX.c.sc='ms';HX.tab='dia';hxSave();hxRun('dia');hxOvSync()}
+  else if(a==='toDia'){hxRgImport('ms');HX.c.sc='rg';HX.tab='dia';hxSave();hxRun('dia');hxOvSync()}
+  else if(a==='rgd')hxRgDraw(v);else if(a==='rgi')hxRgImport(v,1);else if(a==='rgx'){HX.rg=null;HX.rgC=null;hxRgAfter()}
+  else if(a==='rgz'){const G=HX.rg;if(G&&map){const b=G.bb;map.fitBounds([[b[1],b[0]],[b[3],b[2]]],{padding:[30,30],maxZoom:18})}}
   else if(a==='toBp'){const P=HX.ms.pts;if(P.length>1){HX.pt.bpP=P[0];HX.pt.bpC=P[P.length-1];HX.c.L=String(Math.round(hxMsLen()))}HX.tab='bp';hxSave();hxRun('bp');hxOvSync()}
   else if(a==='run')hxRun(HX.tab);
   else if(a==='pick'){HX.pick=HX.pick===v?null:v;hxOvSync();hxOvTip();hxRender()}
@@ -22130,10 +22140,71 @@ function hxBoxInit(){if(HX.box||!map)return;const p=L.DomUtil.create('div','uise
 /* 입력 칸 도우미 */
 const hxIn=(k,ph,w,t)=>`<input data-c="${k}" value="${esc(HX.c[k]??'')}" placeholder="${esc(ph||'')}" ${t==='n'?'inputmode="decimal"':''} style="${w?'width:'+w:''}">`;
 const hxSel=(k,o)=>`<select data-c="${k}">${o.map(([v,t])=>`<option value="${v}"${String(HX.c[k])===String(v)?' selected':''}>${esc(t)}</option>`).join('')}</select>`;
-function hxScopeUi(){const c=HX.c,bl=blkNames();return `<div class="hxsc"><label>범위 ${hxSel('sc',[['blk','소블록'],['ms','📏 그린 범위'],['view','지금 지도 화면'],['all','전체'],['man','직접 입력']])}</label>
+function hxScopeUi(){const c=HX.c,bl=blkNames();return `<div class="hxsc"><label>범위 ${hxSel('sc',[['blk','소블록'],['rg','⬚ 지도에 그린 범위'],['view','지금 지도 화면'],['all','전체'],['man','직접 입력']])}</label>
  ${c.sc==='blk'?`<label class="hxw">소블록 <input data-c="blk" list="hxBl" value="${esc(c.blk)}" placeholder="예: YD02, YG1 (앞글자)"><datalist id="hxBl">${bl.map(b=>`<option value="${esc(b)}">`).join('')}</datalist></label>`:''}
  ${c.sc==='man'?`<label class="hxw">월 사용량(㎥/월) ${hxIn('man','예: 12000','100%','n')}</label>`:''}
- ${c.sc==='ms'&&!(HX.ms.mode==='area'&&HX.ms.pts.length>2)?'<small class="c-am">📏 재기 탭에서 면적을 그리면 그 범위로 계산합니다</small>':''}</div>`}
+ ${c.sc==='rg'||c.sc==='ms'?hxRgUi():''}</div>`}
+/* ── ⬚ 지도에 그린 범위 (2026-12-08 B안) ── HX.rg={R:[{ring:[[경도,위도]...],bb,sub}],how,area,bb,at}
+   그리기는 ⬚ 개략공사비 axDraw와 같은 방식(.shdraw 덮개), ☑ 관로 선택 SEL.rg·⬚ 개략공사비 AX.ring·📏 재기 면적을 가져올 수 있음. 저장 안 함 */
+const HX_RGT=['dia','fm','prv','bp'];
+function hxRgSet(R,how){const bbOf=r=>{let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;r.forEach(c=>{if(c[0]<x0)x0=c[0];if(c[0]>x1)x1=c[0];if(c[1]<y0)y0=c[1];if(c[1]>y1)y1=c[1]});return[x0,y0,x1,y1]};
+ const RR=R.map(r=>{const g=r.ring.map(c=>[+c[0],+c[1]]);if(g.length>3&&g[0][0]===g[g.length-1][0]&&g[0][1]===g[g.length-1][1])g.pop();return{ring:g,bb:bbOf(g),sub:!!r.sub}}).filter(r=>r.ring.length>=3);
+ const A=RR.filter(r=>!r.sub);if(!A.length)return false;let area=0;RR.forEach(r=>{const a=axArea(r.ring);area+=r.sub?-a:a});
+ const bb=bbOf(A.flatMap(r=>[[r.bb[0],r.bb[1]],[r.bb[2],r.bb[3]]]));HX.rg={R:RR,how,area:Math.max(0,area),bb,at:Date.now()};HX.rgC=null;return true}
+function hxRgAfter(){HX.rgC=null;if(HX_RGT.includes(HX.tab)&&(HX.rg||HX.res[HX.tab]))hxRun(HX.tab);else{hxRender();hxDraw()}}
+function hxRgImport(v,ui){let ok=false;
+ if(v==='sel'){const G=(typeof SEL!=='undefined'&&SEL.rg||[]).filter(r=>r&&r.ring&&r.ring.length>=3);if(G.length)ok=hxRgSet(G.map(r=>({ring:r.ring,sub:r.sub})),'☑ 관로 선택 범위'+(G.length>1?' '+G.length+'개':''));
+  if(!ok&&ui){alert('☑ 관로 선택에서 그린 범위가 없습니다.\n관로 선택의 네모·다각형·손·지금 화면으로 먼저 고르세요 (눌러서만 고른 관로는 범위가 없습니다).');return}}
+ else if(v==='ax'){if(typeof AX!=='undefined'&&AX.ring&&AX.ring.length>=3)ok=hxRgSet([{ring:AX.ring}],'⬚ 개략공사비 범위'+(AX.how?' · '+AX.how:''));if(!ok&&ui){alert('⬚ 개략공사비 창에서 그린 범위가 없습니다.');return}}
+ else if(v==='ms'){const P=HX.ms.mode==='area'&&HX.ms.pts.length>2?HX.ms.pts:null;if(P)ok=hxRgSet([{ring:P.map(p=>[p[1],p[0]])}],'📏 재기 면적');if(!ok&&ui){alert('📏 재기 탭 ⬠ 면적으로 그린 범위가 없습니다.');return}}
+ if(ok){HX.c.sc='rg';hxSave()}if(ui)hxRgAfter()}
+function hxRgDraw(mode){if(!map)return;
+ if(mode==='view'){const b=map.getBounds();hxRgSet([{ring:[[b.getWest(),b.getNorth()],[b.getEast(),b.getNorth()],[b.getEast(),b.getSouth()],[b.getWest(),b.getSouth()]]}],'지금 화면');HX.c.sc='rg';hxSave();hxRgAfter();return}
+ if(HX.drawing||(typeof AX!=='undefined'&&AX.drawing)||(typeof SEL!=='undefined'&&SEL.drawing)||(typeof SHUT!=='undefined'&&SHUT.drawing))return;
+ if(typeof MK!=='undefined'&&MK.on)mkSet(false);map.closePopup();
+ const box=HX.box;if(box)box.hidden=true;HX.pick=null;hxOvSync();if(HX.L)HX.L.clearLayers();
+ const mc=map.getContainer(),ov=L.DomUtil.create('div','shdraw',mc),HOW={rect:'네모',poly:'다각형',free:'손 그리기'};
+ const tip={rect:'▭ 검토할 곳을 대각선으로 끌어 네모를 그리세요',poly:'⬠ 꼭짓점을 차례로 누르세요 · 첫 점을 다시 누르거나 ✓ 완성',free:'✍ 검토할 곳을 둘러 그리세요 · 손을 떼면 완성'}[mode];
+ ov.innerHTML=`<div class="shdt axdt">💧 적정 구경 범위 · ${tip}<br>${mode==='poly'?'<button type="button" class="ok" data-a="ok">✓ 완성</button><button type="button" data-a="back">↶ 점 빼기</button>':''}<button type="button" data-a="x">✕ 취소</button></div>`;
+ L.DomEvent.disableClickPropagation(ov);L.DomEvent.disableScrollPropagation(ov);
+ HX.drawing=true;MLOCK.auto=true;mapLockSync();
+ let pts=[],shp=null,pid=null,last=null,p0=null;
+ const sty={color:'#4338ca',weight:3,dashArray:'7 5',fillColor:'#6366f1',fillOpacity:.1,interactive:false};
+ const cp=e=>{const r=mc.getBoundingClientRect();return L.point(e.clientX-r.left,e.clientY-r.top)};
+ const show=lls=>{if(!shp)shp=(mode==='free'?L.polyline(lls,sty):L.polygon(lls,sty)).addTo(map);else shp.setLatLngs(lls)};
+ const end=lls=>{ov.remove();if(shp)shp.remove();HX.drawing=false;MLOCK.auto=false;mapLockSync();document.removeEventListener('keydown',kd);if(box)box.hidden=false;HX.fold=false;
+  if(lls){const b=lls.length>=3?L.latLngBounds(lls):null,m0=b&&toM(b.getWest(),b.getSouth()),m1=b&&toM(b.getEast(),b.getNorth());
+   if(!b||Math.abs(m1[0]-m0[0])<3||Math.abs(m1[1]-m0[1])<3){if(typeof phToast==='function')phToast('범위가 너무 작습니다. 조금 크게 그려 주세요.')}
+   else if(hxRgSet([{ring:lls.map(p=>[+p.lng,+p.lat])}],HOW[mode])){HX.c.sc='rg';hxSave()}}
+  hxRgAfter();hxOvSync()};
+ const kd=e=>{if(e.key==='Escape')end(null);else if(e.key==='Enter'&&mode==='poly')end(pts.length>=3?pts:[])};document.addEventListener('keydown',kd);
+ ov.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button[data-a]');if(!b)return;e.preventDefault();e.stopPropagation();const a=b.dataset.a;
+  if(a==='x')end(null);else if(a==='ok')end(pts.length>=3?pts:[]);else if(a==='back'){pts.pop();if(pts.length)show(pts);else if(shp){shp.remove();shp=null}}});
+ ov.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('button'))return;if(pid!=null)return;e.preventDefault();
+  const p=cp(e),ll=map.containerPointToLatLng(p);
+  if(mode==='poly'){if(pts.length>=3&&map.latLngToContainerPoint(pts[0]).distanceTo(p)<16){end(pts);return}pts.push(ll);show(pts);return}
+  pid=e.pointerId;try{ov.setPointerCapture(pid)}catch(_){}last=p;p0=ll;pts=[ll];if(mode==='free')show(pts)});
+ ov.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;e.preventDefault();const p=cp(e);if(p.distanceTo(last)<4)return;last=p;const ll=map.containerPointToLatLng(p);
+  if(mode==='rect'){pts=[p0,L.latLng(p0.lat,ll.lng),ll,L.latLng(ll.lat,p0.lng)];show(pts)}else{pts.push(ll);show(pts)}});
+ const up=e=>{if(e.pointerId!==pid)return;pid=null;end(pts.length>=3?pts:[])};ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up)}
+/* 범위 안 수용가·사용량 (창 표시용, 범위·부과량 바뀔 때만 다시 셈) */
+function hxRgInfo(){const G=HX.rg;if(!G)return null;const key=G.at+'|'+(typeof BILL!=='undefined'&&BILL.R?BILL.R.length:0)+'|'+(typeof shutSrc==='function'?(shutSrc()||[]).length:0);
+ if(HX.rgC&&HX.rgC.key===key)return HX.rgC;const S=hxScope();if(S.err||!S.part)return null;let U=null;try{U=hxUse(S)}catch(e){console.warn('범위 사용량',e)}
+ HX.rgC={key,U,blk:U?hxRgBlk(U):[]};return HX.rgC}
+function hxRgBlk(U){return[...U.blocks].map(([b,o])=>{let r=null;try{const x=typeof axcBlkNrw==='function'?axcBlkNrw(b):null;r=x&&x.r;if(r>1.5)r/=100;if(!(r>0&&r<=1))r=null}catch(_){}return{b,n:o.n,q:o.q,r}}).sort((a,b)=>b.q-a.q)}
+/* 계산 결과(그린 범위)의 수용가 — 위치도·엑셀·보고서용 */
+function hxRgU(){const R=HX.res,x=[R.dia,R.fm,R.prv,R.bp].find(x=>x&&!x.err&&x.S&&x.S.part&&x.F&&!x.F.err&&x.F.U&&x.F.U.L);return x?x.F.U:null}
+function hxRgUL(){const U=hxRgU();return U?U.L:null}
+function hxRgUi(){const G=HX.rg,I=G?hxRgInfo():null,U=I&&I.U,B=(k,v,t,ti)=>`<button type="button" class="btn ol shbr" data-a="${k}"${v?` data-v="${v}"`:''}${ti?` title="${esc(ti)}"`:''}>${t}</button>`;
+ let s=`<div class="hxrg"><div class="shb">${B('rgd','rect','▭ 네모')}${B('rgd','poly','⬠ 다각형')}${B('rgd','free','✍ 손')}${B('rgd','view','▢ 지금 화면')}</div>
+ <div class="shb">${B('rgi','sel','☑ 관로 선택 범위','☑ 관로 선택에서 그린 범위(➖ 뺀 범위 포함)')}${B('rgi','ax','⬚ 개략공사비 범위','⬚ 개략공사비 창에서 그린 범위')}${B('rgi','ms','📏 재기 면적','📏 재기 탭 ⬠ 면적으로 찍은 범위')}</div>`;
+ if(!G)return s+'<small class="c-am">지도에 범위를 그리면 그 안 수용가 사용량(부과량)으로 설계 유량·추천 관경을 계산합니다</small></div>';
+ s+=`<p class="shh">범위 <b>${esc(G.how)}</b> · ${axAreaTx(G.area)}${G.R.some(r=>r.sub)?' (뺀 범위 제외)':''}${U?` · 수용가 <b>${U.n.toLocaleString()}</b>곳 · 월 <b>${hxF(U.q,0)}</b>㎥`:''}</p><div class="shb">${B('rgz','','🔍 범위로 이동')}${B('rgx','','🗑 범위 지우기')}</div>`;
+ if(U&&!U.n)s+=`<small class="c-am">${U.how?'범위 안에 사용량 있는 수용가가 없습니다':'사용량 자료가 없습니다 — 📥 부과량 연동을 넣으세요'}</small>`;
+ else if(U&&U.how)s+=`<small class="mute">${esc(U.how)}</small>`;
+ if(I&&I.blk.length)s+=`<details class="emd"><summary>범위 안 소블록 ${I.blk.length}곳 (부과량 Y열)</summary><table class="sht hxt"><tr><th>소블록</th><th class="r">수용가</th><th class="r">월 ㎥</th><th class="r">유수율</th></tr>${I.blk.map(x=>`<tr><td>${esc(x.b)}</td><td class="r">${x.n.toLocaleString()}</td><td class="r">${hxF(x.q,0)}</td><td class="r">${x.r!=null?hxF(x.r*100,1)+'%':'-'}</td></tr>`).join('')}</table></details>`;
+ return s+'</div>'}
+
 function hxFlowCfg(){const c=HX.c;return `<details class="emd hxcf"><summary>⚙ 유량 기준 (공급량 · 시간 변동 · 소화용수)</summary><div class="hxg">
  <label>공급량 환산 ${hxSel('wy',[['auto','유수율 자료 (공급량 실적 먼저)'],['man','유수율 직접'],['none','부과량 그대로']])}</label>${c.wy==='man'?`<label>유수율(%) ${hxIn('wyV','예: 85','','n')}</label>`:''}
  <label><input type="checkbox" data-c="kAuto"${c.kAuto?' checked':''}> 관망해석 블록 패턴으로 시간 변동</label>
@@ -22176,8 +22247,8 @@ function hxDiaUi(){const c=HX.c,R=HX.res.dia;let s=hxScopeUi()+hxFlowCfg()+`<det
  <small class="mute">${hxR('vel')} ${hxR('hmin')} ${hxR('hw')}</small></details>
  <div class="shb"><button type="button" class="btn" data-a="run">💧 ${R?'다시 계산':'적정 구경 계산'}</button></div>`+hxErr(R);
  if(!R||R.err)return s+'<p class="shh mute">부과량 사용량으로 그 범위에 물을 대는 배수관 관경을 계산합니다. 이미 있는 관로의 굵기 판정은 📐 적정 관경(관망해석 유속)에서 봅니다.</p>';
- const F=R.F,rc=R.rec;s+=`<div class="hxkpi"><div><small>추천 관경</small><b>⌀${rc.D} mm</b></div><div><small>설계 유량</small><b>${hxF(F.qd,1)} ㎥/h</b></div><div><small>시간최대 유속</small><b>${hxF(rc.vp,2)} m/s</b></div>${R.cur?`<div><small>지금 블록 최대 배수관</small><b>⌀${R.cur.D}</b></div>`:''}</div>
- <p class="shh">${esc(R.why.join(' · '))}${R.cur?` · 지금 블록 가장 굵은 배수관 ⌀${R.cur.D}(${esc(R.cur.id||'관리번호 없음')})는 추천보다 ${R.cur.D>rc.D?'굵음 → 과대 가능, 📐 적정 관경으로 관로별 확인':R.cur.D<rc.D?'가늚 → 과소 가능, 관망해석으로 수압 확인':'같음'}`:''}</p>`+hxFlowTbl(F)+
+ const F=R.F,rc=R.rec;s+=`<div class="hxkpi"><div><small>추천 관경</small><b>⌀${rc.D} mm</b></div><div><small>설계 유량</small><b>${hxF(F.qd,1)} ㎥/h</b></div><div><small>시간최대 유속</small><b>${hxF(rc.vp,2)} m/s</b></div>${R.cur?`<div><small>${R.cur.t||'지금 블록'} 최대 배수관</small><b>⌀${R.cur.D}</b></div>`:''}</div>
+ <p class="shh">${esc(R.why.join(' · '))}${R.cur?` · ${R.cur.t||'지금 블록'} 가장 굵은 배수관 ⌀${R.cur.D}(${esc(R.cur.id||'관리번호 없음')})는 추천보다 ${R.cur.D>rc.D?'굵음 → 과대 가능, 📐 적정 관경으로 관로별 확인':R.cur.D<rc.D?'가늚 → 과소 가능, 관망해석으로 수압 확인':'같음'}`:''}</p>`+hxFlowTbl(F)+
  `<details class="emd" open><summary>관경별 유속 (C ${hxF(R.Cv.C,0)} · ${esc(R.Cv.t)})</summary><table class="sht hxt"><tr><th>관경</th><th class="r">평균</th><th class="r">최대</th>${F.qf?'<th class="r">화재</th>':''}<th>경제 유속</th><th class="r">손실 m/km</th></tr>
  ${R.rows.filter(r=>r.show).map(r=>`<tr class="${r===rc?'hxrec':''}"><td>⌀${r.D}${r===rc?' ✓':''}</td><td class="r">${hxF(r.va,2)}</td><td class="r${r.vp>r.b.hi?' c-rd':''}">${hxF(r.vp,2)}</td>${F.qf?`<td class="r">${hxF(r.vf,2)}</td>`:''}<td>${r.b.lo}~${r.b.hi}${r.b.out?' (표 밖)':''}</td><td class="r">${hxF(r.hf,2)}</td></tr>`).join('')}</table>
  <small class="mute">손실 = 설계 유량에서 1 km당 마찰손실수두. 평균 유속이 경제 유속 아래 절반보다 작으면 수질 악화(정체) 우려 — KDS 57 65 00 4.3.4 해설.</small></details>
@@ -22406,6 +22477,7 @@ function hxOpinion(){const o=[],R=HX.res;
  return o}
 function hxRows(){const R=HX.res,D={};
  if(R.ms!==undefined||HX.ms.pts.length||HX.ms.fi.length){const o=hxMsInfo();D.ms=HX.ms.mode==='pipe'?(o.list||[]).map(x=>({'관리번호':x.id,'관경(mm)':x.D,'재질':x.mat,'용도':x.use,'설치연도':x.yr??'','연장(m)':+x.l.toFixed(2)})):(o.seg||[]).map((d,i)=>({'구간':i+1,'길이(m)':+d.toFixed(2)}));D.msInfo=o}
+ {const U=hxRgU();if(U){D.rgB=hxRgBlk(U).map(x=>({'소블록(Y)':x.b,'수용가':x.n,'월 사용량(㎥)':Math.round(x.q),'유수율(%)':x.r!=null?+(x.r*100).toFixed(1):'확인 필요'}));D.rgU=U.L.map((u,i)=>({'순번':i+1,'관리번호':u[3],'소블록(Y)':u[4],'월평균(㎥)':+(+u[2]).toFixed(1)}))}}
  if(R.dia&&!R.dia.err)D.dia=R.dia.rows.filter(r=>r.show).map(r=>({'관경(mm)':r.D,'평균 유속':+r.va.toFixed(3),'시간최대 유속':+r.vp.toFixed(3),'화재 시 유속':r.vf!=null?+r.vf.toFixed(3):'','경제 유속':r.b.lo+'~'+r.b.hi,'손실(m/km)':+r.hf.toFixed(3),'추천':r===R.dia.rec?'✓':''}));
  if(R.fm&&!R.fm.err){D.fm=R.fm.rows.map(r=>({'구경(mm)':r.D,'최소 유속':r.vn!=null?+r.vn.toFixed(3):'','평균 유속':+r.va.toFixed(3),'최대 유속':+r.vx.toFixed(3),'직관 상류(m)':+r.up.toFixed(2),'직관 하류(m)':+r.dn.toFixed(2),'추천':r===R.fm.rec?'✓':''}));D.fmEx=(R.fm.ex||[]).map(x=>({'유량계':x.id||x.nm,'형식':x.typ,'블록':x.b,'구경':x.D||'','평균 유량(㎥/h)':x.qa!=null?+x.qa.toFixed(2):'','평균 유속':x.va!=null?+x.va.toFixed(3):'','판정':x.g,'비고':x.note}))}
  if(R.prv&&!R.prv.err){D.prvEx=R.prv.ex.map(x=>({'관리번호':x.id,'형식':x.typ,'블록':x.b,'구경':x.D||'','설치연도':x.y||'','연령':x.age??'','등급':x.g,'모델 최저 수압':x.pn!=null?+x.pn.toFixed(1):'','모델 최고 수압':x.px!=null?+x.px.toFixed(1):''}));D.prvBl=R.prv.P&&!R.prv.P.err?R.prv.P.bl.filter(b=>b.b).map(b=>({'소블록':b.b,'절점':b.n,'최대 초과':b.h,'초과%':+b.hp.toFixed(2),'초과 등급':hxGrade(b.hp),'최소 미달':b.l,'미달%':+b.lp.toFixed(2),'미달 등급':hxGrade(b.lp),'고저차(m)':b.dz!=null?+b.dz.toFixed(1):''})):[];D.prvM=(R.prv.mv||[]).map(v=>({'이름':v.id,'종류':v.t,'구경':v.D,'설정':v.s,'상류 평균':v.pa!=null?+v.pa.toFixed(1):'','하류 평균':v.pb!=null?+v.pb.toFixed(1):''}))}
@@ -22447,11 +22519,12 @@ async function hxLocMap(){if(!map||typeof mapShotBase!=='function'||typeof axcMa
   const b0=o.b,fit=()=>{map.invalidateSize({animate:false,pan:false});if(b0.getNorthEast().distanceTo(b0.getSouthWest())<60)map.setView(b0.getCenter(),18,{animate:false});else map.fitBounds(b0.pad(.06),{animate:false,maxZoom:18})};
   /* 지도 칸 크기가 늦게 바뀌면(작업 화면) 맞춘 중심이 밀림 → 기다린 뒤 한 번 더 맞춤 */fit();await new Promise(r=>setTimeout(r,900));fit();await new Promise(r=>setTimeout(r,1200));
   const B=await mapShotBase([],k=>0,null,null,{}),secret=[PIPE.layer,PIPE.layerS].some(l=>l&&map.hasLayer(l)),g=B.g,k=B.k,px=(x,y)=>{const p=map.latLngToContainerPoint([y,x]);return[p.x*k,p.y*k]};
-  const rings=[];o.fs.forEach(f=>{const G=f.geometry;if(G)(G.type==='Polygon'?[G.coordinates]:G.type==='MultiPolygon'?G.coordinates:[]).forEach(pl=>pl.forEach(r=>rings.push(r.map(c=>px(c[0],c[1])))))});if(o.ring)rings.push(o.ring.map(c=>px(c[0],c[1])));
+  const rings=[];o.fs.forEach(f=>{const G=f.geometry;if(G)(G.type==='Polygon'?[G.coordinates]:G.type==='MultiPolygon'?G.coordinates:[]).forEach(pl=>pl.forEach(r=>rings.push(r.map(c=>px(c[0],c[1])))))});if(o.ring)rings.push(o.ring.map(c=>px(c[0],c[1])));if(o.S&&o.S.rings)o.S.rings.forEach(r=>{if(r.ring!==o.ring)rings.push(r.ring.map(c=>px(c[0],c[1])))});
   const pth=()=>{g.beginPath();rings.forEach(r=>{r.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()})};
   if(rings.length){g.save();g.beginPath();g.rect(0,0,B.W,B.Hm);rings.forEach(r=>{r.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()});g.fillStyle='rgba(255,255,255,.72)';g.fill('evenodd');pth();g.lineWidth=3*k;g.setLineDash([9*k,6*k]);g.strokeStyle='#4338ca';g.stroke();g.restore()}
   o.lines.forEach(l=>{g.save();g.beginPath();l.c.forEach((c,i)=>{const [x,y]=px(c[0],c[1]);i?g.lineTo(x,y):g.moveTo(x,y)});g.lineCap='round';g.lineJoin='round';g.strokeStyle='#fff';g.lineWidth=(l.w+3)*k;g.stroke();if(l.dash)g.setLineDash([8*k,5*k]);g.strokeStyle=l.col;g.lineWidth=l.w*k;g.stroke();g.restore()});
   const dot=(c,col,r)=>{const [x,y]=px(c[0],c[1]);g.beginPath();g.arc(x,y,r*k,0,7);g.fillStyle=col;g.fill();g.strokeStyle='#fff';g.lineWidth=1.2*k;g.stroke()};
+  const UL=hxRgUL();if(UL)UL.slice(0,20000).forEach(u=>dot(u,'#0284c7',2.6));
   o.lo.forEach(c=>dot(c,'#2563eb',4));o.hi.forEach(c=>dot(c,'#dc2626',4));
   o.fm.forEach(([x0,y0,t,gd])=>{const [x,y]=px(x0,y0);g.fillStyle=gd==='과대'||gd==='과소'?'#d97706':'#0d9488';g.fillRect(x-5*k,y-5*k,10*k,10*k);g.strokeStyle='#fff';g.lineWidth=1.5*k;g.strokeRect(x-5*k,y-5*k,10*k,10*k)});
   g.font=`700 ${12*k}px "Noto Sans KR","Malgun Gothic",sans-serif`;g.textBaseline='middle';
@@ -22467,6 +22540,7 @@ async function hxLocMap(){if(!map||typeof mapShotBase!=='function'||typeof axcMa
    if(P.length>2){const h=turf.convex(turf.featureCollection(P.map(c=>turf.point(c))));if(h)hull=h.geometry.coordinates[0]}if(!hull&&P.length){const c=P[0],d=.0006;hull=[[c[0]-d,c[1]-d],[c[0]+d,c[1]-d],[c[0]+d,c[1]+d],[c[0]-d,c[1]+d],[c[0]-d,c[1]-d]]}}catch(_){}
   if(!hull){const b=map.getBounds();hull=[[b.getWest(),b.getSouth()],[b.getEast(),b.getSouth()],[b.getEast(),b.getNorth()],[b.getWest(),b.getNorth()],[b.getWest(),b.getSouth()]]}
   const leg=[['dash','#4338ca',o.S&&o.S.how?'검토 범위 ('+o.S.how.slice(0,24)+')':'검토 범위'],['fill','rgba(255,255,255,.72)','범위 밖 (흐리게)']];
+  {const UL=hxRgUL();if(UL&&UL.length)leg.push(['dot','#0284c7',`범위 안 수용가 (${UL.length.toLocaleString()}곳)`])}
   if(o.hi.length)leg.push(['dot','#dc2626',`최대 수압 초과 절점 (${o.hi.length.toLocaleString()})`]);if(o.lo.length)leg.push(['dot','#2563eb',`최소동수압 미달 절점 (${o.lo.length.toLocaleString()})`]);
   if(o.fm.length)leg.push(['fill','#0d9488','유량계 (주황 = 구경 과대·과소)']);if(o.lines.some(l=>l.c.some(c=>o.b.contains([c[1],c[0]]))))leg.push(['line','#ea580c',HX.ms.mode==='pipe'?'고른 관로 (재기)':'잰 선 (재기)']);
   if(o.pts.length){const R=HX.res,bcOn=R.bc&&!R.bc.err,ot=(R.prv&&!R.prv.err)||(R.bp&&!R.bp.err);leg.push(['pin',bcOn&&!ot?'#b45309':'#c026d3',bcOn?'대수용가 위치·분기 후보 배수관'+(ot?' · 감압밸브·가압장':''):'감압밸브·가압장 자리·관말'])}leg.push(['fill','rgba(220,38,38,.45)','INDEX: 검토 대상 위치']);
@@ -22508,7 +22582,7 @@ async function hxReport(mode){const R=HX.res,hw=mode==='hwpx',e=esc,SITEN=(typeo
  sec.push(H2('위치도')+(LM?`<img src="${LM.url}" alt="위치도" style="display:block;width:100%;margin:4px 0;break-inside:avoid"><p class="n">위 INDEX = 시 전체에서의 위치${LM.note?' · '+e(LM.note):''}</p>`:'<p class="n">위치도를 만들지 못했습니다 (검토 범위·지도 확인 필요)</p>'));
  if(HX.ms.pts.length||HX.ms.fi.length){const m=D.msInfo;sec.push(H2('길이·면적 재기')+(HX.ms.mode==='pipe'?`<p>고른 관로 ${HX.ms.fi.length}개 · 총 연장 ${hxF(m.tot,1)} m</p>`+T(['관경','재질','용도','개','연장(m)'],(m.by||[]).map(x=>[x.D?'⌀'+x.D:'?',x.mat,x.use,x.n,hxF(x.l,1)])):`<p>${HX.ms.mode==='area'?`면적 ${m.area!=null?hxF(m.area,0):'-'} ㎡ · 둘레 ${hxF(m.per,1)} m`:`총 길이 ${hxF(m.tot,1)} m (${m.seg.length}구간)`}${m.zx!=null?` · 지반고 ${hxF(m.zn,1)}~${hxF(m.zx,1)} m`:''}</p>`))}
  const FT=F=>T(['유량','값','근거'],[['부과(유수) 일평균',hxF(F.Qb,1)+' ㎥/일',F.qsrc],['공급 일평균',hxF(F.Qd,1)+' ㎥/일',F.wyHow],['시간 평균',hxF(F.qa,1)+' ㎥/h',''],['시간 최대',hxF(F.qp,1)+' ㎥/h',F.kHow],['시간 최소',F.qmin!=null?hxF(F.qmin,1)+' ㎥/h':'확인 필요',''],['화재 시',F.qf?hxF(F.qf,1)+' ㎥/h':'-',F.fireHow.replace(/<[^>]+>/g,'')],['설계 유량',hxF(F.qd,1)+' ㎥/h','']]);
- if(R.dia&&!R.dia.err){const d=R.dia;sec.push(H2('사용량에 따른 적정 구경')+`<p><b>추천 배수관 관경 ⌀${d.rec.D} mm</b> — ${e(d.why.join(' · '))}${d.cur?` · 지금 블록 최대 배수관 ⌀${d.cur.D}`:''}</p>`+FT(d.F)+T(['관경(mm)','평균 유속','시간최대 유속','화재 시','경제 유속','손실(m/km)','추천'],D.dia.map(r=>Object.values(r)))+`<p class="n">유속 m/s · 경제 유속: ${e(HX_REF.vel[1])} · 손실: 하젠-윌리암스 C ${hxF(d.Cv.C,0)} (${e(d.Cv.t)})</p>`)}
+ if(R.dia&&!R.dia.err){const d=R.dia;sec.push(H2('사용량에 따른 적정 구경')+`<p><b>추천 배수관 관경 ⌀${d.rec.D} mm</b> — ${e(d.why.join(' · '))}${d.cur?` · ${d.cur.t||'지금 블록'} 최대 배수관 ⌀${d.cur.D}`:''}</p>`+FT(d.F)+T(['관경(mm)','평균 유속','시간최대 유속','화재 시','경제 유속','손실(m/km)','추천'],D.dia.map(r=>Object.values(r)))+`<p class="n">유속 m/s · 경제 유속: ${e(HX_REF.vel[1])} · 손실: 하젠-윌리암스 C ${hxF(d.Cv.C,0)} (${e(d.Cv.t)})</p>`+(D.rgB&&D.rgB.length&&d.S.part?`<p>그린 범위 안 수용가 ${D.rgU.length.toLocaleString()}곳의 소블록별 사용량(부과량 소블록 Y열 기준). 수용가 목록은 엑셀 '범위 수용가' 시트(관리번호·소블록만).</p>`+T(['소블록','수용가','월 사용량(㎥)','유수율(%)'],D.rgB.map(r=>Object.values(r))):''))}
  if(R.fm&&!R.fm.err){const f=R.fm;sec.push(H2('유량계 구경')+`<p><b>${f.rec?'추천 ⌀'+f.rec.D+' mm':'원문 범위에 드는 구경 없음'}</b> (${f.em?'전자식':'초음파식'}) · 최대눈금 ${f.fs.toLocaleString()} ㎥/h 이상${f.two?' · 평균÷최대 50% 미만 → 측정비 큰 기종·2-레인지 검토':''}</p>`+T(['구경','최소 유속','평균 유속','최대 유속','직관 상류(m)','직관 하류(m)','추천'],D.fm.map(r=>Object.values(r)))+(D.fmEx.length?'<h3>범위 안 유량계 판정</h3>'+T(['유량계','형식','블록','구경','평균 유량','평균 유속','판정','비고'],D.fmEx.slice(0,80).map(r=>Object.values(r))):''))}
  if(R.prv&&!R.prv.err){const p=R.prv,P=p.P,Tt=p.pt;sec.push(H2('감압밸브 검토')+(P&&!P.err?`<p>절점 ${P.n.toLocaleString()}개 중 최대 수압 ${hxF(P.px,1)} m 초과 ${P.hi.length.toLocaleString()}개(${hxF(P.hp,1)}%, ${hxGrade(P.hp)}) · 최소동수압 미달 ${P.lo.length.toLocaleString()}개(${hxF(P.lp,1)}%) · 고저차 ${P.dz!=null?hxF(P.dz,1)+' m':'-'}</p>`:'<p>관망해석 결과 없음</p>')+
   (Tt&&Tt.zv!=null?T(['항목','값'],[['밸브 자리 지반고',hxF(Tt.zv,1)+' m'],['필요 동수두(하류 최고 지반고+최소동수압+손실)',hxF(Tt.Hmin,1)+' m'],['허용 동수두(하류 최저 지반고+최대 수압)',hxF(Tt.Hmax,1)+' m'],['2차 설정압',Tt.ok?hxF(Tt.p2,1)+' m ('+hxF(hxK(Tt.p2),0)+' kPa)':'한 밸브로 못 맞춤'],['1차압 (모델 최저·평균·최고)',Tt.p1a!=null?`${hxF(Tt.p1n,1)} · ${hxF(Tt.p1a,1)} · ${hxF(Tt.p1x,1)} m`:'확인 필요'],['감압폭·감압비',Tt.dp!=null?`${hxF(Tt.dp,1)} m · ${Tt.ratio?hxF(Tt.ratio,2):'-'}`:'-'],['구경·우회관',p.rec?`⌀${p.rec.D} · 우회 ⌀${p.byp[0]}${p.byp[1]?'/⌀'+p.byp[1]:''}`:'-']]):'<p class="n">감압밸브 자리를 고르지 않아 설정압은 계산하지 않음</p>')+
@@ -22536,7 +22610,7 @@ table{border-collapse:collapse;width:100%;font-size:10.5px;margin:3px 0}th{backg
  if(hw){await hwpxFromHtml(html,fn+'.hwpx');return}
  w.document.open();w.document.write(html);w.document.close()}
 function hxXl(){const D=hxRows(),wb=XLSX.utils.book_new(),A=(r,n,w)=>{if(!r||!r.length)return;const ws=XLSX.utils.json_to_sheet(r);if(w)ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
- A(hxSumRows(),'요약',[26,16,70]);A(D.ms,'재기',[14,10,10,10,10,10]);A(D.dia,'적정 구경',[10,10,12,12,12,12,6]);A(D.fm,'유량계 구경',[10,10,10,10,12,12,6]);A(D.fmEx,'유량계 판정',[14,12,10,8,14,10,8,36]);
+ A(hxSumRows(),'요약',[26,16,70]);A(D.ms,'재기',[14,10,10,10,10,10]);A(D.dia,'적정 구경',[10,10,12,12,12,12,6]);A(D.rgB,'범위 블록별',[12,10,14,10]);A(D.rgU,'범위 수용가',[8,16,12,12]);A(D.fm,'유량계 구경',[10,10,10,10,12,12,6]);A(D.fmEx,'유량계 판정',[14,12,10,8,14,10,8,36]);
  A(D.prvBl,'수압 점검(블록)',[10,8,10,8,8,10,8,8,10]);A(D.prvEx,'감압밸브',[12,12,10,8,10,8,8,12,12]);A(D.prvM,'모델 감압밸브',[18,8,8,8,10,10]);A(D.bpEx,'가압장',[18,10,14,8,10,8,8,10,16]);A(D.bpM,'모델 펌프',[18,12,10,8,10,10]);A(D.bcPeer,'대수용가 실적 비교',[12,10,8,8,10,12,10,8]);A(D.bcM,'대수용가 계량기',[8,12,12,14,14,6]);A(D.bcV,'대수용가 인입관',[8,10,10,12,6]);A(D.bcC,'분기 후보 배수관',[4,12,8,8,8,8,12,12]);A(D.bcMP,'대수용가 주관로',[28,12,18,10,10,14,14,22]);A(D.bcFM,'대수용가 유량계',[18,12,8,10,10,10,10,22]);
  A(hxOpinion().map(([a,b,c,d])=>({'항목':a,'검토 결과':b,'조치 방향':c,'추가 확인':d})),'검토 의견',[12,60,70,40]);{const R=HX.res,ob=R.bc&&!R.bc.err&&![R.dia,R.fm,R.prv,R.bp].some(x=>x&&!x.err);A(Object.entries(HX_REF).filter(([k])=>ob?/^bc/.test(k)||k==='pmin':R.bc&&!R.bc.err||!/^bc/.test(k)).map(([k,[a,b]])=>({'내용':a,'출처':b})),'참고 기준',[90,40])}
  if(!wb.SheetNames.length){alert('먼저 계산하세요.');return}XLSX.writeFile(wb,`수리계산_${fmtD(Date.now()).replace(/-/g,'')}.xlsx`,{compression:true})}
