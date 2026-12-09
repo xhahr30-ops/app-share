@@ -4849,12 +4849,13 @@ try{(()=>{
   const R=S.res;if(!R||!R.t||!R.t.length)throw new Error('해석 결과가 없습니다. 먼저 ▶ 해석 실행을 누르세요.');
   const c=crsCode(),P=crs();if(!P)throw new Error('좌표계를 모릅니다. 왼쪽 레이어 창에서 좌표계(EPSG)를 고른 뒤 다시 누르세요.');
   const N=S.net.nodes,nt=R.t.length,idx=new Int32Array(N.length).fill(-1);
-  const o={app:'geo-addr-hyd',ver:1,name:S.name||'',base:ymd(new Date()),crs:c==='4326'?'EPSG:4326':'EPSG:'+c,calc:'',neg:0,z:[],lng:[],lat:[],pmin:[],pavg:[],pmax:[],d:[],links:{id:[],a:[],b:[],v:[],q:[]}};
+  const kn=Math.min(Math.max(0,S.k|0),nt-1);/* 2026-12-09: 지금 화면 시각 수압도(물길주소에서 '물길해석 화면 값'으로 같은 숫자 보기) */
+  const o={app:'geo-addr-hyd',ver:1,name:S.name||'',base:ymd(new Date()),crs:c==='4326'?'EPSG:4326':'EPSG:'+c,calc:'',neg:0,z:[],lng:[],lat:[],pmin:[],pavg:[],pmax:[],pnow:[],tnow:nt>1?hhmm(R.t[kn]):'',nt,d:[],links:{id:[],a:[],b:[],v:[],q:[]}};
   let out=0,skipEl=0;
   N.forEach((n,i)=>{if(n.type!==0)return;if(n.elev===-1){skipEl++;return}
    if(!isFinite(n.x)||!isFinite(n.y))return;const ll=P.toLL(n.x,n.y);if(!ll||!(ll[0]>124&&ll[0]<132&&ll[1]>33&&ll[1]<39.5)){out++;return}
    let mn=Infinity,mx=-Infinity,s=0,dm=0;for(let k=0;k<nt;k++){const p=R.P[k][i];if(p<mn)mn=p;if(p>mx)mx=p;s+=p;dm+=R.D[k][i]}
-   idx[i]=o.z.length;o.z.push(r1(n.elev));o.lng.push(r7(ll[0]));o.lat.push(r7(ll[1]));o.pmin.push(r1(mn));o.pavg.push(r1(s/nt));o.pmax.push(r1(mx));o.d.push((n.base>0||dm>0)?1:0);if(mn<0)o.neg++});
+   idx[i]=o.z.length;o.z.push(r1(n.elev));o.lng.push(r7(ll[0]));o.lat.push(r7(ll[1]));o.pmin.push(r1(mn));o.pavg.push(r1(s/nt));o.pmax.push(r1(mx));o.pnow.push(r1(R.P[kn][i]));o.d.push((n.base>0||dm>0)?1:0);if(mn<0)o.neg++});
   if(!o.z.length)throw new Error(out?'절점 좌표가 모두 우리나라 밖으로 나옵니다. 좌표계(EPSG)를 확인하세요.':'내보낼 접합점이 없습니다.');
   const L=o.links;S.net.links.forEach((l,j)=>{let vm=0,qs=0;for(let k=0;k<nt;k++){const v=R.V[k][j];if(v>vm)vm=v;qs+=R.Q[k][j]}
    L.id.push(mgId(l));L.a.push(idx[l.n1-1]);L.b.push(idx[l.n2-1]);L.v.push(r3(vm));L.q.push(r1(qs/nt*86.4))});
@@ -4865,7 +4866,7 @@ try{(()=>{
  /* 판(버전) 번호: 모델 이름별로 결과 지문이 바뀔 때마다 v1, v2… (같은 결과를 다시 내보내면 같은 판). localStorage gw-mgpan */
  function pan(o){const h=s=>{let x=2166136261>>>0;for(let i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,16777619)>>>0}return x.toString(16).padStart(8,'0')};
   const n0=o.lat.length,st0=Math.max(1,Math.floor(n0/2000));let sa=0,sb=0,sc=0;for(let i=0;i<n0;i+=st0){sa+=o.lat[i];sb+=o.lng[i];sc++}const la=sc?sa/sc:0,lo=sc?sb/sc:0;
-  const key=h(o.pmin.join(',')+'|'+o.pmax.join(',')+'|'+o.links.id.join(',')+'|'+o.links.v.join(',')+'|'+o.links.q.join(',')),nm=String(S.name||'관망');
+  const key=h(o.pmin.join(',')+'|'+o.pmax.join(',')+'|'+(o.pnow||[]).join(',')+'|'+o.links.id.join(',')+'|'+o.links.v.join(',')+'|'+o.links.q.join(',')),nm=String(S.name||'관망');
   let R={};try{R=JSON.parse(localStorage.getItem('gw-mgpan')||'{}')||{}}catch(e){R={}}const rk=nm+'@'+la.toFixed(1)+','+lo.toFixed(1),c=R[rk]||{n:0};/* 판 번호는 모델 이름+지역(위경도 0.1°)별 → 현장마다 따로 */
   const d=new Date(),at=`${ymd(d)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
   if(c.key!==key){c.n=(+c.n||0)+1;c.key=key;c.at=at;R[rk]=c;try{localStorage.setItem('gw-mgpan',JSON.stringify(R))}catch(e){}}
@@ -4886,7 +4887,7 @@ try{(()=>{
   try{await hbPut({at,from:'pipe-network',o})}catch(e){toast('브라우저 보관함에 넣지 못했습니다: '+(e&&e.message||e)+' — 💾 물길주소용 결과 파일로 옮기세요.',8000);return}
   let ack=null,ch=null;try{ch=new BroadcastChannel('mulgil-hyd');ch.onmessage=e=>{const d=e.data||{};if(d.ack===at&&!ack)ack=d;if(d.done===at)toast(`✅ 물길주소에 결과 v${o.pan.n}이(가) 반영되었습니다.`,6000)};ch.postMessage({sent:at,pan:o.pan})}catch(e){}
   await new Promise(r=>setTimeout(r,900));
-  if(ack){toast(`➜ 결과 v${o.pan.n}을(를) 열려 있는 물길주소로 보냈습니다. 그 탭의 도착 카드에서 반영하세요.`,8000);return}
+  if(ack){toast(`➜ 결과 v${o.pan.n}을(를) 열려 있는 물길주소로 보냈습니다${o.tnow?` (최저·평균·최고 수압 + 지금 화면 ${o.tnow} 수압)`:''}. 그 탭의 도착 카드에서 반영하세요.`,8000);return}
   const url=new URL('../geo-join/',location.href).href;
   if(/^https?:/.test(location.protocol)&&confirm(`결과 v${o.pan.n}을(를) 이 기기의 물길주소로 보냈습니다.\n(절점 ${o.z.length.toLocaleString()}개 · 관로 ${o.links.id.length.toLocaleString()}개)\n\n열려 있는 물길주소가 없습니다. 지금 새 탭으로 열까요?\n열면 '관망해석기에서 결과가 왔습니다' 카드가 뜹니다.`))window.open(url,'_blank');
   else toast(`➜ 결과 v${o.pan.n}을(를) 보냈습니다. 물길주소를 열면 도착 카드가 뜹니다.`,8000)}

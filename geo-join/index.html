@@ -2197,7 +2197,7 @@ html.qzon,html.qzon body{overflow:hidden!important}
   <div class="sbtns"><button id="mgSendBtn" type="button" class="btn ol" title="🛠 편집으로 고친 관로(관경·재질·교체 완료·폐관·추가·나눔)와 수용가 부과량(관리번호·소블록·좌표·월평균)을 스마트 물길해석 모델로 보냅니다">🌊 고친 관로·부과량 → 물길해석으로 보내기</button></div>
   <div id="ePanel" hidden>
    <label class="f">⛰️ 표고·수압 지도 표시<select id="eShow"><option value="off">숨김 (기본)</option><option value="auto">표시 (줌 15부터)</option><option value="on">항상 표시</option></select></label>
-   <label class="f" id="eByL" hidden>점 색 기준<select id="eBy"><option value="z">⛰️ 표고</option><option value="p">💧 최저 수압 (관망해석 결과)</option></select></label>
+   <label class="f" id="eByL" hidden>점 색 기준<select id="eBy"><option value="z">⛰️ 표고</option><option value="p">💧 최저 수압 (하루 중 가장 낮은 값)</option><option value="pa">💧 평균 수압</option><option value="px">💧 최고 수압</option><option value="pn">🌊 물길해석 화면 시각 수압</option></select></label>
    <div id="eLeg" class="hint eleg"></div>
    <div class="sbtns aib" id="hydAiB" hidden><button type="button" class="btn ol" data-ai="hyd" title="관망해석 수압 구간·저압 소블록·유속 집계를 AI가 몇 줄로 설명합니다">🤖 관망해석 AI 해설</button></div>
   </div>
@@ -2658,7 +2658,7 @@ const TABS=[
     ②-3·②-4 올리기와 물길해석 보내기는 자료 탭(①~②-4 등록 순서)에도 그대로 둠 */
  {k:'hyd',n:'관망해석보기',g:[
   {n:'결과 주고받기',b:[['win:elev','mnt','②-3 해석 결과 올리기',1],['hy:hb','inb','물길해석 결과 받기',1],['mgSend','up','물길해석으로 보내기',1],['pnHere','compass','물길해석 열기 (지도 가운데)',1]]},
-  {n:'지도에 보기',b:[['hy:pts','eye','수압 점 보이기',1],['hy:z','mnt','점 색: 표고'],['hy:p','drop','점 색: 최저 수압'],['hy:mat','undo','관로 색 원래대로'],['hy:vel','pipe','관로 색: 유속'],['hy:flow','pipe','관로 색: 유량']]},
+  {n:'지도에 보기',b:[['hy:pts','eye','수압 점 보이기',1],['hy:z','mnt','점 색: 표고'],['hy:p','drop','점 색: 최저 수압'],['hy:pn','drop','점 색: 물길해석 화면 값'],['hy:mat','undo','관로 색 원래대로'],['hy:vel','pipe','관로 색: 유속'],['hy:flow','pipe','관로 색: 유량']]},
   {n:'해석 결과로 검토',b:[['hy:list','tbl','소블록 수압 표',1],['win:rs','dia','적정 관경',1],['tb','turb','혼탁수 주의',1],['hy:ai','help','AI 해설']]},
   {n:'수리 계산',b:[['hx:ms','ruler','길이·면적 재기',1],['hx:dia','qdia','사용량 적정 구경',1],['hx:fm','gauge','유량계 구경',1],['hx:prv','prvv','감압밸브',1],['hx:bp','pump','가압장',1],['hx:bc','bigc','대수용가 검토',1]]},
   {n:'누수 · 경계밸브',b:[['win:leak','leak','누수 지점 예측',1],['lqRec','gauge','수압계 추천 자리',1],['lqBv','valve','경계밸브 추적',1]]}]},
@@ -2717,7 +2717,8 @@ function hyDo(v){const E=G('ELEV'),hasN=!!(E&&E.n),hasH=!!(E&&E.hyd),P=G('PIPE')
  if(v==='hb'){Promise.resolve(F('hbGet',true)).then(r=>{if(!r||!r.o){msg('물길해석에서 보낸 결과가 없습니다 · 물길해석 리본 파일 › 물길주소로 보내기를 먼저 누르세요 (같은 기기·github.io 주소에서만 됨)');return}try{HB.v=r}catch(_){}F('hbShow',r)}).catch(()=>msg('보관함을 읽지 못했습니다'));return}
  if(v==='list'){hydLeftOpen();return}
  if(v==='ai'){const w=$('hydAiB'),b=w&&w.querySelector('[data-ai="hyd"]');if(!b||w.hidden||!hasH){if(!hasH)needH();else msg('AI 해설을 쓸 수 없습니다 (이 현장에서 AI가 꺼졌거나 키가 없음)');return}b.click();return}
- if(v==='pts'){if(!hasN)return needN();const on=eS.value!=='off';F('uiSel','eShow',on?'off':'auto');msg(on?'⛰️ 표고·수압 점을 껐습니다':'⛰️ 표고·수압 점을 켰습니다 (줌 15부터 보임) · 점 색: '+(($('eBy')||{}).value==='p'&&hasH?'💧 최저 수압':'⛰️ 표고'));return}
+ if(v==='pts'){if(!hasN)return needN();const on=eS.value!=='off';F('uiSel','eShow',on?'off':'auto');msg(on?'⛰️ 표고·수압 점을 껐습니다':'⛰️ 표고·수압 점을 켰습니다 (줌 15부터 보임) · 점 색: '+(($('eBy')||{}).value!=='z'&&hasH?'💧 '+((($('eBy')||{}).selectedOptions||[])[0]||{}).textContent:'⛰️ 표고'));return}
+ if(v==='pn'){if(!hasN)return needN();if(!hasH)return needH();if(!(E.hyd.pnow&&E.hyd.pnow.length)){msg('지금 들어 있는 결과에는 물길해석 화면 시각 값이 없습니다 · 물길해석(새 판)에서 물길주소로 보내기를 다시 누르세요');return}F('uiSel','eBy','pn');ptsOn();msg('🌊 점 색·숫자를 물길해석 화면 시각'+(E.hyd.tnow?'('+E.hyd.tnow+')':'')+' 수압으로 바꿨습니다 · 물길해석 지도 숫자와 같습니다');return}
  if(v==='z'||v==='p'){if(!hasN)return needN();if(v==='p'&&!hasH)return needH();F('uiSel','eBy',v);ptsOn();msg(v==='p'?'💧 점 색을 최저 수압(관망해석 결과)으로 바꿨습니다 · 빨강 = 15m 미만 저압':'⛰️ 점 색을 표고로 바꿨습니다');return}
  if(v==='vel'||v==='flow'){if(!hasP){msg('상수관로(②-1)를 먼저 넣어 주세요');return}if(!hasH)return needH();const c=pB.value;if(c!=='vel'&&c!=='flow')LS.set('geo-hypby',c);F('uiSel','pBy',v);if($('pShow')&&$('pShow').value==='off')F('uiSel','pShow','auto');msg(v==='vel'?'🌊 관로 색을 유속(관망해석)으로 바꿨습니다':'🌊 관로 색을 유량(관망해석)으로 바꿨습니다');return}
  if(v==='mat'){const b=LS.get('geo-hypby')||'mat',c=pB.value;if(c!=='vel'&&c!=='flow'){msg('관로 색이 이미 관망해석 색이 아닙니다 ('+((pB.selectedOptions[0]||{}).textContent||c)+')');return}F('uiSel','pBy',[...pB.options].some(o=>o.value===b)?b:'mat');msg('관로 색을 원래 기준('+((pB.selectedOptions[0]||{}).textContent||'')+')으로 되돌렸습니다');return}}
@@ -10148,7 +10149,15 @@ const elevCol=z=>{for(const b of ELB)if(z<b[0])return b[2];return ELB[ELB.length
 /* 관망해석 결과(최저 수압) 색: 15m 미만 = 저압 */
 const PRB=[[0,'0m 미만','#7f1d1d'],[10,'0~10m','#dc2626'],[15,'10~15m','#f97316'],[25,'15~25m','#eab308'],[40,'25~40m','#84cc16'],[60,'40~60m','#16a34a'],[80,'60~80m','#0d9488'],[Infinity,'80m 이상','#1d4ed8']],HYD_LOW=15;
 const presCol=p=>{for(const b of PRB)if(p<b[0])return b[2];return PRB[PRB.length-1][2]};
-const elevByP=()=>!!ELEV.hyd&&$('eBy').value==='p';
+const elevByP=()=>!!ELEV.hyd&&$('eBy').value!=='z';
+/* 2026-12-09: 점 색·숫자 기준 — 최저(기본)·평균·최고·물길해석 화면 시각(보낼 때 물길해석이 보고 있던 시각, 물길해석 지도 숫자와 같음) */
+const HYK={p:['pmin','최저 수압'],pa:['pavg','평균 수압'],px:['pmax','최고 수압'],pn:['pnow','물길해석 화면 시각 수압']};
+function hydPMode(){const H=ELEV.hyd,v=$('eBy').value,k=HYK[v];return H&&k&&Array.isArray(H[k[0]])&&H[k[0]].length===H.pmin.length?v:'p'}
+function hydPArr(){const H=ELEV.hyd;return H?H[HYK[hydPMode()][0]]:null}
+function hydPLab(){const m=hydPMode(),H=ELEV.hyd;return m==='pn'?`물길해석 화면 ${H&&H.tnow?H.tnow+' ':''}수압`:m==='p'&&H&&H.nt>1?`하루 최저 수압(${H.nt}개 시각 중 가장 낮은 값)`:HYK[m][1]}
+function hydByOpts(){const e=$('eBy');if(!e)return;const H=ELEV.hyd,ok=k=>!!(H&&Array.isArray(H[k])&&H[k].length===H.pmin.length);
+ for(const o of e.options){if(o.value==='z'||o.value==='p')continue;const k=HYK[o.value][0],y=ok(k);o.disabled=!y;o.hidden=!y;if(o.value==='pn')o.textContent=`🌊 물길해석 화면 시각 수압${H&&H.tnow?' ('+H.tnow+')':''}`}
+ if(e.selectedOptions[0]&&e.selectedOptions[0].disabled)e.value='p'}
 const EKX=Math.cos(36*Math.PI/180)*111320,EKY=110574;
 function elevCfg(){let v={};try{v=JSON.parse(localStorage.getItem('geo-elev')||'{}')||{}}catch(_){}return v}
 function elevCfgSave(){try{localStorage.setItem('geo-elev',JSON.stringify({show:$('eShow').value,crs:$('eCrs').value,by:$('eBy').value}))}catch(_){}}
@@ -10181,7 +10190,7 @@ function elevSet(v){ELEV.n=0;ELEV.bs=null;ELEV.bsKey='';
   for(let i=0;i<n;i++){const x=v.lng[i]*EKX,y=v.lat[i]*EKY;ELEV.mx[i]=x;ELEV.my[i]=y;let k=Math.floor(x/ELEV.cs)+','+Math.floor(y/ELEV.cs),a=ELEV.grid.get(k);if(!a)ELEV.grid.set(k,a=[]);a.push(i);
    k=Math.floor(v.lng[i]/ELEV.dcs)+','+Math.floor(v.lat[i]/ELEV.dcs);a=ELEV.dg.get(k);if(!a)ELEV.dg.set(k,a=[]);a.push(i);if(map){const q=map.project([v.lat[i],v.lng[i]],0);ELEV.px[i]=q.x;ELEV.py[i]=q.y}}
   ELEV.n=n}
- ELEV.net=ELEV.n&&v.net?v.net:null;if(typeof HX!=='undefined'){HX.nb=null;HX.pk=null}hydSet(ELEV.n?v.hyd:null);$('ePanel').hidden=!ELEV.n;$('eByL').hidden=!ELEV.hyd;elevLeg();try{const g=$('gwHyd');if(g&&!g.hidden)hydListRender();const t=document.getElementById('hydShT');if(t&&t.offsetParent)hydListRender(t)}catch(_){}{const by=$('pBy').value;if((by==='vel'||by==='flow')&&PIPE.fc)renderPipes()}elevDraw();elevAttach();if(out.length){renderTable();renderBlk()}if(typeof shutInfoFill==='function'&&typeof SHUT!=='undefined'&&SHUT.on)shutInfoFill();uiPanelSync()}
+ ELEV.net=ELEV.n&&v.net?v.net:null;if(typeof HX!=='undefined'){HX.nb=null;HX.pk=null}hydSet(ELEV.n?v.hyd:null);$('ePanel').hidden=!ELEV.n;$('eByL').hidden=!ELEV.hyd;{const c=elevCfg();if(ELEV.hyd&&c.by&&HYK[c.by])$('eBy').value=c.by;hydByOpts()}elevLeg();try{const g=$('gwHyd');if(g&&!g.hidden)hydListRender();const t=document.getElementById('hydShT');if(t&&t.offsetParent)hydListRender(t)}catch(_){}{const by=$('pBy').value;if((by==='vel'||by==='flow')&&PIPE.fc)renderPipes()}elevDraw();elevAttach();if(out.length){renderTable();renderBlk()}if(typeof shutInfoFill==='function'&&typeof SHUT!=='undefined'&&SHUT.on)shutInfoFill();uiPanelSync()}
 /* (lat,lng)의 표고: 150m 안 가까운 절점 3개 거리 가중 평균. 없으면 null */
 function elevAt(lat,lng){if(!ELEV.n||!isFinite(lat)||!isFinite(lng))return null;const x=lng*EKX,y=lat*EKY,cs=ELEV.cs,R=ELEV.R,gx=Math.floor(x/cs),gy=Math.floor(y/cs),rr=Math.ceil(R/cs),near=[];
  for(let a=gx-rr;a<=gx+rr;a++)for(let b=gy-rr;b<=gy+rr;b++){const g=ELEV.grid.get(a+','+b);if(!g)continue;for(const i of g){const d=Math.hypot(ELEV.mx[i]-x,ELEV.my[i]-y);if(d<=R)near.push([d,i])}}
@@ -10228,7 +10237,7 @@ async function hbCheck(live){let v=null;try{v=await hbGet(live)}catch(_){return}
 function hbShow(v){const o=v.o,p=hydPanOk(o.pan),L=o.links||{},sp=hbSite(o);let cur=null;try{cur=ELEV.hyd}catch(_){}
  const same=p&&cur&&cur.pan&&p.key&&cur.pan.key===p.key,mis=sp&&sp.id!==SITE.id&&sp.km+5<sp.cur;HB.mis=mis?sp:null;
  $('hbW').textContent=`${fmtDT(v.at)} 보냄 · 관망해석기`;
- $('hbM').innerHTML=`<b class="hpan">${p?esc(hydPanTxt({pan:p})):'판 표기 없음'}</b> · ${esc(o.name||(p&&p.inp)||'관망')}<br>결과 현장: <b>${sp?esc(sp.name):'확인 못 함'}</b> · 이 기기 지금 현장: <b>${esc(SITE.name)}</b><br>절점 ${(o.z||[]).length.toLocaleString()}개 · 관로 ${(L.id||[]).length.toLocaleString()}개${o.neg?` · <span class="c-rd">부압 절점 ${o.neg.toLocaleString()}개</span>`:''}${o.calc?`<br><small class="mute">${esc(o.calc)}</small>`:''}`+
+ $('hbM').innerHTML=`<b class="hpan">${p?esc(hydPanTxt({pan:p})):'판 표기 없음'}</b> · ${esc(o.name||(p&&p.inp)||'관망')}<br>결과 현장: <b>${sp?esc(sp.name):'확인 못 함'}</b> · 이 기기 지금 현장: <b>${esc(SITE.name)}</b><br>절점 ${(o.z||[]).length.toLocaleString()}개 · 관로 ${(L.id||[]).length.toLocaleString()}개${o.neg?` · <span class="c-rd">부압 절점 ${o.neg.toLocaleString()}개</span> <small>(하루 중 한 시각이라도 0m 미만)</small>`:''}${Array.isArray(o.pnow)?`<br><small>최저·평균·최고 수압 + 물길해석 화면 ${esc(o.tnow||'')} 수압이 함께 왔습니다. 물길주소 지도는 기본으로 <b>하루 최저 수압</b>을 보여 줍니다.</small>`:''}${o.calc?`<br><small class="mute">${esc(o.calc)}</small>`:''}`+
   `<br>지금 들어 있는 결과: ${cur?`<b>${cur.pan?esc(hydPanTxt(cur)):'판 표기 없음'}</b>`:'없음'}${same?' <span class="c-am">(보낸 결과와 값이 같습니다)</span>':''}`+
   (mis?`<div class="hbwarn">⚠ 결과 좌표가 <b>${esc(sp.name)}</b> 쪽입니다(지금 현장 중심에서 약 ${Math.round(sp.cur)}km). 지금 열린 현장은 <b>${esc(SITE.name)}</b>입니다. <b>${esc(sp.name)}</b>으로 바꾼 뒤 반영하세요. 보낸 결과는 바꾼 현장에서 다시 뜹니다.</div>`:'');
  $('hbGo').textContent=mis?'그래도 '+SITE.short+'에 반영':'✅ 반영하기';$('hbSite').hidden=!mis;$('hbDlg').hidden=false;setTimeout(()=>$(mis?'hbSite':'hbGo').focus(),30)}
@@ -10260,7 +10269,7 @@ function hydNear(lat,lng){if(!ELEV.hyd||!isFinite(lat)||!isFinite(lng))return nu
  return bi<0?null:{i:bi,d:bd}}
 const hydF=v=>v==null||!isFinite(v)?'-':(Math.round(v*10)/10).toFixed(1);
 function hydPop(lat,lng){const r=hydNear(lat,lng);if(!r)return '';const H=ELEV.hyd,i=r.i,p=H.pmin[i];
- return `<div style="margin-top:2px;font-size:12px">💧 모델 수압 최저 <b style="color:${p<HYD_LOW?'#dc2626':'inherit'}">${hydF(p)}m</b> · 평균 ${hydF(H.pavg[i])}m · 최고 ${hydF(H.pmax[i])}m${p<HYD_LOW?' <span class="c-rd" style="font-weight:700">저압</span>':''} <small style="color:#64748b">(가장 가까운 절점 ${Math.round(r.d)}m · 관망해석${hydPanS()} 계산 참고값)</small></div>`}
+ return `<div style="margin-top:2px;font-size:12px">💧 모델 수압 최저 <b style="color:${p<HYD_LOW?'#dc2626':'inherit'}">${hydF(p)}m</b> · 평균 ${hydF(H.pavg[i])}m · 최고 ${hydF(H.pmax[i])}m${p<HYD_LOW?' <span class="c-rd" style="font-weight:700">저압</span>':''}${H.pnow?` · 물길해석 화면${H.tnow?'('+esc(H.tnow)+')':''} <b>${hydF(H.pnow[i])}m</b>`:''} <small style="color:#64748b">(가장 가까운 절점 ${Math.round(r.d)}m · 관망해석${hydPanS()} 계산 참고값)</small></div>`}
 function hydPipePop(f){if(!ELEV.lk||!f)return '';const id=String(attrOf(f).id||'').trim(),o=id&&ELEV.lk.get(id);
  if(!o)return ELEV.hyd?`<div style="margin-top:4px;font-size:12px;color:#64748b">🌊 관망해석 결과에 이 관리번호가 없습니다</div>`:'';
  const ps=o.n.map(j=>ELEV.hyd.pmin[j]).filter(isFinite),pm=ps.length?Math.min(...ps):null;
@@ -10318,8 +10327,8 @@ ${hasH?`<div class="nlk">${[['lo','저압 '+HYD_LOW+'m 미만',lowB,'#fee2e2','#
 window.hydListRender=hydListRender;
 const HYD_TH='<th class="r" title="관망해석 결과(모델 계산 참고값): 수요 절점 최저 수압(m) / 저압(15m 미만) 절점 수">💧최저수압</th>';
 function elevLeg(){const el=$('eLeg');if(!el)return;{const hb=$('hydAiB');if(hb)hb.hidden=!(ELEV.n&&ELEV.hyd&&aiOn())}if(!ELEV.n){el.innerHTML='';return}
- if(elevByP()){const H=ELEV.hyd,cnt=PRB.map(()=>0);let dn=0,dl=0;for(let i=0;i<ELEV.hi.n;i++){const p=H.pmin[i];cnt[PRB.findIndex(b=>p<b[0])]++;if(H.d[i]){dn++;if(p<HYD_LOW)dl++}}
-  el.innerHTML=PRB.map((b,k)=>`<span><i style="background:${b[2]}"></i>${b[1]} <small>${cnt[k].toLocaleString()}</small></span>`).join('')+`<small style="flex-basis:100%">절점 최저 수압(모델 계산 참고값) · 수요 절점 ${dn.toLocaleString()}개 중 저압(15m 미만) <b class="c-rd">${dl.toLocaleString()}</b>개 · 줌 18부터 값 표시</small>`;return}
+ if(elevByP()){const H=ELEV.hyd,PA=hydPArr(),cnt=PRB.map(()=>0);let dn=0,dl=0;for(let i=0;i<ELEV.hi.n;i++){const p=PA[i];cnt[PRB.findIndex(b=>p<b[0])]++;if(H.d[i]){dn++;if(p<HYD_LOW)dl++}}
+  el.innerHTML=PRB.map((b,k)=>`<span><i style="background:${b[2]}"></i>${b[1]} <small>${cnt[k].toLocaleString()}</small></span>`).join('')+`<small style="flex-basis:100%">절점 ${esc(hydPLab())}(모델 계산 참고값) · 수요 절점 ${dn.toLocaleString()}개 중 15m 미만 <b class="c-rd">${dl.toLocaleString()}</b>개 · 줌 18부터 값 표시${H.pan?` · 결과 <b class="hpan">${esc(hydPanTxt(H))}</b>`:''}${hydPMode()==='p'&&H.pnow?' · 물길해석 지도 숫자와 같이 보려면 점 색 기준을 🌊 물길해석 화면 시각 수압으로':''}</small>`;return}
  const cnt=ELB.map(()=>0);for(let i=0;i<ELEV.n;i++){const z=ELEV.z[i];cnt[ELB.findIndex(b=>z<b[0])]++}
  el.innerHTML=ELB.map((b,k)=>`<span><i style="background:${b[2]}"></i>${b[1]} <small>${cnt[k].toLocaleString()}</small></span>`).join('')}
 /* 지도: 캔버스 1장(관로 위·시설물 아래). 줌 18부터 값도 씀 */
@@ -10332,12 +10341,12 @@ function elevRender(){if(!map||!ELEV.cv)return;const sz=map.getSize(),pad=.25,W=
  const tl=map.containerPointToLayerPoint([-sz.x*pad,-sz.y*pad]).round();L.DomUtil.setPosition(cv,tl);
  if(cv.width!==W*dpr||cv.height!==H*dpr){cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px'}
  const g=ELEV.ctx;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);const z=map.getZoom();if(!elevOn(z))return;
- const b=map.getBounds().pad(pad),sc=map.getZoomScale(z,0),po=map.getPixelOrigin(),ax=-po.x-tl.x,ay=-po.y-tl.y,cs=ELEV.dcs,r=z>=17?4:z>=16?3.2:z>=14?2.4:1.6,txt=z>=18,lab=[],byP=elevByP(),I=byP?ELEV.hi:ELEV;
+ const b=map.getBounds().pad(pad),sc=map.getZoomScale(z,0),po=map.getPixelOrigin(),ax=-po.x-tl.x,ay=-po.y-tl.y,cs=ELEV.dcs,r=z>=17?4:z>=16?3.2:z>=14?2.4:1.6,txt=z>=18,lab=[],byP=elevByP(),I=byP?ELEV.hi:ELEV,PA=byP?hydPArr():null;
  g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.9)';
  for(let a=Math.floor(b.getWest()/cs);a<=Math.floor(b.getEast()/cs);a++)for(let c=Math.floor(b.getSouth()/cs);c<=Math.floor(b.getNorth()/cs);c++){const q=I.dg.get(a+','+c);if(!q)continue;
-  for(const i of q){const x=I.px[i]*sc+ax,y=I.py[i]*sc+ay;if(x<-5||y<-5||x>W+5||y>H+5)continue;g.beginPath();g.arc(x,y,r,0,6.2832);g.fillStyle=byP?presCol(ELEV.hyd.pmin[i]):elevCol(ELEV.z[i]);g.fill();if(r>2)g.stroke();if(txt)lab.push(x,y,i)}}
+  for(const i of q){const x=I.px[i]*sc+ax,y=I.py[i]*sc+ay;if(x<-5||y<-5||x>W+5||y>H+5)continue;g.beginPath();g.arc(x,y,r,0,6.2832);g.fillStyle=byP?presCol(PA[i]):elevCol(ELEV.z[i]);g.fill();if(r>2)g.stroke();if(txt)lab.push(x,y,i)}}
  if(lab.length){const fp=Math.max(9,(+UI.lblPx||11)-1),occ=new Set();g.font=`600 ${fp}px "Noto Sans KR",sans-serif`;g.textBaseline='middle';g.lineJoin='round';
-  for(let j=0;j<lab.length;j+=3){const x=lab[j]+r+2,y=lab[j+1],t=(byP?ELEV.hyd.pmin[lab[j+2]]:ELEV.z[lab[j+2]]).toFixed(1),w=g.measureText(t).width,k=Math.floor(x/40)+','+Math.floor(y/14);if(occ.has(k))continue;occ.add(k);
+  for(let j=0;j<lab.length;j+=3){const x=lab[j]+r+2,y=lab[j+1],t=(byP?PA[lab[j+2]]:ELEV.z[lab[j+2]]).toFixed(1),w=g.measureText(t).width,k=Math.floor(x/40)+','+Math.floor(y/14);if(occ.has(k))continue;occ.add(k);
    g.lineWidth=3;g.strokeStyle='rgba(255,255,255,.95)';g.strokeText(t,x,y);g.fillStyle='#3f3f46';g.fillText(t,x,y);if(w>40)occ.add((Math.floor(x/40)+1)+','+Math.floor(y/14))}}}
 /* 저장 · 불러오기 (IndexedDB elev / elev_prev) */
 async function elevSave(kind,file,v,cnt){let prev=null;try{prev=await IDB.get('elev')}catch(_){}
@@ -10366,7 +10375,7 @@ async function hydRead(f){let t;if(/\.zip$/i.test(f.name)){if(typeof JSZip==='un
  const ok=[];for(let i=0;i<n;i++)if(d.lng[i]>124&&d.lng[i]<132&&d.lat[i]>33&&d.lat[i]<39.5&&isFinite(d.z[i]))ok.push(i);if(!ok.length)throw new Error('결과 파일 좌표가 모두 우리나라 밖입니다.');
  const pick=a=>ok.map(i=>a[i]),remap=new Int32Array(n).fill(-1);ok.forEach((i,k)=>remap[i]=k);const L0=d.links||{},ln=(L0.id||[]).length,mp=a=>Array.from({length:ln},(_,i)=>{const j=a[i];return j>=0&&j<n?remap[j]:-1});
  return{v:1,name:f.name,base:d.base||fmtD(f.lastModified||Date.now()),crs:d.crs||'',at:Date.now(),lng:pick(d.lng),lat:pick(d.lat),z:pick(d.z),
-  hyd:{name:d.name||f.name,base:d.base||'',calc:d.calc||'',neg:d.neg||0,pan:hydPanOk(d.pan),blk:hydBlkOk(d.blk),lng:pick(d.lng),lat:pick(d.lat),pmin:pick(d.pmin),pavg:pick(d.pavg),pmax:pick(d.pmax),d:pick(d.d),links:{id:(L0.id||[]).map(x=>String(x??'')),a:mp(L0.a||[]),b:mp(L0.b||[]),v:L0.v||[],q:L0.q||[]}},_skip:n-ok.length}}
+  hyd:{name:d.name||f.name,base:d.base||'',calc:d.calc||'',neg:d.neg||0,pan:hydPanOk(d.pan),blk:hydBlkOk(d.blk),lng:pick(d.lng),lat:pick(d.lat),pmin:pick(d.pmin),pavg:pick(d.pavg),pmax:pick(d.pmax),...(Array.isArray(d.pnow)&&d.pnow.length===n?{pnow:pick(d.pnow),tnow:String(d.tnow||'')}:{}),nt:+d.nt||0,d:pick(d.d),links:{id:(L0.id||[]).map(x=>String(x??'')),a:mp(L0.a||[]),b:mp(L0.b||[]),v:L0.v||[],q:L0.q||[]}},_skip:n-ok.length}}
 async function hydLoad(f){const msg=$('eMsg'),t0=Date.now();msg.textContent=f.name+' 읽는 중…';
  try{const v=await hydRead(f),sk=v._skip;delete v._skip;let prev=null;try{prev=await IDB.get('elev')}catch(_){}let cnt=null;
   if(prev&&prev.z){cnt=elevDiff(prev,v);if(!confirm(`표고 기준자료를 이 결과 파일로 바꿀까요? (미리보기)\n\n· 지금 ${prev.z.length.toLocaleString()}개 → 새 파일 ${v.z.length.toLocaleString()}개\n· 추가 ${cnt.add.toLocaleString()} · 표고 변경 ${cnt.upd.toLocaleString()} · 삭제 ${cnt.del.toLocaleString()} · 그대로 ${cnt.same.toLocaleString()}\n· 수압·유속 결과도 함께 ${prev.hyd?'바뀝니다':'들어갑니다'} (관로 ${v.hyd.links.id.length.toLocaleString()}개)\n\n바꾼 뒤에도 ↩ 되돌리기로 이전 것으로 돌아갈 수 있습니다.`)){msg.textContent='교체를 취소했습니다.';return}}
@@ -10402,7 +10411,7 @@ async function elevUndo(){let p=null,cur=null;try{p=await IDB.get('elev_prev');c
 $('f5').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!/\.(inp|txt|json|zip)$/i.test(f.name)){$('eMsg').textContent=`관망해석 파일(.inp) 또는 결과 파일(.zip·.json)이 아닙니다: ${f.name}`;return}elevLoad(f)};
 $('eUndo').onclick=elevUndo;$('eHistBtn').onclick=()=>{$('eHistBox').hidden=!$('eHistBox').hidden};
 $('eForget').onclick=async()=>{if(!confirm('이 PC에 저장된 표고 기준자료(수압·유속 결과, 이전 버전 포함)를 지울까요? 지금 화면의 표고는 새로고침 전까지 그대로 남습니다.'))return;try{await IDB.del('elev');await IDB.del('elev_prev')}catch(_){}elevSavedShow(null)};
-{const c=elevCfg();if(c.show&&[...$('eShow').options].some(o=>o.value===c.show))$('eShow').value=c.show;if(c.crs)$('eCrs').value=c.crs;if(c.by==='p')$('eBy').value='p'}
+{const c=elevCfg();if(c.show&&[...$('eShow').options].some(o=>o.value===c.show))$('eShow').value=c.show;if(c.crs)$('eCrs').value=c.crs;if(c.by&&c.by!=='z'&&HYK[c.by])$('eBy').value=c.by}
 $('eShow').onchange=()=>{elevCfgSave();elevDraw();uiPanelSync()};$('eBy').onchange=()=>{elevCfgSave();elevLeg();elevDraw()};$('eCrs').onchange=elevCfgSave;
 try{elevInit()}catch(e){console.warn('표고 지도',e)}
 setTimeout(()=>{elevRestore().catch(()=>{})},450);
