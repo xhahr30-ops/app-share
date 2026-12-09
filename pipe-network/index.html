@@ -2726,7 +2726,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v69 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v70 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -8491,6 +8491,80 @@ try{const btn=gb('elvDem','mount','DEM 지반고',{tip:'DEM 파일(.img·.tif·.
  if($('gp')&&T.rib)gpRib(T.rib)}catch(e){console.warn('v68 rib',e)}
 window.__gw68={D,load,calc,apply,sample,readImg,readTif,readAsc,unzip,crsOfWkt,pickCrs,target,open};
 })()}catch(e){console.warn('v68',e)}
+/* ════ v70 🗻 DEM 지도 레이어 (2026-12-09) ════
+   v68에서 읽은 DEM(또는 레이어 창 '📂 DEM 추가')을 2D 지도에 높이별 색 + 음영(힐셰이드)으로 그린다. 배경지도 위·관망 아래.
+   레이어 창 'DEM 표고' 무리: 켜기/끄기, 투명도, 음영 켬/끔, 색 범위(최저~최고 m) 범례, 지우기. 지도에 마우스를 올리면 그 자리 DEM 표고를 상태줄에 보임.
+   DEM 좌표계가 관망과 달라도 도엽 꼭짓점 3개로 맞춘 아핀 변환으로 겹침(도엽 하나 안 오차는 수 m 이하).
+   읽은 DEM은 이 기기 IndexedDB(gw-dem70)에 보관해 새로고침 뒤에도 남음(최대 4천만 칸). window.__gw70 */
+try{(()=>{
+const G8=window.__gw68;if(!G8)return;const D=G8.D;
+const L={on:true,op:0.6,hs:true,img:null,key:'',lo:0,hi:100};try{Object.assign(L,JSON.parse(lsGet('gw-dem70')||'{}')||{})}catch(_){}
+const lSave=()=>lsSet('gw-dem70',JSON.stringify({on:L.on,op:L.op,hs:L.hs}));
+const dcrs=()=>D.crs||D.fileCrs||'';
+/* ── 색: 낮음 초록 → 노랑 → 갈색 → 흰색 ── */
+const RAMP=[[0,[56,142,60]],[0.15,[124,179,66]],[0.35,[220,206,98]],[0.55,[196,140,70]],[0.78,[141,96,64]],[1,[245,242,238]]];
+function rampC(t){t=Math.max(0,Math.min(1,t));for(let k=1;k<RAMP.length;k++)if(t<=RAMP[k][0]){const [a,ca]=RAMP[k-1],[b,cb]=RAMP[k],f=(t-a)/(b-a||1);return[ca[0]+(cb[0]-ca[0])*f,ca[1]+(cb[1]-ca[1])*f,ca[2]+(cb[2]-ca[2])*f]}return RAMP[RAMP.length-1][1]}
+function range(){const v=[];D.tiles.forEach(t=>{const st=Math.max(1,Math.floor(t.a.length/20000));for(let i=0;i<t.a.length;i+=st){const z=t.a[i];if(isFinite(z))v.push(z)}});v.sort((a,b)=>a-b);
+ return v.length?[Math.max(0,v[Math.floor(v.length*0.01)]),v[Math.floor(v.length*0.99)]]:[0,100]}
+function build(){const [lo,hi]=range();L.lo=lo;L.hi=Math.max(hi,lo+1);
+ L.img=D.tiles.map(t=>{const w=t.w,h=t.h,A=t.a,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),im=g.createImageData(w,h),P=im.data;
+  const geo=dcrs()==='4326',kx=geo?111320*Math.cos((t.uly-t.h*t.py/2)*Math.PI/180):1,ky=geo?110540:1,cx=t.px*kx,cy=t.py*ky,zf=2,az=315*Math.PI/180,al=45*Math.PI/180;
+  const Z=(r,q)=>{r=Math.max(0,Math.min(h-1,r));q=Math.max(0,Math.min(w-1,q));const z=A[r*w+q];return isFinite(z)?z:NaN};
+  for(let r=0;r<h;r++)for(let q=0;q<w;q++){const z=A[r*w+q],o=(r*w+q)*4;if(!isFinite(z)||z<=0.005){P[o+3]=0;continue}
+   let [R,Gc,B]=rampC((z-L.lo)/(L.hi-L.lo));
+   if(L.hs){let a=Z(r-1,q-1),b=Z(r-1,q),c2=Z(r-1,q+1),d=Z(r,q-1),f=Z(r,q+1),gq=Z(r+1,q-1),hh=Z(r+1,q),ii=Z(r+1,q+1);[a,b,c2,d,f,gq,hh,ii]=[a,b,c2,d,f,gq,hh,ii].map(v=>isFinite(v)?v:z);
+    const dzdx=((c2+2*f+ii)-(a+2*d+gq))/(8*cx)*zf,dzdy=((gq+2*hh+ii)-(a+2*b+c2))/(8*cy)*zf,sl=Math.atan(Math.hypot(dzdx,dzdy)),asp=Math.atan2(dzdy,-dzdx);
+    let sh=Math.cos(al)*Math.cos(sl)+Math.sin(al)*Math.sin(sl)*Math.cos(az-Math.PI/2-asp);sh=Math.max(0,Math.min(1,sh));const m=0.55+0.6*sh;R*=m;Gc*=m;B*=m}
+   P[o]=Math.min(255,R);P[o+1]=Math.min(255,Gc);P[o+2]=Math.min(255,B);P[o+3]=255}
+  g.putImageData(im,0,0);return{c,t}});
+ L.key=keyOf()}
+const keyOf=()=>D.tiles.length+'|'+(D.tiles[0]&&D.tiles[0].a.length)+'|'+D.name+'|'+L.hs+'|'+dcrs();
+/* DEM 좌표 → 관망 좌표 */
+function toModel(){const P=crs(),mc=crsCode(),dc=dcrs();if(!P||!dc)return null;if(dc===mc)return(x,y)=>[x,y];
+ return(x,y)=>{const [lo,la]=dc==='4326'?[x,y]:TMP[dc]?tmInv(x,y,TMP[dc]):[NaN,NaN];return P.fromLL(lo,la)}}
+function paint(ctx){if(!L.on||!D.tiles.length||!S.view)return;if(!L.img||L.key!==keyOf())build();const f=toModel();if(!f)return;const d=MAP.dpr;
+ const W=Math.round(MAP.W*d),H=Math.round(MAP.H*d);if(!L.off)L.off=document.createElement('canvas');const oc=L.off;if(oc.width!==W||oc.height!==H){oc.width=W;oc.height=H}const g=oc.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);g.imageSmoothingEnabled=true;let any=false;const vx0=WX(0),vx1=WX(MAP.W),vy0=WY(MAP.H),vy1=WY(0);
+ L.img.forEach(({c,t})=>{const x0=t.ulx-t.px/2,y0=t.uly+t.py/2,p0=f(x0,y0),p1=f(x0+t.w*t.px,y0),p2=f(x0,y0-t.h*t.py),p3=f(x0+t.w*t.px,y0-t.h*t.py);if(![p0,p1,p2].every(p=>isFinite(p[0])&&isFinite(p[1])))return;
+  const xs=[p0[0],p1[0],p2[0],p3[0]],ys=[p0[1],p1[1],p2[1],p3[1]];if(Math.max(...xs)<vx0||Math.min(...xs)>vx1||Math.max(...ys)<vy0||Math.min(...ys)>vy1)return;
+  const s0=[SX(p0[0]),SY(p0[1])],s1=[SX(p1[0]),SY(p1[1])],s2=[SX(p2[0]),SY(p2[1])];
+  g.setTransform(d*(s1[0]-s0[0])/t.w,d*(s1[1]-s0[1])/t.w,d*(s2[0]-s0[0])/t.h,d*(s2[1]-s0[1])/t.h,d*s0[0],d*s0[1]);g.drawImage(c,0,0);any=true});
+ if(any){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=L.op;ctx.drawImage(oc,0,0);ctx.restore()}ctx.setTransform(d,0,0,d,0,0)}
+const _dc=drawContour;drawContour=function(ctx){try{paint(ctx)}catch(e){console.warn('v70 paint',e)}return _dc.apply(this,arguments)};
+/* 마우스 자리 표고 */
+function zAt(px,py){const f=G8&&D.tiles.length&&mkFrom();if(!f)return NaN;const [x,y]=f(WX(px),WY(py));return G8.sample(x,y)}
+function mkFrom(){const P=crs(),mc=crsCode(),dc=dcrs();if(!P||!dc)return null;if(dc===mc)return(x,y)=>[x,y];return(x,y)=>{const [lo,la]=P.toLL(x,y);return dc==='4326'?[lo,la]:TMP[dc]?tmFwd(lo,la,TMP[dc]):[NaN,NaN]}}
+let tip=null;try{MAP.cv.addEventListener('mousemove',e=>{if(!L.on||!D.tiles.length||!S.view)return;const r=MAP.cv.getBoundingClientRect(),z=zAt(e.clientX-r.left,e.clientY-r.top);
+ if(!tip){tip=document.createElement('div');tip.id='g70z';tip.style.cssText='position:absolute;right:8px;bottom:8px;z-index:6;padding:2px 8px;border-radius:6px;background:rgba(15,23,42,.72);color:#fff;font-size:11px;pointer-events:none';(MAP.cv.parentNode||document.body).appendChild(tip)}
+ tip.textContent=isFinite(z)?(z>0.005?`DEM 표고 ${fmt(z,1)} m`:'DEM 0 m (바다·자료 없음)'):'DEM 범위 밖';tip.style.display=''});MAP.cv.addEventListener('mouseleave',()=>{if(tip)tip.style.display='none'})}catch(_){}
+/* ── 보관(IndexedDB) ── */
+const DB='gw-dem70';
+function idb(){return new Promise((res,rej)=>{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore('d');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+async function put(v){try{const db=await idb();await new Promise((res,rej)=>{const tx=db.transaction('d','readwrite');v?tx.objectStore('d').put(v,'dem'):tx.objectStore('d').delete('dem');tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});db.close()}catch(e){console.warn('v70 idb',e)}}
+async function get(){try{const db=await idb();const v=await new Promise((res,rej)=>{const q=db.transaction('d').objectStore('d').get('dem');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});db.close();return v}catch(e){return null}}
+let savedKey='';
+function save(){const k=D.tiles.length?D.name+'|'+D.tiles.length+'|'+D.cells:'';if(k===savedKey)return;savedKey=k;
+ if(!D.tiles.length){put(null);return}if(D.cells>4e7)return;put({name:D.name,fileCrs:D.fileCrs||'',crs:dcrs(),cells:D.cells,tiles:D.tiles.map(t=>({name:t.name,w:t.w,h:t.h,ulx:t.ulx,uly:t.uly,px:t.px,py:t.py,a:t.a,mn:t.mn,mx:t.mx,nv:t.nv}))})}
+get().then(v=>{if(!v||!v.tiles||D.tiles.length)return;Object.assign(D,{tiles:v.tiles,name:v.name,fileCrs:v.fileCrs,crs:v.crs,cells:v.cells,crsWhy:'이 기기에 보관한 DEM',rows:null,net:{}});savedKey=v.name+'|'+v.tiles.length+'|'+v.cells;try{gpLayers()}catch(_){}requestDraw()});
+/* ── 레이어 창 ── */
+async function addFiles(fs){await G8.load(fs);if(!D.tiles.length)return;L.on=true;lSave();if(S.net&&D.crs){/* 관망 범위로 확대하지 않음 */}save();gpLayers();requestDraw();
+ toast(`DEM ${D.tiles.length}장을 지도에 올렸습니다(${D.crs?'EPSG:'+D.crs:'좌표계 모름'}).`,5000)}
+const _gl=gpLayers;gpLayers=function(){const r=_gl.apply(this,arguments);try{const box=$('gpLay');if(!box)return r;
+ const bg=box.querySelector('[data-gl="bg"]'),bgTr=bg&&bg.closest('tr'),grp=bgTr&&bgTr.previousElementSibling&&bgTr.previousElementSibling.classList.contains('gl-g')?bgTr.previousElementSibling:bgTr;
+ const has=D.tiles.length>0,grad=`<i style="display:inline-block;width:42px;height:8px;vertical-align:middle;border-radius:2px;background:linear-gradient(90deg,${RAMP.map(([p,c])=>`rgb(${c.join(',')}) ${p*100}%`).join(',')})"></i>`;
+ let h=`<tr class="gl-g" data-g70="g"><td colspan="3">DEM 표고 <label class="g70b" title="DEM 파일(.zip·.img·.tif·.asc)을 지도 레이어로 추가"><input id="g70f" type="file" multiple data-accept=".zip,.img,.tif,.tiff,.asc,.txt,.prj" style="display:none">📂 ${has?'바꾸기':'DEM 추가'}</label></td></tr>`;
+ if(has){if(!L.img||L.key!==keyOf())build();h+=`<tr data-g70="r"><td><input type="checkbox" data-g70c="on" ${L.on?'checked':''} aria-label="DEM 표고"></td><td class="gl-n" title="${esc(D.name)}"><span class="gl-i">${ico('mount',12)}</span>${esc(D.name)} · ${D.tiles.length}장</td><td class="gl-e">${dcrs()?'EPSG:'+dcrs():'-'}</td></tr>
+  <tr data-g70="o"><td></td><td colspan="2" style="white-space:normal"><span style="color:var(--c-tx2)">${fmt(L.lo,0)}</span> ${grad} <span style="color:var(--c-tx2)">${fmt(L.hi,0)} m</span>
+   <label style="margin-left:6px">투명도 <input type="range" data-g70c="op" min="10" max="100" step="5" value="${Math.round(L.op*100)}" style="width:64px;vertical-align:middle"></label>
+   <label style="margin-left:4px"><input type="checkbox" data-g70c="hs" ${L.hs?'checked':''}> 음영</label> <button type="button" data-g70c="del" title="DEM 레이어 지우기" style="margin-left:4px;color:#dc2626">✕</button></td></tr>`}
+ const tmp=document.createElement('tbody');tmp.innerHTML=h;const rows=[...tmp.children];if(grp)rows.forEach(x=>grp.parentNode.insertBefore(x,grp));else rows.forEach(x=>box.appendChild(x));
+ const f=$('g70f');if(f)f.onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)await addFiles(fs)};
+ box.querySelectorAll('[data-g70c]').forEach(c=>{const k=c.dataset.g70c;if(k==='op')c.oninput=()=>{L.op=+c.value/100;lSave();requestDraw()};else if(k==='del')c.onclick=()=>{if(!confirm('DEM 레이어를 지울까요? (이 기기 보관본도 지웁니다)'))return;D.tiles=[];D.rows=null;D.name='';L.img=null;save();gpLayers();requestDraw()};
+  else c.onchange=()=>{if(k==='on')L.on=c.checked;if(k==='hs'){L.hs=c.checked;L.img=null}lSave();if(k==='on'&&tip)tip.style.display='none';requestDraw()}})}catch(e){console.warn('v70 gl',e)}return r};
+try{const st=document.createElement('style');st.textContent='.g70b{margin-left:6px;cursor:pointer;font-weight:600;color:var(--c-ac,#4f46e5)}';document.head.appendChild(st)}catch(_){}
+/* v68에서 DEM을 새로 읽으면 레이어 창·보관 갱신 */
+let lastK='';setInterval(()=>{const k=D.tiles.length+'|'+D.name+'|'+D.cells;if(k!==lastK){const first=lastK!=='';lastK=k;if(first){if(D.tiles.length){L.on=true;lSave()}save();try{gpLayers()}catch(_){}requestDraw()}}},1000);
+window.__gw70={L,build,paint,zAt,save,get,addFiles};
+})()}catch(e){console.warn('v70',e)}
 AITOOLS.push(...TOOL_AI);Object.assign(TOOLLAB,TOOL_LAB);
 window.__gw={T,winOpen,gpSet,rbAct,run,refresh,AI,AITOOLS,cxSend,draw,fastDraw,fitView,midOf,S,MAP,ED,MS,edClick,setMode,setDual,hit,get SX(){return SX},get SY(){return SY}};
 </script>
