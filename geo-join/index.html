@@ -819,6 +819,7 @@ td .rt{width:auto;padding:5px 10px;font-size:12px}
 #selCard .selr button:hover{background:#ecfeff;border-color:#67e8f9}#selCard .selr button.on{background:#0891b2;border-color:#0891b2;color:#fff}#selCard .selr button.ok{background:#0e7490;border-color:#0e7490;color:#fff}
 #selCard .selr button:disabled{opacity:.45;cursor:default}#selCard .seldw{background:#fef9c3;border:1px solid #facc15;border-radius:8px;padding:5px 6px}#selCard .seldw>span{flex:1 1 100%;font-size:12.5px;color:#713f12}#selCard .selr button.selx{color:#b91c1c}
 #selCard .selsg{display:inline-flex}#selCard .selsg button:first-child{border-radius:7px 0 0 7px}#selCard .selsg button:last-child{border-radius:0 7px 7px 0;margin-left:-1px}#selCard .selsg button[data-s="sub"].on{background:#dc2626;border-color:#dc2626}
+#selCard .selk3 button+button{margin-left:-1px;border-radius:0}#selCard .selk3 button:last-child{border-radius:0 7px 7px 0}#selCard .selkl{font-size:12px;color:#334155;margin-right:2px}html.dark #selCard .selkl{color:#cbd5e1}
 #selCard .selo label{font-size:12px;color:#334155;display:inline-flex;align-items:center;gap:3px;margin-right:6px}
 #selCard .selhint{margin:4px 0 0;font-size:11.5px;color:#64748b}#selCard .selsum{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
 #selCard .selt{background:#ecfeff;border:1px solid #a5f3fc;border-radius:10px;padding:0 7px;font-size:11.5px;white-space:nowrap}
@@ -10435,10 +10436,15 @@ function mgCust(){const pts=[];let tot=0,noXY=0,noQ=0;if(!out.length)return{pts,
  return{pts,tot,noXY,noQ,n:out.length,qk:K.q||''}}
 const mgTs=t=>{const d=new Date(t),z=v=>String(v).padStart(2,'0');return `${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`};
 /* 고른 관로(정보창 하나 · ☑ 관로 선택 여러 개) → 모델에 없으면 새로 넣고, 있으면 관경만 맞춤 */
-function mgSelPipes(fis){const L=[];let skip=0;for(const fi of fis){const f=PIPE.feats&&PIPE.feats[fi];if(!f){skip++;continue}const P=f.properties||{};if(P._폐관){skip++;continue}
+function mgSelPipes(fis,p2s){const L=[];let skip=0;for(const fi of fis){const f=PIPE.feats&&PIPE.feats[fi];if(!f){skip++;continue}const P=f.properties||{};if(P._폐관){skip++;continue}
   const a=attrOf(f),g=mgCoords(f);if(g.length<2){skip++;continue}
   L.push({r:'sel'+fi,t:'add',sel:1,k:String(a.id||'').trim(),tmp:String(P._임시번호||''),dia:a.dia||null,mat:a.mat&&a.mat!=='미상'?a.mat:'',mr:String(a.matRaw||''),yr:a.year||null,g})}
- return{L,cnt:{sel:L.length,skip}}}
+ /* 🟣 최근 관로(②-1b): 관리번호 체계가 달라(숫자·겹침) 모델 표시는 'N'+관리번호, 같은 번호가 여럿이면 뒤에 -순번 → 다시 보내면 같은 관로로 알아봄 */
+ let p2=0;const Q=selP2Live();if(Q&&p2s&&p2s.length){if(!Q.idN){Q.idN=new Map();Q.feats.forEach(f=>{const id=p2Attr(f).id;if(id)Q.idN.set(id,(Q.idN.get(id)||0)+1)})}
+  for(const i of p2s){const f=Q.feats[i];if(!f){skip++;continue}const a=p2Attr(f),g=mgCoords(f);if(g.length<2){skip++;continue}
+   const tg='N'+(a.id?(Q.idN.get(a.id)>1?a.id+'-'+i:a.id):'i'+i);
+   L.push({r:'p2'+i,t:'add',sel:1,k:'',tmp:tg,dia:a.dia||null,mat:a.mat&&a.mat!=='미상'?a.mat:'',mr:'',yr:a.year||null,g});p2++}}
+ return{L,cnt:{sel:L.length,skip,p2}}}
 /* 2026-12-07 C안: 소블록 경계·유량계구역 경계·소블록 현황도 물길해석으로 (+ 자동 보내기 · 직원 기기도 공유로 받은 자료로 저절로)
    경계 = 경위도 고리(소수 6자리)·이름만. 현황 = 소블록별 수용가 수·대수용가 수·부과량 월평균 합계 + 유수율 시트 최근 달 공급량·부과량·유수율·야간최소. 고객 정보 없음 */
 const mgR6=v=>Math.round(v*1e6)/1e6;
@@ -10456,11 +10462,11 @@ async function mgStat(){const R=new Map(),g=n=>{let o=R.get(n);if(!o)R.set(n,o={
  const r1=v=>v==null||!isFinite(v)?null:Math.round(v*10)/10,rows=[...R.values()].filter(x=>x.c||x.r!=null||x.s!=null).sort((a,b)=>a.n.localeCompare(b.n,'ko',{numeric:true}))
   .map(x=>[x.n,x.c,x.big,r1(x.q),x.y?`${x.y}-${String(x.m).padStart(2,'0')}`:'',r1(x.s),r1(x.b),r1(x.r),r1(x.mn)]);
  return{f:['소블록','수용가','대수용가','부과량 월평균 합계(㎥/월)','유수율 자료 달','공급량(㎥/일)','부과량(㎥/일)','유수율(%)','야간최소(㎥/h)'],rows,nc,nn,ym,bq:clBigQ(),basis:clKeys().q||''}}
-async function mgOpen(opt){const fis=opt&&Array.isArray(opt.fis)?opt.fis:null;try{await pedLoad()}catch(_){}const P=fis?mgSelPipes(fis):mgPipes(),C=mgCust(),c=P.cnt;MGC.P=P;MGC.C=C;
+async function mgOpen(opt){const fis=opt&&Array.isArray(opt.fis)?opt.fis:null;try{await pedLoad()}catch(_){}const P=fis?mgSelPipes(fis,opt.p2):mgPipes(),C=mgCust(),c=P.cnt;MGC.P=P;MGC.C=C;
  $('mgPL').textContent=fis?'☑ 고른 관로':'🛠 고친 관로';$('mgT').textContent=fis?'🌊 고른 관로 물길해석으로 보내기':'🌊 물길해석으로 보내기';
  const parts=[c.mod?`관경·재질 등 ${c.mod}`:'',c.del?`폐관 ${c.del}`:'',c.geo?`모양만 ${c.geo}`:'',c.add?`추가 ${c.add}`:'',c.split?`나눔 ${c.split}`:''].filter(Boolean);
  $('mgPN').textContent=P.L.length?`${P.L.length.toLocaleString()}건`:'없음';
- $('mgPD').innerHTML=!PIPE.feats||!PIPE.feats.length?'②-1 상수관로가 없습니다.':fis?(P.L.length?'물길해석 모델에 이 관리번호 관로가 없으면 끝점을 가까운 절점·관로(기본 3m)에 붙여 새로 넣고, 이미 있으면 관경만 맞춥니다. 고른 관로끼리 이어져 있으면 줄줄이 이어 넣습니다.'+(c.skip?`<br><span class="c-am">폐관·모양 없는 관로 ${c.skip}건은 빠집니다.</span>`:''):'고른 관로가 없습니다.'):P.L.length?esc(parts.join(' · '))+(c.orph?`<br><span class="c-am">⚠ 기준자료에서 짝을 못 찾은 수정 ${c.orph}건은 빠집니다.</span>`:'')+(c.noid?`<br><span class="c-am">관리번호 없는 관로 수정 ${c.noid}건은 빠집니다.</span>`:''):'🛠 편집으로 고친 관로가 없습니다.'+(c.same?` (되돌린 것 ${c.same}건은 기준자료와 같아 뺐습니다)`:'');
+ $('mgPD').innerHTML=!PIPE.feats||!PIPE.feats.length?'②-1 상수관로가 없습니다.':fis?(P.L.length?'물길해석 모델에 이 관리번호 관로가 없으면 끝점을 가까운 절점·관로(기본 3m)에 붙여 새로 넣고, 이미 있으면 관경만 맞춥니다. 고른 관로끼리 이어져 있으면 줄줄이 이어 넣습니다.'+(c.p2?`<br>🟣 최근 관로 ${c.p2.toLocaleString()}건은 관리번호 앞에 N을 붙여 넣습니다(다시 보내면 같은 관로로 알아봄).`:'')+(c.skip?`<br><span class="c-am">폐관·모양 없는 관로 ${c.skip}건은 빠집니다.</span>`:''):'고른 관로가 없습니다.'):P.L.length?esc(parts.join(' · '))+(c.orph?`<br><span class="c-am">⚠ 기준자료에서 짝을 못 찾은 수정 ${c.orph}건은 빠집니다.</span>`:'')+(c.noid?`<br><span class="c-am">관리번호 없는 관로 수정 ${c.noid}건은 빠집니다.</span>`:''):'🛠 편집으로 고친 관로가 없습니다.'+(c.same?` (되돌린 것 ${c.same}건은 기준자료와 같아 뺐습니다)`:'');
  $('mgP').checked=!!P.L.length;$('mgP').disabled=!P.L.length;
  $('mgCN').textContent=C.pts.length?`${C.pts.length.toLocaleString()}곳 · 월평균 합계 ${Math.round(C.tot).toLocaleString()} ㎥/월`:'없음';
  $('mgCD').innerHTML=!C.n?'① 주소(부과량) 자료가 없습니다.':!C.qk?'수용가 자료에 월평균(㎥) 칸이 없습니다. 부과량 엑셀로 다시 변환하세요.':`위치를 찾은 수용가의 '${esc(C.qk)}' 값(최근 6개월 평균, ㎥/월)을 보냅니다.`+(C.noXY?` 위치 못 찾음 ${C.noXY.toLocaleString()}곳`:'')+(C.noQ?` · 부과량 없음 ${C.noQ.toLocaleString()}곳`:'')+(C.noXY||C.noQ?'은 빠집니다.':'');
@@ -23054,31 +23060,65 @@ try{rpInit()}catch(e){console.warn('교체 완료',e)}
    - 그려서 고르기: 네모·다각형·손 그리기·지금 화면 (➕ 더하기 / ➖ 빼기 모드)
    - 고른 관로: 하늘색 테두리(관로 층 바로 아래, 화면 둘레만) → ✏ 속성 한꺼번에 · ✅ 교체 완료 · ⬚ 개략공사비·SHP · 📊 엑셀
    - 보이는(켜진) 관로 층만 고름. 폐관·빈 자리는 빼고, 선택은 저장하지 않음(새로 고치면 지워짐). 관로 번호(fi)로 기억 → 기준자료를 다시 올리면 지움 */
-const SEL={fi:new Set(),src:null,tap:false,mode:'add',part:true,svc:true,hist:[],rg:[],rgH:[],L:null,cv:null,ev:0,key:'',drawing:false,box:null,boxAt:0,open:false,fold:false,el:null};
-function selOk(){if(SEL.src&&SEL.src!==PIPE.raw){SEL.fi.clear();SEL.hist=[];SEL.rg=[];SEL.rgH=[]}SEL.src=PIPE.raw;
+const SEL={fi:new Set(),p2:new Set(),p2src:null,kind:'all',src:null,tap:false,mode:'add',part:true,svc:true,hist:[],rg:[],rgH:[],L:null,cv:null,ev:0,key:'',drawing:false,box:null,boxAt:0,open:false,fold:false,el:null};
+function selOk(){if(SEL.src&&SEL.src!==PIPE.raw){SEL.fi.clear();SEL.p2.clear();SEL.hist=[];SEL.rg=[];SEL.rgH=[]}SEL.src=PIPE.raw;
+ {const Q=selP2(),v=Q&&Q.v||null;if(SEL.p2src!==v){SEL.p2.clear();SEL.p2src=v}if(Q)for(const i of SEL.p2)if(!Q.feats[i])SEL.p2.delete(i)}
  for(const fi of SEL.fi){const f=PIPE.feats[fi];if(!f||!f.properties||f.properties._빈||f.properties._폐관)SEL.fi.delete(fi)}return SEL.fi}
 function selFeats(){selOk();return [...SEL.fi].sort((a,b)=>a-b).map(fi=>({fi,f:PIPE.feats[fi]}))}
-function selPush(){SEL.rgH.push(SEL.rg.slice());if(SEL.rgH.length>20)SEL.rgH.shift();SEL.hist.push([...SEL.fi]);if(SEL.hist.length>20)SEL.hist.shift()}
+function selPush(){SEL.rgH.push(SEL.rg.slice());if(SEL.rgH.length>20)SEL.rgH.shift();{const h=[...SEL.fi];h.p2=[...SEL.p2];SEL.hist.push(h)}if(SEL.hist.length>20)SEL.hist.shift()}
 /* 관로 층이 켜져 있고 숨김 분류가 아닌 관로만 고를 수 있음 */
 function selCan(f){if(!f||!f.properties||f.properties._빈||f.properties._폐관||!f.geometry)return false;if(typeof pcHid==='function'&&pcHid(f))return false;
  const onM=!!(PIPE.layer&&map.hasLayer(PIPE.layer)),onS=!!(PIPE.layerS&&map.hasLayer(PIPE.layerS)),svc=attrOf(f).use==='급수관';if(svc&&!SEL.svc)return false;return svc?onS:onM}
+/* ── 2026-12-09 B안: 고를 종류(전체·🏭 공업관로·🆕 신설관로) + 🟣 최근 관로(②-1b 별도 관리)도 고르기 → 🌊 물길해석으로 ──
+   🆕 신설관로 = 최근 관로 중 기존 관로(②-1)에 없는 자리(🔍 비교 기준). 최근 관로 중 기존 관로와 같은 자리는 겹쳐 보내지 않게 그 자리 기존 관로를 고름
+   '전체'는 예전처럼 기존 관로만(최근 관로는 🏭·🆕를 골랐을 때만) */
+const SEL_KIND={all:'전체',ind:'🏭 공업관로',new:'🆕 신설관로'};
+function selP2(){try{return typeof P2!=='undefined'?P2:null}catch(_){return null}}
+function selP2Live(){const Q=selP2();return Q&&Q.v&&Q.feats&&Q.feats.length?Q:null}
+const selKindPipe=f=>SEL.kind==='all'||(SEL.kind==='ind'&&attrOf(f).use==='공업관');
+function selP2Can(i,Q){if(!Q||!Q.on)return false;const f=Q.feats[i];if(!f||!f.geometry)return false;const P=f.properties||{};if(P._빈||P._폐관)return false;
+ const ind=p2IsInd(f);if(ind&&Q.ind===false)return false;const nw=!!(Q.diff&&Q.diff.nw.has(i));return SEL.kind==='ind'?ind:SEL.kind==='new'?nw:false}
+/* 같은 자리 기존 관로: 가운데 점에서 가장 가까운 기존 관로(비교 기준 거리의 2배 안) */
+function selP2Twin(f,Q){const m=sxMid(f.geometry);if(!m||!PIPE.segs)return -1;const r=nearestPipe(m[0],m[1],Math.max(3,(Q.diff&&Q.diff.tol||Q.tol||3)*2));return r?r.fi:-1}
+async function selP2Ready(){const Q=selP2Live();if(!Q||!Q.on||Q.diff||!PIPE.feats||!PIPE.feats.length)return;try{phToast('🔍 최근 관로를 기존 관로와 비교하는 중…',{ms:2500})}catch(_){}
+ /* 넣자마자 저절로 비교 중이면 끝날 때까지 기다림(최대 2분) */
+ for(let k=0;k<1200&&Q.busy;k++)await sleep(100);if(!Q.diff)try{await p2Compare(true)}catch(_){}}
+/* 범위(R, 없으면 지도 전체)에서 고를 종류에 맞는 관로: {fi 기존, p2 최근, tw 같은 자리라 기존으로 바꾼 수} */
+async function selCollect(R){await selP2Ready();const Q=selP2Live(),fi=new Set(),p2=new Set();let tw=0;
+ const inR=g=>{if(!R)return true;const ps=lineParts(g);if(!ps.some(p=>p.length>1))return false;return SEL.part?axPipeHit(g,R):ps.every(p=>p.every(c=>c[0]>=R.bb[0]&&c[0]<=R.bb[2]&&c[1]>=R.bb[1]&&c[1]<=R.bb[3]&&axPip(R.ring,c[0],c[1])))};
+ if(SEL.kind!=='new'&&PIPE.feats)PIPE.feats.forEach((f,i)=>{if(selCan(f)&&selKindPipe(f)&&inR(f.geometry))fi.add(i)});
+ if(Q&&Q.on)Q.feats.forEach((f,i)=>{if(!selP2Can(i,Q)||!inR(f.geometry))return;if(Q.diff&&Q.diff.nw.has(i)){p2.add(i);return}
+  const t=selP2Twin(f,Q);if(t>=0){if(!fi.has(t)){fi.add(t);tw++}}else p2.add(i)});
+ return{fi,p2,tw,Q}}
+function selKindMsg(){const Q=selP2Live();if(SEL.kind==='new'&&!Q)return '🆕 신설관로는 ②-1b 최근 관로(별도 관리)를 넣어야 고를 수 있습니다.';
+ if(SEL.kind!=='all'&&Q&&!Q.on)return '레이어 창에서 최근 관로(별도 관리)를 켜야 최근 관로도 골라집니다.';return ''}
+async function selKindAll(){if(SEL.kind==='all')return;const t0=performance.now(),r=await selCollect(null);selOk();selPush();let n=0;
+ r.fi.forEach(i=>{if(!SEL.fi.has(i)){SEL.fi.add(i);n++}});r.p2.forEach(i=>{if(!SEL.p2.has(i)){SEL.p2.add(i);n++}});
+ const w=selKindMsg();selChanged(`🎯 ${SEL_KIND[SEL.kind]} 전부: ${n.toLocaleString()}개 더함${r.tw?` (최근 관로와 같은 자리 기존 관로 ${r.tw.toLocaleString()}개 포함)`:''} · 선택 ${(SEL.fi.size+SEL.p2.size).toLocaleString()}개 (${Math.round(performance.now()-t0)}ms)${w?' · '+w:''}`);
+ if(n){const fs=[...r.fi].map(i=>PIPE.feats[i]).concat([...r.p2].map(i=>r.Q.feats[i])).filter(Boolean);if(fs.length)rpFit(fs)}}
+function selToggleP2(i,force){selOk();selPush();const had=SEL.p2.has(i),add=force?force>0:!had;if(add)SEL.p2.add(i);else SEL.p2.delete(i);
+ const a=p2Attr(selP2().feats[i]);selChanged(`${add?'➕':'➖'} 🟣 최근 관로 ${a.id||''} ${add?(had?'(이미 선택)':'더함'):'뺌'} · 선택 ${(SEL.fi.size+SEL.p2.size).toLocaleString()}개`)}
 function selChanged(msg){SEL.open=true;selDraw(true);selCardShow();try{selChip()}catch(_){}if(msg)try{phToast(msg,{ms:1800})}catch(_){}}
 /* 한 관로 더하기·빼기 (force: 1 더하기, -1 빼기, 없으면 바꾸기) */
 function selToggle(fi,force){selOk();selPush();const had=SEL.fi.has(fi),add=force?force>0:!had;if(add)SEL.fi.add(fi);else SEL.fi.delete(fi);
- const a=attrOf(PIPE.feats[fi]);selChanged(`${add?'➕':'➖'} ${a.id||'관로'} ${add?(had?'(이미 선택)':'더함'):'뺌'} · 선택 ${SEL.fi.size.toLocaleString()}개`)}
+ const a=attrOf(PIPE.feats[fi]);selChanged(`${add?'➕':'➖'} ${a.id||'관로'} ${add?(had?'(이미 선택)':'더함'):'뺌'} · 선택 ${(SEL.fi.size+SEL.p2.size).toLocaleString()}개`)}
 /* 범위(ring=[[경도,위도]...])로 더하기·빼기 */
-function selByRing(ring,how,sub){const R=(()=>{let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;ring.forEach(c=>{if(c[0]<x0)x0=c[0];if(c[0]>x1)x1=c[0];if(c[1]<y0)y0=c[1];if(c[1]>y1)y1=c[1]});return{t:'poly',ring,bb:[x0,y0,x1,y1]}})();
- const t0=performance.now(),hit=[];
- PIPE.feats.forEach((f,fi)=>{if(!selCan(f))return;const ps=lineParts(f.geometry);if(!ps.some(p=>p.length>1))return;
-  if(SEL.part?axPipeHit(f.geometry,R):ps.every(p=>p.every(c=>c[0]>=R.bb[0]&&c[0]<=R.bb[2]&&c[1]>=R.bb[1]&&c[1]<=R.bb[3]&&axPip(ring,c[0],c[1]))))hit.push(fi)});
- selOk();selPush();SEL.rg.push({ring,bb:R.bb,sub:!!sub});let n=0;hit.forEach(fi=>{if(sub){if(SEL.fi.delete(fi))n++}else if(!SEL.fi.has(fi)){SEL.fi.add(fi);n++}});
- selChanged(`${sub?'➖':'➕'} ${how}: 관로 ${n.toLocaleString()}개 ${sub?'뺌':'더함'}${hit.length>n?` (이미 ${sub?'없던':'고른'} ${(hit.length-n).toLocaleString()}개)`:''} · 선택 ${SEL.fi.size.toLocaleString()}개 (${Math.round(performance.now()-t0)}ms)`);return n}
+async function selByRing(ring,how,sub){let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;ring.forEach(c=>{if(c[0]<x0)x0=c[0];if(c[0]>x1)x1=c[0];if(c[1]<y0)y0=c[1];if(c[1]>y1)y1=c[1]});const R={t:'poly',ring,bb:[x0,y0,x1,y1]};
+ const t0=performance.now(),r=await selCollect(R);
+ selOk();selPush();SEL.rg.push({ring,bb:R.bb,sub:!!sub});let n=0;const hn=r.fi.size+r.p2.size;
+ r.fi.forEach(fi=>{if(sub){if(SEL.fi.delete(fi))n++}else if(!SEL.fi.has(fi)){SEL.fi.add(fi);n++}});r.p2.forEach(i=>{if(sub){if(SEL.p2.delete(i))n++}else if(!SEL.p2.has(i)){SEL.p2.add(i);n++}});
+ const kd=SEL.kind!=='all'?SEL_KIND[SEL.kind]+' ':'',w=selKindMsg();
+ selChanged(`${sub?'➖':'➕'} ${how}: ${kd}관로 ${n.toLocaleString()}개 ${sub?'뺌':'더함'}${hn>n?` (이미 ${sub?'없던':'고른'} ${(hn-n).toLocaleString()}개)`:''} · 선택 ${(SEL.fi.size+SEL.p2.size).toLocaleString()}개 (${Math.round(performance.now()-t0)}ms)${w&&!hn?' · '+w:''}`);return n}
 /* 지도 누르기: Shift+클릭 또는 ☝ 눌러 고르기 켜짐 → 정보창 대신 더하기·빼기. 처리했으면 true */
 function selMapTap(e){const oe=e&&e.originalEvent;if(!map||!PIPE.feats||!PIPE.feats.length)return false;if(!(oe&&oe.shiftKey)&&!SEL.tap)return false;
  if(Date.now()-SEL.boxAt<500){setTimeout(()=>map.closePopup(),0);return true}/* Shift+끌기 네모가 끝나며 생긴 클릭 */
+ const fc=oe&&(oe.ctrlKey||oe.altKey||oe.metaKey)?-1:(SEL.tap&&!(oe&&oe.shiftKey)?(SEL.mode==='sub'?-1:0):0);
+ {const Q=selP2Live();if(Q&&Q.on&&typeof p2HitAt==='function'){const i=p2HitAt(e.latlng);if(i>=0&&selP2Can(i,Q)){const tw=Q.diff&&Q.diff.nw.has(i)?-1:selP2Twin(Q.feats[i],Q);
+   setTimeout(()=>map.closePopup(),0);if(tw>=0)selToggle(tw,fc);else selToggleP2(i,fc);return true}}}
  const f=typeof pipeHitAt==='function'?pipeHitAt(e.latlng):null,fi=f?PIPE.feats.indexOf(f):-1;
+ if(fi>=0&&selCan(f)&&!selKindPipe(f)){setTimeout(()=>map.closePopup(),0);try{phToast(`고를 종류가 ${SEL_KIND[SEL.kind]}라 이 관로는 안 골라집니다. 선택 창 '고를 종류'를 전체로 바꾸세요.`,{ms:2400})}catch(_){}return true}
  if(fi<0||!selCan(f)){if(SEL.tap){setTimeout(()=>map.closePopup(),0);try{phToast('누른 자리 가까이 고를 수 있는 관로가 없습니다.',{ms:1500})}catch(_){}return true}return false}
- setTimeout(()=>map.closePopup(),0);selToggle(fi,oe&&(oe.ctrlKey||oe.altKey||oe.metaKey)?-1:(SEL.tap&&!(oe&&oe.shiftKey)?(SEL.mode==='sub'?-1:0):0));return true}
+ setTimeout(()=>map.closePopup(),0);selToggle(fi,fc);return true}
 /* 🛠 편집 › 관로 › 선택 도구에서도 Shift+클릭 (container point) */
 function selTapCp(cp){const f=typeof pipeHitAt==='function'?pipeHitAt(map.containerPointToLatLng(cp)):null,fi=f?PIPE.feats.indexOf(f):-1;if(fi<0||!selCan(f))return false;selToggle(fi);return true}
 
@@ -23086,11 +23126,15 @@ function selTapCp(cp){const f=typeof pipeHitAt==='function'?pipeHitAt(map.contai
 function selPane(){if(!map.getPane('selPane')){const p=map.createPane('selPane');p.style.zIndex=389;p.style.pointerEvents='none'}if(!SEL.cv)SEL.cv=L.canvas({pane:'selPane',padding:.3});return SEL.cv}
 function selDraw(force){if(!map||!PIPE.feats)return;if(!SEL.ev){SEL.ev=1;map.on('moveend zoomend',()=>{try{selDraw()}catch(_){}})}
  const z=map.getZoom(),B=map.getBounds().pad(.5);selOk();
- const key=[SEL.fi.size,[...SEL.fi].slice(-3).join(','),(typeof PED!=='undefined'&&PED.at)||0,z,B.toBBoxString()].join('|');if(!force&&key===SEL.key)return;SEL.key=key;
- const cv=selPane();if(!SEL.L)SEL.L=L.layerGroup().addTo(map);SEL.L.clearLayers();if(!SEL.fi.size)return;
+ const key=[SEL.fi.size,SEL.p2.size,[...SEL.p2].slice(-2).join(','),[...SEL.fi].slice(-3).join(','),(typeof PED!=='undefined'&&PED.at)||0,z,B.toBBoxString()].join('|');if(!force&&key===SEL.key)return;SEL.key=key;
+ const cv=selPane();if(!SEL.L)SEL.L=L.layerGroup().addTo(map);SEL.L.clearLayers();if(!SEL.fi.size&&!SEL.p2.size)return;
  const w=B.getWest(),e=B.getEast(),s=B.getSouth(),n=B.getNorth(),wt=Math.max(3,Math.min(9,z-9));
  for(const fi of SEL.fi){const f=PIPE.feats[fi];if(!f)continue;const b=rpBox(f);if(b[2]<w||b[0]>e||b[3]<s||b[1]>n)continue;
-  const ls=lineParts(f.geometry).map(q=>q.map(c=>[c[1],c[0]]));if(ls.length)L.polyline(ls,{renderer:cv,color:'#06b6d4',weight:wt+4,opacity:.8,lineCap:'round',interactive:false}).addTo(SEL.L)}}
+  const ls=lineParts(f.geometry).map(q=>q.map(c=>[c[1],c[0]]));if(ls.length)L.polyline(ls,{renderer:cv,color:'#06b6d4',weight:wt+4,opacity:.8,lineCap:'round',interactive:false}).addTo(SEL.L)}
+ /* 최근 관로는 그 층(392)이 관로 위라 테두리를 같은 층 위로 — 굵게 */
+ const Q=selP2Live();if(Q&&SEL.p2.size){const ls=[];for(const i of SEL.p2){const b=Q.bb[i];if(!b||b[2]<w||b[0]>e||b[3]<s||b[1]>n)continue;ls.push(...lineParts(Q.feats[i].geometry).map(q=>q.map(c=>[c[1],c[0]])))}
+  if(ls.length){if(!map.getPane('selPane2')){const p=map.createPane('selPane2');p.style.zIndex=393;p.style.pointerEvents='none'}if(!SEL.cv2)SEL.cv2=L.canvas({pane:'selPane2',padding:.3});
+   L.polyline(ls,{renderer:SEL.cv2,color:'#06b6d4',weight:wt+3,opacity:.55,lineCap:'round',interactive:false}).addTo(SEL.L)}}}
 {const o=renderPipes;renderPipes=function(){const r=o.apply(this,arguments);try{selDraw(true)}catch(_){}return r}}
 
 /* ── 그려서 고르기: 네모·다각형·손 그리기 (⬚ 개략공사비 그리기와 같은 덮개) ── */
@@ -23144,7 +23188,10 @@ function selBoxInit(){if(!map||SEL.boxOn)return;SEL.boxOn=1;try{map.boxZoom.disa
 
 /* ── 집계 ── */
 function selStats(){const L0={n:0,L:0,use:new Map(),dia:new Map(),mat:new Map()};
- selFeats().forEach(({f})=>{const a=attrOf(f),l=f._len||0;L0.n++;L0.L+=l;const add=(m,k)=>{const o=m.get(k)||{n:0,L:0};o.n++;o.L+=l;m.set(k,o)};add(L0.use,a.use||'미상');add(L0.dia,a.dia!=null?a.dia:'미상');add(L0.mat,a.mat||'미상')});return L0}
+ selFeats().forEach(({f})=>{const a=attrOf(f),l=f._len||0;L0.n++;L0.L+=l;const add=(m,k)=>{const o=m.get(k)||{n:0,L:0};o.n++;o.L+=l;m.set(k,o)};add(L0.use,a.use||'미상');add(L0.dia,a.dia!=null?a.dia:'미상');add(L0.mat,a.mat||'미상')});
+ L0.p2=0;L0.p2L=0;const Q=selP2Live();if(Q)for(const i of SEL.p2){const f=Q.feats[i];if(!f)continue;const a=p2Attr(f),l=a.len!=null?a.len:p2Len(f);L0.n++;L0.L+=l;L0.p2++;L0.p2L+=l;
+  const add=(m,k)=>{const o=m.get(k)||{n:0,L:0};o.n++;o.L+=l;m.set(k,o)};add(L0.use,a.use||'미상');add(L0.dia,a.dia!=null?a.dia:'미상');add(L0.mat,a.mat||'미상')}
+ return L0}
 const selKm=v=>(v/1000).toFixed(v<10000?2:1)+'km';
 
 /* ── 선택 카드 (지도 위, 아래쪽) ── */
@@ -23159,17 +23206,20 @@ function selCardShow(){if(!map)return;const d=selCardEl();if(!SEL.open){d.hidden
  let h=`<div class="selh"><b>☑ 관로 선택</b><span class="seln">${S.n?`<b>${n(S.n)}</b>개 · ${selKm(S.L)}`:'고른 관로 없음'}</span><span class="selhb"><button type="button" data-s="fold" aria-label="${SEL.fold?'펼치기':'접기'}">${SEL.fold?'▴':'▾'}</button><button type="button" data-s="close" aria-label="닫기">✕</button></span></div>`;
  if(!SEL.fold){
   h+=`<div class="selr"><button type="button" data-s="tap" class="${SEL.tap?'on':''}" title="켜면 지도에서 관로를 그냥 눌러도 더하기·빼기 (정보창 대신)">☝ 눌러 고르기${SEL.tap?' 켜짐':''}</button><span class="selsg"><button type="button" data-s="add" class="${on('mode','add')}">➕ 더하기</button><button type="button" data-s="sub" class="${on('mode','sub')}">➖ 빼기</button></span></div>
+  <div class="selr selk"><span class="selkl">고를 종류</span><span class="selsg selk3">${Object.keys(SEL_KIND).map(k=>`<button type="button" data-s="k:${k}" class="${SEL.kind===k?'on':''}">${SEL_KIND[k]}</button>`).join('')}</span>${SEL.kind!=='all'?`<button type="button" data-s="kAll" title="지도 전체에서 이 종류 관로를 모두 고릅니다">🎯 ${SEL_KIND[SEL.kind]} 전부</button>`:''}</div>
+  ${SEL.kind!=='all'?`<p class="selhint">${SEL.kind==='ind'?'🏭 용도가 공업관로인 관로':'🆕 최근 관로(②-1b) 중 기존 관로(②-1)에 없는 자리의 관로'}만 골라집니다 — 아래 네모·다각형·지금 화면으로 그린 범위 안에서도 이 종류만.${selKindMsg()?' <b class="c-am">'+esc(selKindMsg())+'</b>':''}</p>`:''}
   <div class="selr"><button type="button" data-s="rect">⬚ 네모</button><button type="button" data-s="poly">⬠ 다각형</button><button type="button" data-s="free">✍ 손 그리기</button><button type="button" data-s="view">🗺 지금 화면</button></div>
   <div class="selr selo"><label><input type="checkbox" id="selPart"${SEL.part?' checked':''}> 범위에 걸친 관로도</label><label><input type="checkbox" id="selSvc"${SEL.svc?' checked':''}> 급수관 포함</label></div>
   ${SEL.drawing&&SEL.drawMode==='poly'?`<div class="selr seldw"><span>⬠ 다각형 그리는 중 · 꼭짓점 <b>${SEL.drawN||0}</b>개 — ${(SEL.drawN||0)>=3?'<b>✓ 완성</b>을 눌러야 관로가 골라집니다':'꼭짓점을 3개 이상 찍으세요'}</span><button type="button" data-s="dwOk" class="ok"${(SEL.drawN||0)>=3?'':' disabled'}>✓ 완성</button><button type="button" data-s="dwBack"${SEL.drawN?'':' disabled'}>↶ 점 빼기</button><button type="button" data-s="dwX">✕ 취소</button></div>`:''}
   ${SEL.drawing?'':pc?'<p class="selhint"><b>Shift+클릭</b> 더하기·빼기 · <b>Shift+끌기</b> 네모로 더하기 · <b>Ctrl+Shift+끌기</b> 네모로 빼기</p>':'<p class="selhint">☝ 눌러 고르기를 켜면 관로를 누를 때마다 ➕/➖ 됩니다. 정보창을 보려면 끄세요.</p>'}`;
-  if(S.n){h+=`<div class="selsum">${top(S.use,'',3)}${top(S.dia,'mm',4)}</div>
+  if(S.n){h+=`<div class="selsum">${S.p2?`<span class="selt">🟣 최근 관로 <b>${n(S.p2)}</b> · ${selKm(S.p2L)}</span>`:''}${top(S.use,'',3)}${top(S.dia,'mm',4)}</div>
    <div class="selr sela"><button type="button" data-s="edit">✏ 속성 한꺼번에</button><button type="button" data-s="rp">✅ 교체 완료</button><button type="button" data-s="ax">⬚ 개략공사비·SHP</button><button type="button" data-s="xl">📊 엑셀</button><button type="button" data-s="mg" title="고른 관로를 스마트 물길해석 모델로 보냅니다(모델에 없는 관로는 새로 넣음)">🌊 물길해석으로</button><button type="button" data-s="fit">🔍 모두 보기</button><button type="button" data-s="undo"${SEL.hist.length?'':' disabled'}>↶ 선택 되돌리기</button><button type="button" data-s="clr" class="selx">🗑 선택 지우기</button></div>
+   ${S.p2?`<p class="selhint">🟣 최근 관로 ${n(S.p2)}개는 🌊 물길해석·🔍 모두 보기만 됩니다(✏ 속성·✅ 교체·⬚ 개략공사비·📊 엑셀은 기존 관로 ${n(S.n-S.p2)}개만).</p>`:''}
    <div id="selEd" hidden></div>`}
   else if(!SEL.drawing)h+=`<div class="selr sela"><button type="button" disabled title="관로를 먼저 고르세요">✏ 속성 한꺼번에</button><button type="button" disabled title="관로를 먼저 고르세요">✅ 교체 완료</button><button type="button" disabled title="관로를 먼저 고르세요">⬚ 개략공사비·SHP</button><button type="button" disabled title="관로를 먼저 고르세요">📊 엑셀</button>${SEL.hist.length?'<button type="button" data-s="undo">↶ 선택 되돌리기</button>':''}</div><p class="selhint">위 단추로 관로를 고르면 내보내기(📊 엑셀: 관로·수용가·시설물·삽도 / ⬚ SHP)가 켜집니다.</p>`}
  const ed=d.querySelector('#selEd'),keep=ed&&!ed.hidden?ed.innerHTML:null;d.innerHTML=h;if(keep!=null&&S.n){const e2=d.querySelector('#selEd');e2.innerHTML=keep;e2.hidden=false}}
-function selCfgSave(){try{localStorage.setItem('geo-sel',JSON.stringify({part:SEL.part,svc:SEL.svc}))}catch(_){}}
-try{const m=JSON.parse(localStorage.getItem('geo-sel')||'{}')||{};if(typeof m.part==='boolean')SEL.part=m.part;if(typeof m.svc==='boolean')SEL.svc=m.svc}catch(_){}
+function selCfgSave(){try{localStorage.setItem('geo-sel',JSON.stringify({part:SEL.part,svc:SEL.svc,kind:SEL.kind}))}catch(_){}}
+try{const m=JSON.parse(localStorage.getItem('geo-sel')||'{}')||{};if(typeof m.part==='boolean')SEL.part=m.part;if(typeof m.svc==='boolean')SEL.svc=m.svc;if(m.kind in SEL_KIND)SEL.kind=m.kind}catch(_){}
 
 /* ── ✏ 속성 한꺼번에: 관경·재질·비고 (🛠 편집 현장 수정으로 저장 → 직원 공유·↶ 되돌리기 그대로) ── */
 function selEdShow(){const e=$('selEd');if(!e)return;if(!e.hidden&&e.dataset.k!=='rp'){e.hidden=true;return}e.dataset.k='ed';const st='min-width:0;font-size:13px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px';
@@ -23342,20 +23392,22 @@ async function xlsxPutImg(buf,si,dataUrl){const z=await JSZip.loadAsync(buf),b64
 
 /* ── 명령 (카드·리본·칩 공용) ── */
 function selCmd(k){if(!map)return;
+ if(k.startsWith('k:')){const v=k.slice(2);if(v in SEL_KIND){SEL.kind=v;SEL.open=true;selCfgSave()}selCardShow();selChip();return}
+ if(k==='kAll'){selKindAll();return}
  switch(k){case 'card':case 'open':SEL.open=k==='card'?!SEL.open:true;if(SEL.open)SEL.fold=false;break;case 'close':SEL.open=false;SEL.tap=false;break;case 'fold':SEL.fold=!SEL.fold;break;
   case 'tap':SEL.tap=!SEL.tap;SEL.open=true;try{phToast(SEL.tap?'☝ 눌러 고르기 켜짐: 관로를 누르면 '+(SEL.mode==='sub'?'빠집니다':'더하기·빼기 됩니다'):'☝ 눌러 고르기 꺼짐: 관로를 누르면 정보창이 뜹니다',{ms:2200})}catch(_){}break;
   case 'add':case 'sub':SEL.mode=k;SEL.open=true;break;
   case 'rect':case 'poly':case 'free':case 'view':SEL.open=true;selCardShow();selDrawRing(k);break;
   case 'dwOk':case 'dwBack':case 'dwX':if(SEL.drawAct)SEL.drawAct({dwOk:'ok',dwBack:'back',dwX:'x'}[k]);return;
-  case 'undo':if(SEL.hist.length){SEL.fi=new Set(SEL.hist.pop());SEL.rg=SEL.rgH.pop()||[];selDraw(true)}break;
-  case 'clr':if(SEL.fi.size&&(SEL.fi.size<20||confirm(`고른 관로 ${SEL.fi.size.toLocaleString()}개 선택을 지울까요?`))){selPush();SEL.fi.clear();SEL.rg=[];selDraw(true)}break;
-  case 'fit':{const fs=selFeats().map(o=>o.f);if(fs.length)rpFit(fs);break}
+  case 'undo':if(SEL.hist.length){const h=SEL.hist.pop();SEL.fi=new Set(h);SEL.p2=new Set(h.p2||[]);SEL.rg=SEL.rgH.pop()||[];selDraw(true)}break;
+  case 'clr':{const tn=SEL.fi.size+SEL.p2.size;if(tn&&(tn<20||confirm(`고른 관로 ${tn.toLocaleString()}개 선택을 지울까요?`))){selPush();SEL.fi.clear();SEL.p2.clear();SEL.rg=[];selDraw(true)}break}
+  case 'fit':{const Q=selP2Live(),fs=selFeats().map(o=>o.f).concat(Q?[...SEL.p2].map(i=>Q.feats[i]).filter(Boolean):[]);if(fs.length)rpFit(fs);break}
   case 'edit':selEdShow();return;case 'edGo':selEdGo();return;case 'edX':{const e=$('selEd');if(e)e.hidden=true;return}
-  case 'rp':selRpShow();return;case 'rpGo':selRpGo();return;case 'rpDel':selRpDel();return;case 'rpWin':selRp();break;case 'ax':selAx();break;case 'xl':selXl();break;case 'mg':{const fis=selFeats().map(o=>o.fi);if(!fis.length){try{phToast('먼저 관로를 고르세요.',{ms:1800})}catch(_){}return}mgOpen({fis});return}}
+  case 'rp':selRpShow();return;case 'rpGo':selRpGo();return;case 'rpDel':selRpDel();return;case 'rpWin':selRp();break;case 'ax':selAx();break;case 'xl':selXl();break;case 'mg':{const fis=selFeats().map(o=>o.fi),p2=[...SEL.p2];if(!fis.length&&!p2.length){try{phToast('먼저 관로를 고르세요.',{ms:1800})}catch(_){}return}mgOpen({fis,p2});return}}
  selCardShow();selChip()}
 function selIsOn(v){return v==='tap'?SEL.tap:v==='add'||v==='sub'?SEL.mode===v:v==='card'?SEL.open:false}
 /* ☑ 칩 (위쪽 칩 줄·전체화면) */
-function selChip(){const a=$('selA');if(a)a.classList.toggle('on',SEL.open||SEL.tap||SEL.fi.size>0)}
+function selChip(){const a=$('selA');if(a)a.classList.toggle('on',SEL.open||SEL.tap||SEL.fi.size>0||SEL.p2.size>0)}
 function selInit(){if(!map){setTimeout(selInit,500);return}if($('selA'))return;
  const Ctl=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar leaflet-control fsbtn selbtn np'),a=L.DomUtil.create('a','',d);d.dataset.ck='sel';
   a.href='#';a.id='selA';a.textContent='☑';a.title='☑ 관로 선택 — Shift+클릭 더하기·빼기, 네모·다각형·손으로 그려 고르기';a.setAttribute('role','button');a.setAttribute('aria-label','관로 선택');
