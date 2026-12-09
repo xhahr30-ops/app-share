@@ -2726,7 +2726,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v66 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v67 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -8198,6 +8198,134 @@ fix();setTimeout(fix,300);setTimeout(fix,1500);
 D.addEventListener('fullscreenchange',()=>{if(D.fullscreenElement&&!g.classList.contains('mfull')&&Date.now()-ask>3000)exitFs()});
 window.__gw64={get ask(){return ask},exitFs};
 })()}catch(e){console.warn('v64',e)}
+/* ════ v67 ☁️ 관망해석 결과 공유로 올리기 (2026-12-09) ════
+   해석 결과(물길주소용 결과 = v25 build, 절점 수압 최저·평균·최고·지금 화면 수압, 관로 유속·유량, 소블록 결과)를
+   스마트 물길주소의 공유 서버(현장별 Apps Script 또는 클라우드플레어 Worker)에 기준자료 'elev'(⛰️ 표고·수압)로 올린다.
+   직원 기기의 물길주소는 앱을 열 때(또는 ⬇ 직원 받기) 자동으로 받아 수압 색 점·관로 유속·블록 최저 수압을 본다.
+   서버 주소·공유 키는 같은 주소(github.io)의 물길주소가 이 기기에 저장해 둔 것(localStorage geo-share / <현장>-share)을 그대로 읽음.
+   물길주소를 이 기기에서 안 쓰면 창에서 직접 넣음(localStorage gw-mgsh, 키는 '기억하기'일 때만). 키는 앱 소스에 넣지 않음.
+   올리는 형식은 물길주소 hydRead 결과와 같음({v:1,name,base,crs,at,lng,lat,z,hyd:{…}}) → d.json 을 ZIP(deflate)으로 묶어 3MB 조각 refput.
+   서버에 있던 표고 자료에 .inp 펌프·밸브·패턴(net)이 있으면 받아서 그대로 이어 붙임(물길주소 hydLoad와 같은 규칙).
+   리본 파일 › 내보내기 '공유로 올리기' · 창 'mgsh' · window.__gw67 */
+try{(()=>{
+const LS0=window.localStorage,raw=k=>{try{return LS0.getItem(k)}catch(_){return null}};
+const BI={phg:{name:'포항시',c:[36.019,129.343],url:'https://script.google.com/macros/s/AKfycbyUIzPpq825EGqTFd5G_JcnLsTKOhLS4aB943vld26_W097IUV--frsjU7njABsCURL/exec'},
+ uis:{name:'의성군',c:[36.362,128.592],url:'https://script.google.com/macros/s/AKfycbx_CijK7sJe3zXSBXbnlEAy6NyjZQ6Spy67WWzur0W5ZQ4rB4kKETeN7nQPBXosjQa1TQ/exec'},
+ andong:{name:'안동시',c:[36.5665,128.7152],url:'https://script.google.com/macros/s/AKfycbzl1YDQwBeNmg26dv7-mgazC_9vSUmd1RBL6A4VqfQ7Um6vT3tvAlf4OYhUOepRhy4xFg/exec'}};
+const PART=3e6;
+const U={busy:false,msg:'',info:null,infoErr:'',infoAt:0,last:null};
+let M={site:'',url:'',key:'',by:'',rem:false};try{Object.assign(M,JSON.parse(lsGet('gw-mgsh')||'{}')||{})}catch(_){}
+const mSave=()=>lsSet('gw-mgsh',JSON.stringify({site:M.site,url:M.site==='_'?M.url:'',key:M.site==='_'&&M.rem?M.key:'',by:M.by,rem:M.rem}));
+/* ── 물길주소 현장 목록: 앱 기본(포항·의성·안동) + 본부에서 받은 현장(geo-sites) ── */
+function sites(){let hq={};try{hq=JSON.parse(raw('geo-sites')||'{}')||{}}catch(_){}const ids=[...new Set([...Object.keys(BI),...Object.keys(hq)])].filter(id=>/^[a-z][a-z0-9]{1,5}$/.test(id)&&id!=='geo');
+ return ids.map(id=>{const b=BI[id]||{},h=hq[id]||{},pre=id==='phg'?'geo-':id+'-';let c={};try{c=JSON.parse(raw(pre+'share')||'{}')||{}}catch(_){}
+  const url=String(c.url||h.url||b.url||'').trim(),cc=h.c&&h.c.length===2?h.c:b.c;return{id,name:h.name||b.name||id,url,key:String(c.key||''),by:String(c.by||raw('geo-user')||''),c:cc||null}})}
+function cur(){const L=sites();let id=M.site;if(!id){const s0=raw('geo-site');id=L.some(s=>s.id===s0)?s0:(L.find(s=>s.key)||{}).id||'phg'}
+ if(id==='_')return{id:'_',name:'직접 넣은 서버',url:String(M.url||'').trim(),key:String(M.key||'').trim(),by:M.by||'',own:true,c:null};
+ const s=L.find(x=>x.id===id)||L[0];return Object.assign({},s,{by:M.by||s.by})}
+const okUrl=u=>/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(u)||(/^https:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(\/[^\s?#]*)?$/.test(u)&&!/script\.google\.com/.test(u));
+const isCF=u=>/^https:\/\//.test(u||'')&&!/^https:\/\/script\.google\.com\//i.test(u||'');
+/* ── 공유 서버 요청 (물길주소 shReq·shCfPost와 같은 형식) ── */
+const u8b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+const b64u8=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+async function req(sv,op,data,bin){const q=Object.assign({op,key:sv.key,by:sv.by||''},data||{});let r;
+ if(isCF(sv.url)){const bl=[];if(bin){q.dataB=0;bl.push(bin)}q._b=bl.map(u=>u.length);const h=new TextEncoder().encode(JSON.stringify(q)),len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,h.length,true);
+  try{r=await fetch(sv.url,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:new Blob([len,h,...bl])})}catch(_){throw new Error('공유 서버(클라우드플레어)에 연결할 수 없습니다. 인터넷 연결과 서버 주소를 확인하세요.')}
+  if(/octet-stream/.test(r.headers.get('Content-Type')||'')){const u=new Uint8Array(await r.arrayBuffer()),hl=new DataView(u.buffer,u.byteOffset,4).getUint32(0,true),j=JSON.parse(new TextDecoder().decode(u.subarray(4,4+hl)));
+   let at=4+hl;const bins=(j._b||[]).map(n=>{const b=u.subarray(at,at+n);at+=n;return b});if(j.dataB!=null){j.bin=bins[j.dataB];delete j.dataB}delete j._b;if(j.error)throw new Error(j.error);return j}}
+ else{if(bin)q.data=u8b64(bin);try{r=await fetch(sv.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(q)})}catch(_){throw new Error('공유 서버에 연결할 수 없습니다. 인터넷 연결(회사 보안망이면 script.google.com 허용)과 서버 주소를 확인하세요.')}}
+ let j;try{j=await r.json()}catch(_){throw new Error('공유 서버 응답을 읽지 못했습니다. 서버 주소가 맞는지 확인하세요.')}
+ if(j.error)throw new Error(/공유 키가 맞지 않/.test(j.error)?'공유 키가 맞지 않습니다. 물길주소 ⚙️ 설정 › 🔑 앱 설정의 공유 키(또는 이 창의 직접 넣기)를 확인하세요.':j.error);
+ if(j.data&&!j.bin)j.bin=b64u8(j.data);return j}
+/* ── ZIP(d.json 한 개) 만들기·풀기: JSZip 없이 — deflate-raw(CompressionStream), 안 되면 저장(무압축) ── */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+async function pipeThru(u,s){return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(s)).arrayBuffer())}
+async function zipOne(name,u){const nm=new TextEncoder().encode(name),crc=crc32(u);let m=8,c;try{c=await pipeThru(u,new CompressionStream('deflate-raw'))}catch(_){m=0;c=u}
+ const d=new Date(),dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF,dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+ const lh=new DataView(new ArrayBuffer(30));[[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[8,m,2],[10,dt,2],[12,dd,2],[14,crc,4],[18,c.length,4],[22,u.length,4],[26,nm.length,2],[28,0,2]].forEach(([o,v,n])=>n===4?lh.setUint32(o,v,true):lh.setUint16(o,v,true));
+ const ch=new DataView(new ArrayBuffer(46));[[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[10,m,2],[12,dt,2],[14,dd,2],[16,crc,4],[20,c.length,4],[24,u.length,4],[28,nm.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,0,4]].forEach(([o,v,n])=>n===4?ch.setUint32(o,v,true):ch.setUint16(o,v,true));
+ const cdOff=30+nm.length+c.length,cdLen=46+nm.length,ed=new DataView(new ArrayBuffer(22));[[0,0x06054b50,4],[4,0,2],[6,0,2],[8,1,2],[10,1,2],[12,cdLen,4],[16,cdOff,4],[20,0,2]].forEach(([o,v,n])=>n===4?ed.setUint32(o,v,true):ed.setUint16(o,v,true));
+ return new Uint8Array(await new Blob([lh,nm,c,ch,nm,ed]).arrayBuffer())}
+async function unzipJson(u){const dv=new DataView(u.buffer,u.byteOffset,u.byteLength);let e=-1;for(let i=u.length-22;i>=0&&i>=u.length-66000;i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}if(e<0)throw new Error('ZIP 끝을 찾지 못했습니다.');
+ let p=dv.getUint32(e+16,true);const n=dv.getUint16(e+10,true);for(let k=0;k<n;k++){const m=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true),nm=new TextDecoder().decode(u.subarray(p+46,p+46+nl));
+  if(/\.json$/i.test(nm)){const s=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),d=u.subarray(s,s+cs);const out=m===0?d:await pipeThru(d,new DecompressionStream('deflate-raw'));return JSON.parse(new TextDecoder().decode(out))}p+=46+nl+xl+cl}
+ throw new Error('ZIP 안에 .json이 없습니다.')}
+/* ── 물길주소 hydRead와 같은 모양으로 ── */
+const blkOk=b=>{if(!b||!Array.isArray(b.rows)||!Array.isArray(b.f))return null;const rows=b.rows.filter(r=>Array.isArray(r)&&r[0]!=null&&String(r[0]).trim()).map(r=>[String(r[0]).trim(),...r.slice(1,10).map(v=>v==null||v===''||!isFinite(+v)?null:+v)]);return rows.length?{f:b.f.slice(0,10),rows,lt:b.lt||''}:null};/* 물길주소 hydBlkOk와 같음 */
+function toElev(d){const n=d.z.length,ok=[];for(let i=0;i<n;i++)if(d.lng[i]>124&&d.lng[i]<132&&d.lat[i]>33&&d.lat[i]<39.5&&isFinite(d.z[i]))ok.push(i);
+ const pick=a=>ok.map(i=>a[i]),rm=new Int32Array(n).fill(-1);ok.forEach((i,k)=>rm[i]=k);const L=d.links,mp=a=>a.map(j=>j>=0&&j<n?rm[j]:-1);
+ const pan=d.pan?{n:+d.pan.n,at:String(d.pan.at||''),inp:String(d.pan.inp||''),key:String(d.pan.key||'')}:null;
+ const fn=(String(S.name||'관망').replace(/\.(inp|txt)$/i,'')||'관망')+`_물길해석_결과_v${pan?pan.n:1}.json`;
+ const h={name:d.name||fn,base:d.base||'',calc:d.calc||'',neg:d.neg||0,pan,blk:blkOk(d.blk),lng:pick(d.lng),lat:pick(d.lat),pmin:pick(d.pmin),pavg:pick(d.pavg),pmax:pick(d.pmax),nt:+d.nt||0,d:pick(d.d),links:{id:L.id.map(x=>String(x??'')),a:mp(L.a),b:mp(L.b),v:L.v,q:L.q}};
+ if(Array.isArray(d.pnow)&&d.pnow.length===n){h.pnow=pick(d.pnow);h.tnow=String(d.tnow||'')}
+ return{v:1,name:fn,base:d.base,crs:d.crs||'',at:Date.now(),lng:pick(d.lng),lat:pick(d.lat),z:pick(d.z),hyd:h,from:'pipe-network'}}
+const kmOf=(a,b)=>{if(!a||!b)return 0;const R=6371,dl=(b[0]-a[0])*Math.PI/180,dn=(b[1]-a[1])*Math.PI/180,x=Math.sin(dl/2)**2+Math.cos(a[0]*Math.PI/180)*Math.cos(b[0]*Math.PI/180)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const when=t=>{if(!t)return'-';const d=new Date(t),z=v=>String(v).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};
+const MB=b=>(b/1048576).toFixed(1)+'MB';
+function say(t,cls){U.msg=t?`<span class="${cls||''}">${t}</span>`:'';const m=$('mgshMsg');if(m)m.innerHTML=U.msg}
+async function check(){const sv=cur();U.info=null;U.infoErr='';if(!sv.url||!sv.key){U.infoErr=!sv.url?'서버 주소가 없습니다.':'공유 키가 없습니다.';redraw();return null}
+ try{const j=await req(sv,'refinfo');U.info=(j.ref||{}).elev||false;U.infoAt=Date.now()}catch(e){U.infoErr=e.message||String(e)}redraw();return U.info}
+/* ── 올리기 ── */
+async function up(){if(U.busy)return;if(!needNet())return;const sv=cur();
+ if(!sv.url||!okUrl(sv.url)){say('⚠️ 공유 서버 주소가 없거나 형식이 틀립니다. 현장을 고르거나 직접 넣기에 주소를 넣으세요.','c-rd');return}
+ if(!sv.key){say('⚠️ 공유 키가 없습니다. 이 기기 물길주소에 공유 키를 넣었거나, 아래 직접 넣기에 넣으세요.','c-rd');return}
+ const G=window.__gw25;if(!G){say('⚠️ 물길주소용 결과 기능(v25)을 찾지 못했습니다.','c-rd');return}
+ let b;try{b=G.build()}catch(e){say('⚠️ '+esc(e.message||String(e)),'c-rd');return}
+ const d=b.o;G.pan(d);const v=toElev(d);if(!v.z.length){say('⚠️ 올릴 절점이 없습니다(좌표가 우리나라 밖).','c-rd');return}
+ const far=sv.c&&d.pan&&d.pan.c?kmOf(sv.c,d.pan.c):0;
+ if(!confirm(`☁️ 해석 결과를 ${sv.name} 공유 서버에 올릴까요?\n\n· 모델: ${S.name||'관망'} · 결과 v${d.pan.n}${d.tnow?` · 지금 화면 ${d.tnow}`:''}\n· 절점 ${v.z.length.toLocaleString()}개 · 관로 ${v.hyd.links.id.length.toLocaleString()}개${d.blk?` · 소블록 ${d.blk.rows.length}곳`:''}\n`+
+  (far>60?`\n⚠️ 모델 위치가 ${sv.name} 중심에서 약 ${Math.round(far)}km 떨어져 있습니다. 현장이 맞는지 확인하세요.\n`:'')+
+  `\n올리면 이 현장 직원의 물길주소 ⛰️ 표고·수압 자료가 이 결과로 바뀝니다(앱을 열 때 자동으로 받음, 직원 기기에서 ↩ 되돌리기 가능).`)){say('올리기를 취소했습니다.');return}
+ U.busy=true;redraw();const t0=Date.now();try{
+  say('공유 서버 확인 중…');const info=(await req(sv,'refinfo')).ref||{},s=info.elev;
+  if(s&&s.parts){try{say('서버의 표고 자료 확인 중(펌프·밸브·패턴 이어 붙이기)…');const bufs=[];for(let p=0;p<s.parts;p++){const r=await req(sv,'refget',{name:'elev',v:s.v,part:p});bufs.push(r.bin)}
+   const old=await unzipJson(new Uint8Array(await new Blob(bufs).arrayBuffer()));if(old&&old.net)v.net=old.net}catch(e){console.warn('v67 old elev',e)}}
+  if(s&&s.v>=v.at)v.at=s.v+1;
+  say('압축 중…');const z=await zipOne('d.json',new TextEncoder().encode(JSON.stringify(v))),parts=Math.ceil(z.length/PART);
+  for(let p=0;p<parts;p++){say(`⏫ 올리는 중… ${p+1}/${parts} (${MB(z.length)})`);await req(sv,'refput',{name:'elev',v:v.at,part:p,parts,size:z.length,cnt:v.z.length},z.subarray(p*PART,(p+1)*PART))}
+  U.last={site:sv.name,pan:d.pan.n,at:v.at,n:v.z.length,l:v.hyd.links.id.length,size:z.length};try{lsSet('gw-mgshL',JSON.stringify(U.last))}catch(_){}
+  if(sv.own)mSave();
+  say(`✅ ${esc(sv.name)} 공유 서버에 결과 v${d.pan.n}을(를) 올렸습니다 (절점 ${v.z.length.toLocaleString()}개 · 관로 ${v.hyd.links.id.length.toLocaleString()}개 · ${MB(z.length)} · ${Math.max(1,Math.round((Date.now()-t0)/1000))}초).<br><small>직원 물길주소는 앱을 열 때(또는 ⬇ 직원 받기) 자동으로 받습니다. 지도 표시는 물길주소 ⚙️ 설정 › ⛰️ 표고·수압에서 켭니다.</small>`,'c-gn');
+  toast(`☁️ 결과 v${d.pan.n}을(를) ${sv.name} 공유 서버에 올렸습니다.`,6000);await check()}
+ catch(e){say('⚠️ 올리기 실패: '+esc(e.message||String(e))+(/알 수 없는/.test(String(e&&e.message))?'<br><small>공유 서버 Code.gs가 예전 판입니다. 관리자가 최신 판으로 다시 배포해야 합니다.</small>':''),'c-rd')}
+ finally{U.busy=false;redraw()}}
+/* ── 창 ── */
+const css=document.createElement('style');css.textContent=`#w_mgsh .g65 td,#w_mgsh .g65 th{padding:3px 6px;border-bottom:1px solid var(--c-bd);font-size:12px;text-align:left;vertical-align:top}#w_mgsh .g65{width:100%;border-collapse:collapse;margin:4px 0}
+#w_mgsh .g65 th{width:96px;color:var(--c-mu,#64748b);font-weight:600}#w_mgsh .g65i{width:100%;height:24px;font-size:12px;padding:0 4px;border:1px solid var(--c-bd);border-radius:3px;background:var(--c-pn);color:var(--c-tx);box-sizing:border-box}
+#w_mgsh .g65b{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}#w_mgsh .g65b button{height:28px;padding:0 12px;border:1px solid var(--c-bd);border-radius:3px;background:var(--c-pn);color:var(--c-tx);font-size:12px;cursor:pointer}
+#w_mgsh .g65b button.p{background:#1d4ed8;border-color:#1d4ed8;color:#fff;font-weight:700}#w_mgsh .g65b button:disabled{opacity:.5;cursor:default}#w_mgsh .g65m{font-size:12px;line-height:1.5;min-height:18px}
+#w_mgsh .c-rd{color:#dc2626}#w_mgsh .c-gn{color:#15803d}#w_mgsh .c-am{color:#b45309}#w_mgsh .g65n{font-size:11px;color:var(--c-mu,#64748b);line-height:1.5;margin-top:6px}`;document.head.appendChild(css);
+WD.mgsh={t:'관망해석 결과 공유로 올리기',w:480};
+function ui(){const sv=cur(),L=sites(),hasRes=!!(S.res&&S.res.t&&S.res.t.length),oth=sv.id==='_';
+ const opt=L.map(s=>`<option value="${s.id}" ${s.id===sv.id?'selected':''}>${esc(s.name)}${s.key?' · 공유 키 있음':' · 공유 키 없음'}</option>`).join('')+`<option value="_" ${oth?'selected':''}>직접 넣기 (다른 서버)</option>`;
+ const I=U.info,st=U.infoErr?`<span class="c-rd">⚠️ ${esc(U.infoErr)}</span>`:I===null?'<span class="c-am">확인 전</span>':I===false?'서버에 아직 올린 표고·수압 결과가 없습니다':`${when(I.v)} 판 · 절점 ${(+I.cnt||0).toLocaleString()}개 · ${MB(+I.size||0)}${I.by?' · '+esc(I.by):''}`;
+ let ls=null;try{ls=JSON.parse(lsGet('gw-mgshL')||'null')}catch(_){}
+ return `<table class="g65"><tr><th>현장(공유 서버)</th><td><select id="mgshSite" class="g65i">${opt}</select></td></tr>
+ ${oth?`<tr><th>서버 주소</th><td><input id="mgshUrl" class="g65i" value="${esc(M.url||'')}" placeholder="https://script.google.com/macros/s/…/exec 또는 https://…workers.dev"></td></tr>
+ <tr><th>공유 키</th><td><input id="mgshKey" class="g65i" type="password" autocomplete="off" value="${esc(M.key||'')}" placeholder="관리자에게 받은 공유 키"><label style="font-size:11px;display:flex;gap:4px;align-items:center;margin-top:3px"><input id="mgshRem" type="checkbox" ${M.rem?'checked':''}> 이 PC 브라우저에 키 기억하기</label></td></tr>`
+  :`<tr><th>서버 주소</th><td style="word-break:break-all;font-size:11px">${sv.url?esc(sv.url.replace(/^(https:\/\/[^/]+\/).*(.{8})$/,'$1…$2')):'<span class="c-rd">없음</span>'}</td></tr><tr><th>공유 키</th><td>${sv.key?'물길주소에 넣은 키 사용 (••••)':'<span class="c-rd">없음 — 이 기기 물길주소 ⚙️ 설정 › 🔑 앱 설정에서 넣거나 직접 넣기를 고르세요</span>'}</td></tr>`}
+ <tr><th>올리는 사람</th><td><input id="mgshBy" class="g65i" value="${esc(sv.by||'')}" placeholder="이름 (서버 기록에 남음)"></td></tr>
+ <tr><th>올릴 결과</th><td>${S.net?esc(S.name||'관망'):'관망 없음'} · ${hasRes?`해석 결과 있음 (${S.res.t.length}개 시각)`:'<span class="c-rd">해석 결과 없음 — ▶ 해석 실행 먼저</span>'}</td></tr>
+ <tr><th>서버 결과</th><td>${st}</td></tr>${ls?`<tr><th>마지막 올림</th><td>${esc(ls.site)} · v${ls.pan} · ${when(ls.at)}</td></tr>`:''}</table>
+ <div class="g65b"><button type="button" class="p" id="mgshUp" ${U.busy||!hasRes?'disabled':''}>☁️ 공유로 올리기</button><button type="button" id="mgshChk" ${U.busy?'disabled':''}>🔄 서버 확인</button><button type="button" id="mgshFile">💾 파일로 받기</button></div>
+ <div id="mgshMsg" class="g65m">${U.msg}</div>
+ <div class="g65n">해석 결과(절점 수압 최저·평균·최고·지금 화면 시각 수압, 관로 유속·유량, 소블록 결과)를 스마트 물길주소 공유 서버의 ⛰️ 표고·수압 자료로 올립니다. 이 현장 직원의 물길주소는 앱을 열 때 자동으로 받습니다. 서버 주소·공유 키는 이 기기 물길주소의 설정을 그대로 씁니다(앱에 키를 넣지 않음).</div>`}
+function bind(b){const q=id=>b.querySelector('#'+id);
+ q('mgshSite').onchange=e=>{M.site=e.target.value;U.info=null;U.infoErr='';mSave();redraw();if(M.site!=='_')check()};
+ if(q('mgshUrl')){q('mgshUrl').onchange=e=>{M.url=e.target.value.trim();U.info=null;mSave()};q('mgshKey').onchange=e=>{M.key=e.target.value.trim();U.info=null;mSave()};q('mgshRem').onchange=e=>{M.rem=e.target.checked;mSave()}}
+ q('mgshBy').onchange=e=>{M.by=e.target.value.trim();mSave()};
+ q('mgshUp').onclick=()=>up();q('mgshChk').onclick=()=>{say('공유 서버 확인 중…');check().then(()=>say(''))};q('mgshFile').onclick=()=>{try{window.__gw25.mulgil()}catch(e){toast(String(e))}}}
+WR.mgsh={ui,bind};
+function redraw(){try{winRender('mgsh')}catch(_){}}
+function open(){if(EMB){toast('이 화면(첨부 HTML 미리보기)에서는 공유 서버에 올릴 수 없습니다. 깃허브 주소로 연 앱에서 쓰세요.',8000)}winOpen('mgsh');if(cur().key&&U.info===null&&!U.infoErr)check()}
+Object.assign(ICP,{cloud:'M7 18a5 5 0 0 1-.6-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9zM12 17v-6M9.5 13.5L12 11l2.5 2.5'});
+try{const btn=gb('mgShare','cloud','공유로 올리기',{tip:'해석 결과(수압·유속·유량)를 스마트 물길주소 공유 서버에 올립니다 — 이 현장 직원의 물길주소가 열 때 자동으로 받음'});
+ const _rf=RIB.file;RIB.file=()=>{const h=_rf();return /data-rb="mulgilGo"/.test(h)?h.replace(/(data-rb="mulgilGo"[\s\S]*?<\/button>)/,m=>m+btn):h.replace(/(data-rb="pdf"[\s\S]*?<\/button><\/div>)/,m=>m+col(btn))};
+ const _ra=rbAct;rbAct=function(a){if(a==='mgShare'){open();return}return _ra.apply(this,arguments)};
+ if($('gp')&&T.rib)gpRib(T.rib)}catch(e){console.warn('v67 rib',e)}
+window.__gw67={open,up,check,cur,sites,toElev,zipOne,unzipJson,req,U,M};
+})()}catch(e){console.warn('v67',e)}
 AITOOLS.push(...TOOL_AI);Object.assign(TOOLLAB,TOOL_LAB);
 window.__gw={T,winOpen,gpSet,rbAct,run,refresh,AI,AITOOLS,cxSend,draw,fastDraw,fitView,midOf,S,MAP,ED,MS,edClick,setMode,setDual,hit,get SX(){return SX},get SY(){return SY}};
 </script>
