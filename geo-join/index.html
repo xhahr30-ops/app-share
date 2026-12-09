@@ -18807,10 +18807,19 @@ let LQ_WURL=null;function lqCsv(text,onP){return new Promise((res,rej)=>{let w;t
 function lqTp(v){if(v==null||v==='')return NaN;if(v instanceof Date)return v.getTime();if(typeof v==='number'){if(v>20000&&v<90000){const d=new Date(Math.round((v-25569)*864e5));return d.getTime()+d.getTimezoneOffset()*6e4}return NaN}
  const s=String(v).trim();let m=/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(s);if(m)return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)).getTime();m=/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(s);if(m)return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]).getTime();const n=+s;return isFinite(n)?lqTp(n):NaN}
 /* 머리글 → 열 종류·단위 */
-function lqColKind(h){const s=String(h||'').replace(/\s/g,'');if(/누적|적산|합계/.test(s))return null;if(/유량|flow|^Q\b|^Q\(|㎥|m3|CMH|CMD|L\/s|lps/i.test(s)&&!/수압|압력/.test(s))return 'q';if(/^(P|추가)\d+|수압|압력|press|kgf|MPa|bar/i.test(s))return 'p';return null}
+function lqColKind(h){const s=String(h||'').replace(/\s/g,'');if(/누적|적산|합계/.test(s))return null;if(/유량|flow|^Q\b|^Q\(|㎥|m3|CMH|CMD|L\/s|lps/i.test(s)&&!/수압|압력/.test(s))return 'q';if(/^(P|추가)\d+|수압|압력|press|kgf|MPa|kPa|bar/i.test(s))return 'p';return null}
 function lqQmul(h){const s=String(h);return /㎥\/일|m3\/d|CMD/i.test(s)?1/24:/L\/s|lps/i.test(s)?3.6:/L\/min|lpm/i.test(s)?.06:1}
-function lqPmul(h,arr){const s=String(h);if(/MPa/i.test(s))return[101.97,'MPa'];if(/kgf|kg\/|㎏/i.test(s))return[10,'kgf/㎠'];if(/bar/i.test(s))return[10.2,'bar'];if(/\(m\)|\bm$|mH2O|수두/i.test(s))return[1,'m'];
- const v=[];for(let i=0;i<arr.length&&v.length<2000;i+=Math.max(1,arr.length/2000|0))if(isFinite(arr[i]))v.push(arr[i]);v.sort((a,b)=>a-b);const md=v[v.length>>1]||0;return md<1.5?[101.97,'MPa (값으로 추정)']:md<15?[10,'kgf/㎠ (값으로 추정)']:[1,'m (값으로 추정)']}
+/* 수압 원자료 단위 → m(수두) 곱. 2026-12-09 사용자 "수압 값은 ×10 해야 맞음"(YD35 0.47 kgf/㎠로 나옴): 머리글(또는 대장 서식)이 kgf/㎠인데 값이 MPa(0.2~0.8)면
+   ×10만 해서 1/10로 나왔음 → 머리글 단위와 값 크기가 안 맞으면 값 크기를 따름(kgf/㎠·bar 머리글인데 중앙값 1 미만 → MPa, MPa 머리글인데 1.5 이상 → kgf/㎠) */
+const LQ_PU={kgf:[10,'kgf/㎠'],MPa:[101.97,'MPa'],bar:[10.2,'bar'],kPa:[0.10197,'kPa'],m:[1,'m']};
+function lqPmed(arr){const v=[];if(arr)for(let i=0;i<arr.length&&v.length<2000;i+=Math.max(1,arr.length/2000|0))if(isFinite(arr[i]))v.push(arr[i]);v.sort((a,b)=>a-b);return v.length?v[v.length>>1]:NaN}
+function lqPmul(h,arr){const s=String(h),md=lqPmed(arr),o=(k,why)=>[LQ_PU[k][0],LQ_PU[k][1]+(why?' ('+why+')':''),k];
+ if(/kPa/i.test(s))return o('kPa');
+ if(/MPa/i.test(s))return isFinite(md)&&md>=1.5&&md<15?o('kgf','머리글 MPa인데 값이 커서 kgf/㎠로 봄 · 확인 필요'):o('MPa');
+ if(/kgf|kg\/|㎏/i.test(s))return isFinite(md)&&md>0&&md<1?o('MPa','머리글 kgf/㎠인데 값이 작아 MPa로 봄 · 확인 필요'):o('kgf');
+ if(/bar/i.test(s))return isFinite(md)&&md>0&&md<1?o('MPa','머리글 bar인데 값이 작아 MPa로 봄 · 확인 필요'):o('bar');
+ if(/\(m\)|\bm$|mH2O|수두/i.test(s))return o('m');
+ return !isFinite(md)?o('kgf','값 없음'):md<1.5?o('MPa','값으로 추정'):md<15?o('kgf','값으로 추정'):md<150?o('m','값으로 추정'):o('kPa','값으로 추정')}
 function lqBlkFromName(fn){const s=String(fn||'').normalize('NFC').toUpperCase(),c=lqBlkNames().sort((a,b)=>b.length-a.length);return c.find(n=>n&&s.includes(String(n).toUpperCase()))||''}
 function lqBlkNames(){const s=new Set(),m=lqPBMap();if(m)m.by.forEach((_,k)=>s.add(k));LQ.data.forEach((_,k)=>s.add(k));try{if(poly&&poly.features){const fld=$('blkField').value;poly.features.forEach(f=>{const v=String(f.properties[fld]??'').trim();if(v)s.add(v)})}}catch(_){}return [...s].sort((a,b)=>a.localeCompare(b,'ko',{numeric:true}))}
 async function lqDataLoad(files){const m=$('lqMsg'),out=[];for(const f of files){try{m.textContent=f.name+' 읽는 중…';let hdr,t,cols;
@@ -18820,11 +18829,11 @@ async function lqDataLoad(files){const m=$('lqMsg'),out=[];for(const f of files)
    for(const row of rows){const tt=lqTp(row[hdr[0]]);if(!isFinite(tt))continue;t[k]=tt;hdr.forEach((h,j)=>{if(j){const v=parseFloat(String(row[h]).replace(/,/g,''));cols[j][k]=isFinite(v)?v:NaN}});k++}t=t.slice(0,k);cols=cols.map(a=>a.slice(0,k))}
   if(!t.length)throw new Error('첫 열에서 시각을 읽지 못했습니다 (예: 2026-11-01 02:00)');
   const blk=f._blk||lqBlkFromName(f.name)||$('lqBlk').value;if(!blk)throw new Error('소블록을 먼저 고르세요');
-  let q=null,qh='';const P={},pu=[];hdr.forEach((h,j)=>{if(!j)return;const k=lqColKind(h);if(k==='q'&&!q){const mul=lqQmul(h);q=cols[j].map(v=>v*mul);qh=h}else if(k==='p'){const [mul,u]=lqPmul(h,cols[j]);P[String(h).replace(/\s*\(.*\)\s*$/,'').trim()]=cols[j].map(v=>v*mul);pu.push(h+'→'+u)}});
+  let q=null,qh='';const P={},pu=[],puk={};hdr.forEach((h,j)=>{if(!j)return;const k=lqColKind(h);if(k==='q'&&!q){const mul=lqQmul(h);q=cols[j].map(v=>v*mul);qh=h}else if(k==='p'){const [mul,u,uk]=lqPmul(h,cols[j]),cn=String(h).replace(/\s*\(.*\)\s*$/,'').trim();P[cn]=cols[j].map(v=>v*mul);pu.push(h+'→'+u);puk[cn]=uk}});
   if(!q&&!Object.keys(P).length)throw new Error('유량·수압 열을 찾지 못했습니다. 양식(📄)의 머리글을 쓰세요');
   if(!f._meta){const ir=await lqInstRead(f),bb=ir&&ir.length?lqPB(blk):null;if(bb){const mt={pts:{}},nt0=await lqInstApply(ir,bb,P,mt);f._meta=mt;if(nt0.length)f._note=(f._note?f._note+'<br>':'')+'📍 설치 위치 시트: '+nt0.join(' · ')}}
   const ord=Array.from(t.keys()).sort((a,b)=>t[a]-t[b]),nt=Float64Array.from(ord,i=>t[i]),nq=q?Float32Array.from(ord,i=>q[i]):null,nP={};for(const k in P)nP[k]=Float32Array.from(ord,i=>P[k][i]);
-  const cur=LQ.data.get(blk)||(await IDB.get('lqd:'+blk).catch(()=>null));const v=lqMerge(cur,{t:nt,q:nq,P:nP});v.files=((cur&&cur.files)||[]).concat([{name:f.name,at:Date.now(),n:nt.length}]).slice(-50);v.units=pu;if(f._meta||(cur&&cur.meta)){const a=(cur&&cur.meta)||{},m2=f._meta||{};v.meta=Object.assign({},a,m2,{gl:Object.assign({},a.gl,m2.gl),pts:(()=>{const o=Object.assign({},a.pts);for(const k in (m2.pts||{}))o[k]=Object.assign({},o[k],m2.pts[k]);return o})()})}
+  const cur=LQ.data.get(blk)||(await IDB.get('lqd:'+blk).catch(()=>null));const v=lqMerge(cur,{t:nt,q:nq,P:nP});v.files=((cur&&cur.files)||[]).concat([{name:f.name,at:Date.now(),n:nt.length}]).slice(-50);v.units=pu;v.pu=Object.assign({},cur&&cur.pu,puk);if(f._meta||(cur&&cur.meta)){const a=(cur&&cur.meta)||{},m2=f._meta||{};v.meta=Object.assign({},a,m2,{gl:Object.assign({},a.gl,m2.gl),pts:(()=>{const o=Object.assign({},a.pts);for(const k in (m2.pts||{}))o[k]=Object.assign({},o[k],m2.pts[k]);return o})()})}
   LQ.data.set(blk,v);LQ.an.delete(blk);await IDB.set('lqd:'+blk,v);out.push(`${esc(blk)}: ${f.name} ${nt.length.toLocaleString()}행 (${fmtDT(nt[0])} ~ ${fmtDT(nt[nt.length-1])})${q?' · 유량 '+esc(qh):' · 유량 열 없음 (유량 파일을 따로 넣으면 같은 시각끼리 합칩니다)'}${f._note?'<br><small>'+f._note+'</small>':''}${pu.length?' · 수압 '+pu.map(esc).join(', '):''}`)}
  catch(e){out.push(`<span class="c-rd">${esc(f.name)}: ${esc((e&&e.message)||e)}</span>`)}}
  try{await IDB.set('lqd_list',[...LQ.data.keys()])}catch(_){}m.innerHTML=out.join('<br>');lqBlkOpts();lqRenderTbl()}
@@ -21808,7 +21817,7 @@ function prlPts(blk){const v=LQ.data.get(blk);if(!v||!v.P)return[];const M=v.met
  return Object.keys(v.P).map((nm,i)=>{const x=ps[nm]||{},at=/@\s*(\S+)$/.exec(nm),no=x.no!=null&&x.no!==''&&isFinite(+x.no)?+x.no:prlNoOf(nm,i);let lat=+x.lat,lng=+x.lng,src=x.llSrc||'';
   if(!(isFinite(lat)&&isFinite(lng)&&lat))if(at){lat=NaN;try{const b=lqPB(blk),j=b?b.ids.indexOf(at[1]):-1;if(j>=0){lat=+b.lat[j];lng=+b.lng[j];src='모델 절점 '+at[1]}}catch(_){}}
   const g0=x.gl!=null&&x.gl!==''?+x.gl:(M.gl&&M.gl[nm]!=null?+M.gl[nm]:NaN);
-  return{nm,no,node:at?at[1]:'',addr:x.addr||'',gl:isFinite(g0)?g0:null,lat:isFinite(lat)&&lat?lat:null,lng:isFinite(lng)&&lat?lng:null,llSrc:src,note:x.note!=null?String(x.note):'',f1:x.f1||'',f2:x.f2||'',isIn:M.inK===nm}}).sort((a,b)=>a.no-b.no||a.nm.localeCompare(b.nm))}
+  return{nm,no,node:at?at[1]:'',addr:x.addr||'',gl:isFinite(g0)?g0:null,glSrc:isFinite(g0)?(x.glSrc||''):'',lat:isFinite(lat)&&lat?lat:null,lng:isFinite(lng)&&lat?lng:null,llSrc:src,note:x.note!=null?String(x.note):'',f1:x.f1||'',f2:x.f2||'',isIn:M.inK===nm}}).sort((a,b)=>a.no-b.no||a.nm.localeCompare(b.nm))}
 function prlMeta(blk){const v=LQ.data.get(blk);return (v&&v.meta)||{}}
 async function prlSave(blk){const v=LQ.data.get(blk);if(!v)return;LQ.an.delete(blk);LQ.rkKey='';try{await IDB.set('lqd:'+blk,v)}catch(e){console.warn('prlSave',e)}}
 /* 지점 칸 고치기 → 누수 분석 자료(meta)에 바로 */
@@ -21828,13 +21837,60 @@ async function prlLink(blk,nm){const v=LQ.data.get(blk),b=lqPB(blk);if(!v||!b||/
 function prlDefRange(blk){const v=LQ.data.get(blk);if(!v||!v.t||!v.t.length){PRL.d0=PRL.d1='';return}const a=v.t[0],b=v.t[v.t.length-1];PRL.d1=fmtD(b);PRL.d0=b-a>31*864e5?fmtD(b-30*864e5):fmtD(a)}
 function prlRange(v){const t=v&&v.t;if(!t||!t.length)return null;const a=PRL.d0?Date.parse(PRL.d0+'T00:00:00'):-Infinity,b=PRL.d1?Date.parse(PRL.d1+'T23:59:59.999'):Infinity;let i0=-1,i1=-1;for(let i=0;i<t.length;i++){if(t[i]>=a&&t[i]<=b){if(i0<0)i0=i;i1=i}}return i0<0?null:[i0,i1]}
 function prlStat(blk,nm){const v=LQ.data.get(blk),r=prlRange(v);if(!r||!v.P[nm])return null;const p=v.P[nm];let mx=-Infinity,mn=Infinity,s=0,n=0,f=0,l=0;for(let i=r[0];i<=r[1];i++){const x=p[i];if(!isFinite(x))continue;if(!n)f=v.t[i];l=v.t[i];if(x>mx)mx=x;if(x<mn)mn=x;s+=x;n++}return n?{mx,mn,av:s/n,n,f,l}:null}
+/* 2026-12-09 수압 원자료 단위: 열마다 v.pu[열]=kgf|MPa|bar|kPa|m (옛 자료는 v.units 글자에서, 없으면 kgf). 바꾸면 저장된 m 값을 새 곱/옛 곱으로 다시 셈 → ②-4·경계밸브 역산도 같은 값 */
+function prlUnitOf(v,c){if(v.pu&&v.pu[c]&&LQ_PU[v.pu[c]])return v.pu[c];const u=(v.units||[]).filter(x=>String(x).replace(/\s*\(.*?\)\s*(?=→)/,'').startsWith(c)).pop()||'';return /→\s*MPa/.test(u)?'MPa':/→\s*bar/.test(u)?'bar':/→\s*kPa/.test(u)?'kPa':/→\s*m\b/.test(u)?'m':'kgf'}
+function prlUnitSum(blk){const v=LQ.data.get(blk);if(!v||!v.P)return null;const cs=Object.keys(v.P),us=cs.map(c=>prlUnitOf(v,c)),k=us.every(u=>u===us[0])?us[0]:'mix';let md=NaN;try{const a=[];cs.forEach(c=>{const m=lqPmed(v.P[c]);if(isFinite(m))a.push(m)});a.sort((x,y)=>x-y);md=a.length?a[a.length>>1]:NaN}catch(_){}return{k,md,cs}}
+async function prlSetUnit(blk,key){const v=LQ.data.get(blk);if(!v||!v.P||!LQ_PU[key])return;v.pu=v.pu||{};for(const c of Object.keys(v.P)){const o=prlUnitOf(v,c);if(o===key){v.pu[c]=key;continue}const f=LQ_PU[key][0]/LQ_PU[o][0],a=v.P[c];for(let i=0;i<a.length;i++)if(isFinite(a[i]))a[i]=a[i]*f;v.pu[c]=key}
+ v.units=Object.keys(v.P).map(c=>c+'→'+LQ_PU[key][1]+' (직접 고름)');await prlSave(blk);try{lqRenderTbl()}catch(_){}}
+/* G.L = 측정 위치 지반고: 직접 넣은 값 > ②-3 관망해석 표고(elevAt, 150m 안 절점 3개 거리 가중) > 연결된 모델 절점 표고. 찾은 값은 meta에 넣어 ②-4도 같이 씀 */
+async function prlAutoFill(blk){let h=0;for(const p of prlPts(blk))if(await prlHydSnap(blk,p.nm))h++;const n=h+await prlGlFill(blk);
+ /* 2026-12-09 사용자 "주소도 찾아서 넣어": 주소 칸이 비었으면 측정 지점(소화전) 좌표로 카카오 좌표→주소 */for(const p of prlPts(blk))if(!p.addr&&p.lat!=null){try{await prlAddr(p.nm,null)}catch(_){}}return n}
+async function prlGlFill(blk){const v=LQ.data.get(blk);if(!v)return 0;let n=0;for(const p of prlPts(blk)){if(p.gl!=null)continue;let z=null,src='';
+  if(p.lat!=null&&typeof elevAt==='function'){const e=elevAt(p.lat,p.lng);if(e&&isFinite(e.z)){z=e.z;src=`관망해석 표고(가까운 절점 ${Math.round(e.d)}m${e.n>1?'·'+e.n+'개 평균':''})`}}
+  if(z==null&&p.node){try{const b=lqPB(blk),j=b&&b.elev?b.ids.indexOf(p.node):-1;if(j>=0&&isFinite(+b.elev[j])&&+b.elev[j]>-1){z=Math.round(+b.elev[j]*10)/10;src='모델 절점 '+p.node+' 표고'}}catch(_){}}
+  if(z!=null){await prlSet(blk,p.nm,{gl:z,glSrc:src});n++}}return n}
 const prlK=m=>m/10,prlF=(v,d)=>v==null||!isFinite(v)?PRL_NEED:(+v).toFixed(d);
 function prlRow(blk,p){const s=prlStat(blk,p.nm),M=prlMeta(blk),gl=p.gl,hd=x=>s&&gl!=null?x+gl:null;
  return{s,per:s?`${fmtD(s.f)}~${fmtD(s.l)}`:PRL_NEED,mx:s?prlK(s.mx):null,av:s?prlK(s.av):null,mn:s?prlK(s.mn):null,hmx:s?hd(s.mx):null,hav:s?hd(s.av):null,hmn:s?hd(s.mn):null,res:M.res||'',hwl:M.hwl!=null?M.hwl:null,lwl:M.lwl!=null?M.lwl:null}}
 /* 전경·근경 = 지점 30m 안 사진(가까운 순, 창에서 바꿀 수 있음) */
 function prlNearPh(p,R){if(p.lat==null)return[];R=R||30;const out=[];for(const m of PH.list){if(!m||m.del||m.map||m.lat==null||!isFinite(+m.lat)||!+m.lat)continue;const d=Math.hypot((+m.lng-p.lng)*88800,(+m.lat-p.lat)*111000);if(d<=R)out.push({m,d})}return out.sort((a,b)=>a.d-b.d).slice(0,30)}
-function prlPhOf(p){const N=prlNearPh(p),by=id=>{const m=id&&id!=='-'&&PH.byId.get(id);return m&&!m.del?m:null};let a=by(p.f1),b=by(p.f2);const rest=N.map(o=>o.m).filter(m=>m!==a&&m!==b);let aa=false,ab=false;
- if(!a&&p.f1!=='-'){a=rest.shift()||null;aa=!!a}if(!b&&p.f2!=='-'){b=rest.shift()||null;ab=!!b}return{a,b,N,aa,ab}}
+function prlPhIsPr(m){try{return /수압/.test([m.name,m.memo,m.note,m.tag,m.cap].filter(Boolean).join(' '))}catch(_){return false}}
+function prlPhOf(p){const N=prlNearPh(p),by=id=>{const m=id&&id!=='-'&&PH.byId.get(id);return m&&!m.del?m:null};let a=p.f1==='rv'?null:by(p.f1),b=p.f2==='rv'?null:by(p.f2);/* 2026-12-09 사용자 "잘못 들어간 사진·민원대응사진이야": 30m 안 아무 사진(민원대응·누수탐사 등)이나 자동으로 넣던 것을 멈춤 → 자동은 이름·메모에 '수압'이 든 사진만, 나머지는 로드뷰. 다른 사진은 칸에서 직접 고를 때만 */const rest=N.map(o=>o.m).filter(m=>m!==a&&m!==b&&prlPhIsPr(m));let aa=false,ab=false;
+ if(!a&&p.f1!=='-'&&p.f1!=='rv'){a=rest.shift()||null;aa=!!a}if(!b&&p.f2!=='-'&&p.f2!=='rv'){b=rest.shift()||null;ab=!!b}return{a,b,N,aa,ab}}
+/* 2026-12-09 사용자 "소화전 위치야": 수압 측정 지점 = 소화전 → 찍은 자리·주소 좌표 50m 안 가장 가까운 소화전(시설물 sym 'hyd') 자리로 맞춤 */
+const PRL_HYD_R=50;
+function prlHydNear(lat,lng){if(typeof FAC==='undefined'||!FAC.n||lat==null||typeof facNear!=='function')return null;const o=facNear(lat,lng,false,PRL_HYD_R).find(c=>{try{return facKindInfo(FAC.kinds[FAC.k[c.i]]).sym==='hyd'}catch(_){return false}});return o||null}
+async function prlHydSnap(blk,nm){const v=LQ.data.get(blk),x=v&&v.meta&&v.meta.pts&&v.meta.pts[nm];if(!x||x.hyd||!isFinite(+x.lat)||!+x.lat)return false;const o=prlHydNear(+x.lat,+x.lng);if(!o)return false;
+ let id='';try{id=facName(o.i)}catch(_){id='소화전'}await prlSet(blk,nm,Object.assign({lat:+(+FAC.y[o.i]).toFixed(7),lng:+(+FAC.x[o.i]).toFixed(7),llSrc:`소화전 ${id} (찍은 자리에서 ${Math.round(o.d)}m)`,hyd:id},/^(관망해석 표고|모델 절점)/.test(x.glSrc||'')?{gl:'',glSrc:''}:{}));return true}
+/* 전경·근경 로드뷰 캡처(사용자 2026-12-09 A안: 30m 안 현장 사진이 없을 때만 자동으로 씀, 칸에서 '로드뷰'를 고르면 늘 씀).
+   카카오 로드뷰 그림은 다른 도메인이라 캔버스로 못 읽을 때가 많음 → 먼저 로드뷰 캔버스 읽기를 해 보고, 막히면 크롬 '이 탭 공유'(getDisplayMedia) 한 번 허락받아 로드뷰 칸만 잘라 씀. 이 기기 IDB prl:rv:<소블록>:<열>:<1|2> */
+const prlRvKey=(blk,nm,k)=>`prl:rv:${blk}:${nm}:${k}`;
+async function prlRvGet(blk,nm,k){try{const o=await IDB.get(prlRvKey(blk,nm,k));return o&&o.blob?o:null}catch(_){return null}}
+const prlSleep=ms=>new Promise(r=>setTimeout(r,ms));
+function prlBear(a,b){const y=Math.sin((b.lng-a.lng)*Math.PI/180)*Math.cos(b.lat*Math.PI/180),x=Math.cos(a.lat*Math.PI/180)*Math.sin(b.lat*Math.PI/180)-Math.sin(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.cos((b.lng-a.lng)*Math.PI/180);return (Math.atan2(y,x)*180/Math.PI+360)%360}
+function prlBlank(c){try{const g=c.getContext('2d'),d=g.getImageData(0,0,c.width,c.height).data;let a=0,n=0;for(let i=0;i<d.length;i+=4*97){n++;if(d[i]+d[i+1]+d[i+2]>30&&d[i+3]>0)a++}return a<n*.2}catch(_){return true}}
+async function prlRvCanvas(el){const cs=[...el.querySelectorAll('canvas')].filter(c=>c.width>100&&c.height>100).sort((a,b)=>b.width*b.height-a.width*a.height);if(!cs.length)return null;const r=el.getBoundingClientRect(),o=document.createElement('canvas');o.width=Math.round(r.width*Math.min(2,devicePixelRatio||1));o.height=Math.round(r.height*Math.min(2,devicePixelRatio||1));const g=o.getContext('2d');
+ try{await new Promise(res=>requestAnimationFrame(res));for(const c of cs.slice().reverse()){const q=c.getBoundingClientRect();g.drawImage(c,(q.left-r.left)/r.width*o.width,(q.top-r.top)/r.height*o.height,q.width/r.width*o.width,q.height/r.height*o.height)}if(prlBlank(o))return null;return await new Promise(res=>o.toBlob(res,'image/jpeg',.9))}catch(_){return null}}
+async function prlRvScreen(el){if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia)return null;let S=PRL.ds;if(!S||!S.getVideoTracks().some(t=>t.readyState==='live')){S=PRL.ds=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser'},audio:false,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude'});S.getVideoTracks()[0].addEventListener('ended',()=>{if(PRL.ds===S)PRL.ds=null})}
+ const vd=document.createElement('video');vd.muted=true;vd.playsInline=true;vd.srcObject=S;await vd.play();await prlSleep(350);const r=el.getBoundingClientRect(),sx=vd.videoWidth/innerWidth,sy=vd.videoHeight/innerHeight,o=document.createElement('canvas');o.width=Math.round(r.width*sx);o.height=Math.round(r.height*sy);
+ o.getContext('2d').drawImage(vd,r.left*sx,r.top*sy,r.width*sx,r.height*sy,0,0,o.width,o.height);vd.pause();vd.srcObject=null;return await new Promise(res=>o.toBlob(res,'image/jpeg',.9))}
+function prlRvStop(){try{if(PRL.ds)PRL.ds.getTracks().forEach(t=>t.stop())}catch(_){}PRL.ds=null}
+async function prlRvCap(blk,nm,ks,btn){const p=prlPts(blk).find(x=>x.nm===nm);if(!p||p.lat==null){alert('위치가 없어 로드뷰를 찾을 수 없습니다. 📍 지도에서 찍기를 먼저 하세요.');return 0}
+ if(typeof kvGoAt!=='function'||typeof kvKey!=='function'||!kvKey()){alert('카카오 JavaScript 키가 없어 로드뷰를 열 수 없습니다(🚶 로드뷰 창의 키 설정).');return 0}
+ const w=$('prlW'),t0=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='⏳ 로드뷰…'}let n=0;
+ try{if(KV.tab!=='rv'&&typeof kvTab==='function')kvTab('rv');kvGoAt(p.lat,p.lng,`${p.no}번 수압 측정 ${p.hyd?'· '+p.hyd:''}`,p.addr||'');if(w)w.style.visibility='hidden';
+  let ok=false;for(let i=0;i<40&&!ok;i++){await prlSleep(250);try{ok=!!(KV.rv&&KV.rv.getPanoId&&KV.rv.getPanoId()&&KV.rv.getPosition())}catch(_){}}
+  if(!ok)throw new Error('이 자리 200m 안에 카카오 로드뷰가 없습니다.');
+  const ps=KV.rv.getPosition(),pa={lat:ps.getLat(),lng:ps.getLng()},d=Math.hypot((p.lng-pa.lng)*88800,(p.lat-pa.lat)*111000),pan=prlBear(pa,{lat:p.lat,lng:p.lng}),el=$('kvRv');
+  for(const k of ks){/* 전경 = 넓게(줌 0, 살짝 아래) · 근경 = 지점 쪽 확대(거리 따라 줌 1~3, 더 아래) */const tilt=k===1?-Math.min(12,Math.atan2(1.7,Math.max(d,3))*180/Math.PI*.6):-Math.min(35,Math.atan2(1.7,Math.max(d,2))*180/Math.PI),zoom=k===1?0:(d<8?1:d<20?2:3);
+   KV.wantPan=null;KV.rv.setViewpoint({pan,tilt,zoom});await prlSleep(1800);let blob=await prlRvCanvas(el),how='로드뷰 캔버스';
+   if(!blob){how='탭 화면';try{blob=await prlRvScreen(el)}catch(e){throw new Error(e&&e.name==='NotAllowedError'?'화면 공유를 허락하지 않아 로드뷰를 캡처하지 못했습니다.':'이 기기·브라우저에서는 로드뷰 캡처가 막혀 있습니다(PC 크롬에서 해 보세요). '+((e&&e.message)||''))}}
+   if(!blob)throw new Error('이 기기·브라우저에서는 로드뷰 캡처가 막혀 있습니다(PC 크롬에서 해 보세요).');
+   await IDB.set(prlRvKey(blk,nm,k),{blob,lat:p.lat,lng:p.lng,pan:Math.round(pan),d:Math.round(d),how,at:Date.now()});n++}
+  PRL.cvs=null;PRL.rvKey=''}catch(e){alert('로드뷰 캡처: '+((e&&e.message)||e))}finally{if(w)w.style.visibility='';if(btn){btn.disabled=false;btn.textContent=t0}prlRender()}return n}
+/* 전경(k=1)·근경(k=2) 그림: 칸에서 고른 사진 > (로드뷰를 고르지 않았으면) 30m 안 현장 사진 > 로드뷰 캡처 */
+async function prlFoto(blk,p,k){const P2=prlPhOf(p),f=k===1?p.f1:p.f2,m=k===1?P2.a:P2.b;if(f==='-')return null;
+ if(f!=='rv'&&m){try{const b=(await ldgBlobs([m]))[0];if(b)return{blob:b,src:'ph'}}catch(_){}}const o=await prlRvGet(blk,p.nm,k);return o?{blob:o.blob,src:'rv',o}:null}
 /* 위치도 = 📸 위치 캡처와 같은 모양(빨간 점·번호 상자), 이 기기 IDB prl:loc:<소블록>:<열> 에만(사진 목록에 안 섞음) */
 async function prlLoc(blk,p,force){if(p.lat==null)return null;const key=`prl:loc:${blk}:${p.nm}`;let o=null;try{o=await IDB.get(key)}catch(_){}
  if(o&&o.blob&&!force&&Math.abs(o.lat-p.lat)<1e-7&&Math.abs(o.lng-p.lng)<1e-7)return o;
@@ -21845,25 +21901,35 @@ async function prlLoc(blk,p,force){if(p.lat==null)return null;const key=`prl:loc
 /* 그래프: 1분 수압(kgf/㎠), 최대·평균·최소 선, 날짜 눈금 */
 function prlGraph(g,x,y,w,h,blk,p,st,sc){sc=sc||1;const v=LQ.data.get(blk),r=prlRange(v),FN=(wt,sz)=>`${wt} ${sz*sc}px "Noto Sans KR","Malgun Gothic",sans-serif`;g.save();g.fillStyle='#fff';g.fillRect(x,y,w,h);
  if(!r||!st){g.fillStyle='#94a3b8';g.font=FN(400,20);g.textAlign='center';g.textBaseline='middle';g.fillText('(측정기간 안 수압 자료 없음)',x+w/2,y+h/2);g.restore();return}
- const L0=x+78*sc,R0=x+w-20*sc,T0=y+40*sc,B0=y+h-46*sc,t0=v.t[r[0]],t1=v.t[r[1]],pa=v.P[p.nm];let lo=prlK(st.mn),hi=prlK(st.mx);const pad=Math.max(.05,(hi-lo)*.12);lo=Math.max(0,lo-pad);hi=hi+pad;
- const st0=(hi-lo)/5,mag=Math.pow(10,Math.floor(Math.log10(st0))),stp=[1,2,2.5,5,10].map(k=>k*mag).find(k=>k>=st0)||st0;lo=Math.floor(lo/stp)*stp;hi=Math.ceil(hi/stp)*stp;
+ /* 2026-12-09 사용자 "보조축엔 동수두 그래프를 넣어": G.L이 있으면 오른쪽 보조축 = 동수두(m) = 수압(kgf/㎠)×10 + G.L.
+    두 선 모양이 같아 겹치지 않게 수압은 위쪽 절반, 동수두는 아래쪽 절반에 오도록 두 축 범위를 벌림 */
+ const gl=p.gl!=null&&isFinite(+p.gl)?+p.gl:null,HD=gl!=null;
+ const L0=x+78*sc,R0=x+w-(HD?78:20)*sc,T0=y+40*sc,B0=y+h-46*sc,t0=v.t[r[0]],t1=v.t[r[1]],pa=v.P[p.nm];
+ const nice=(lo,hi,n)=>{const st0=(hi-lo)/n,mag=Math.pow(10,Math.floor(Math.log10(st0))),stp=[1,2,2.5,5,10].map(k=>k*mag).find(k=>k>=st0)||st0;return[Math.floor(lo/stp)*stp,Math.ceil(hi/stp)*stp,stp]};
+ let lo=prlK(st.mn),hi=prlK(st.mx);const pad=Math.max(.05,(hi-lo)*.12);lo=Math.max(0,lo-pad);hi=hi+pad;if(HD)lo=Math.max(0,lo-(hi-lo)*1.1);
+ let stp;[lo,hi,stp]=nice(lo,hi,HD?6:5);
+ let hlo=0,hhi=1,hst=1;if(HD){hlo=st.mn+gl;hhi=st.mx+gl;const hp=Math.max(.5,(hhi-hlo)*.12);hlo-=hp;hhi+=hp;hhi+=(hhi-hlo)*1.1;[hlo,hhi,hst]=nice(hlo,hhi,6)}
+ const YH=val=>B0-(val-hlo)/(hhi-hlo||1)*(B0-T0);
  const X=t=>L0+(t-t0)/Math.max(1,t1-t0)*(R0-L0),Y=val=>B0-(val-lo)/(hi-lo||1)*(B0-T0);
  g.strokeStyle='#e2e8f0';g.lineWidth=1*sc;g.fillStyle='#475569';g.font=FN(400,15);g.textAlign='right';g.textBaseline='middle';
  for(let val=lo;val<=hi+1e-9;val+=stp){const yy=Y(val);g.beginPath();g.moveTo(L0,yy);g.lineTo(R0,yy);g.stroke();g.fillText(val.toFixed(stp<.1?2:1),L0-8*sc,yy)}
+ if(HD){g.fillStyle='#c2410c';g.textAlign='left';for(let val=hlo;val<=hhi+1e-9;val+=hst){const yy=YH(val);g.strokeStyle='#334155';g.beginPath();g.moveTo(R0,yy);g.lineTo(R0+5*sc,yy);g.stroke();g.fillText(val.toFixed(hst<1?1:0),R0+8*sc,yy)}g.save();g.translate(x+w-10*sc,(T0+B0)/2);g.rotate(-Math.PI/2);g.textAlign='center';g.textBaseline='bottom';g.font=FN(700,14);g.fillText('동수두(m)',0,0);g.restore();g.save();g.translate(x+14*sc,(T0+B0)/2);g.rotate(-Math.PI/2);g.textAlign='center';g.textBaseline='top';g.font=FN(700,14);g.fillStyle='#1d4ed8';g.fillText('수압(kgf/㎠)',0,0);g.restore();g.fillStyle='#475569';g.textAlign='right'}
  g.textAlign='center';g.textBaseline='top';const day=864e5,dd=new Date(t0);dd.setHours(0,0,0,0);const nd=Math.ceil((t1-t0)/day)+1,every=Math.max(1,Math.ceil(nd/12));
  for(let k=0,t=dd.getTime();t<=t1;t+=day,k++){if(t<t0)continue;const xx=X(t);g.strokeStyle='#cbd5e1';g.beginPath();g.moveTo(xx,T0);g.lineTo(xx,B0);g.stroke();if(k%every===0){const d=new Date(t);g.fillText(`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,xx,B0+6*sc)}}
  /* 한 픽셀 칸마다 최소~최대(1분 자료가 많아도 모양 그대로) */
  g.strokeStyle='#2563eb';g.lineWidth=1.6*sc;g.beginPath();let px=-1,mnv=Infinity,mxv=-Infinity,started=false,last=null;const flush=()=>{if(px<0||!isFinite(mnv))return;const a=Y(prlK(mxv)),b=Y(prlK(mnv));if(!started){g.moveTo(px,a);started=true}else g.lineTo(px,a);g.lineTo(px,b)};
- for(let i=r[0];i<=r[1];i++){const val=pa[i];if(!isFinite(val))continue;const xx=Math.round(X(v.t[i]));if(last!=null&&v.t[i]-last>30*6e4){flush();px=-1;mnv=Infinity;mxv=-Infinity;g.stroke();g.beginPath();started=false}last=v.t[i];if(xx!==px){flush();px=xx;mnv=Infinity;mxv=-Infinity}if(val<mnv)mnv=val;if(val>mxv)mxv=val}flush();g.stroke();
+ const line=(col,YY)=>{g.strokeStyle=col;g.lineWidth=1.6*sc;g.beginPath();px=-1;mnv=Infinity;mxv=-Infinity;started=false;last=null;const fl=()=>{if(px<0||!isFinite(mnv))return;const a=YY(mxv),b=YY(mnv);if(!started){g.moveTo(px,a);started=true}else g.lineTo(px,a);g.lineTo(px,b)};
+  for(let i=r[0];i<=r[1];i++){const val=pa[i];if(!isFinite(val))continue;const xx=Math.round(X(v.t[i]));if(last!=null&&v.t[i]-last>30*6e4){fl();px=-1;mnv=Infinity;mxv=-Infinity;g.stroke();g.beginPath();started=false}last=v.t[i];if(xx!==px){fl();px=xx;mnv=Infinity;mxv=-Infinity}if(val<mnv)mnv=val;if(val>mxv)mxv=val}fl();g.stroke()};
+ line('#2563eb',m=>Y(prlK(m)));if(HD){line('#ea580c',m=>YH(m+gl));[['최대',st.mx],['평균',st.av],['최저',st.mn]].forEach(([n,val],k)=>{const yy=YH(val+gl);g.setLineDash([3*sc,4*sc]);g.strokeStyle='#fb923c';g.lineWidth=1*sc;g.beginPath();g.moveTo(L0,yy);g.lineTo(R0,yy);g.stroke();g.setLineDash([]);g.font=FN(700,13);const lb=`동수두 ${n} ${(val+gl).toFixed(2)}`,tw=g.measureText(lb).width,xl=L0+8*sc+k*0;g.fillStyle='rgba(255,255,255,.88)';g.fillRect(xl-2*sc,yy-(k===2?-3:18)*sc,tw+6*sc,16*sc);g.fillStyle='#c2410c';g.textAlign='left';g.textBaseline=k===2?'top':'bottom';g.fillText(lb,xl+1*sc,yy+(k===2?4:-3)*sc)})}
  [['최대',st.mx,'#dc2626'],['평균',st.av,'#16a34a'],['최소',st.mn,'#9333ea']].forEach(([n,val,c])=>{const yy=Y(prlK(val));g.setLineDash([8*sc,6*sc]);g.strokeStyle=c;g.lineWidth=1.3*sc;g.beginPath();g.moveTo(L0,yy);g.lineTo(R0,yy);g.stroke();g.setLineDash([]);g.font=FN(700,14);const lb=`${n} ${prlK(val).toFixed(2)}`,tw=g.measureText(lb).width;g.fillStyle='rgba(255,255,255,.88)';g.fillRect(R0-tw-10*sc,yy-19*sc,tw+8*sc,17*sc);g.fillStyle=c;g.textAlign='right';g.textBaseline='bottom';g.fillText(lb,R0-6*sc,yy-3*sc)});
  g.strokeStyle='#334155';g.lineWidth=1.2*sc;g.strokeRect(L0,T0,R0-L0,B0-T0);
- g.fillStyle='#0f172a';g.font=FN(700,17);g.textAlign='left';g.textBaseline='middle';g.fillText(`수압(kgf/㎠) · ${p.no}번 ${p.addr||p.nm} · ${fmtDT(t0).slice(0,16)} ~ ${fmtDT(t1).slice(0,16)} · 1분 자료 ${st.n.toLocaleString()}개`,x+12*sc,y+20*sc,w-24*sc);
+ g.fillStyle='#0f172a';g.font=FN(700,17);g.textAlign='left';g.textBaseline='middle';g.fillText(`수압(kgf/㎠, 파랑·왼쪽)${HD?` · 동수두(m, 주황·오른쪽) = 수압×10 + G.L ${gl}`:' · G.L 없음(동수두 선 없음)'} · ${p.no}번 ${p.addr||p.nm} · ${fmtDT(t0).slice(0,16)} ~ ${fmtDT(t1).slice(0,16)} · 1분 자료 ${st.n.toLocaleString()}개`,x+12*sc,y+20*sc,w-24*sc);
  g.restore()}
 async function prlGraphBlob(blk,p){const c=document.createElement('canvas');c.width=1600;c.height=700;const g=c.getContext('2d');prlGraph(g,0,0,1600,700,blk,p,prlStat(blk,p.nm),1.4);return await new Promise(r=>c.toBlob(r,'image/jpeg',.92))}
 async function prlImg(m){if(!m)return null;try{const b=(await ldgBlobs([m]))[0];return await ldvImgOf(b)}catch(_){return null}}
 /* 관리대장 한 장 (A4 세로, 용역 서식 '관리대장' 시트 칸 그대로) */
 async function prlDraw(blk,p){const W=1240,H=1754,M=56,IW=W-2*M,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d'),R=prlRow(blk,p),PHs=prlPhOf(p);
- const loc=await prlLoc(blk,p,false),imL=loc&&loc.blob?await ldvImgOf(loc.blob):null,imA=await prlImg(PHs.a),imB=await prlImg(PHs.b);
+ const loc=await prlLoc(blk,p,false),imL=loc&&loc.blob?await ldvImgOf(loc.blob):null,FA=await prlFoto(blk,p,1),FB=await prlFoto(blk,p,2),imA=FA?await ldvImgOf(FA.blob):null,imB=FB?await ldvImgOf(FB.blob):null;
  const FN=(w,sz)=>`${w} ${sz}px "Noto Sans KR","Malgun Gothic",sans-serif`,ln='#334155',hb='#eef2ff';g.fillStyle='#fff';g.fillRect(0,0,W,H);g.textBaseline='middle';
  const box=(x,y,w,h,fill)=>{if(fill){g.fillStyle=fill;g.fillRect(M+x,y,w,h)}g.strokeStyle=ln;g.lineWidth=1.5;g.strokeRect(M+x,y,w,h)};
  const txt=(t,x,y,w,h,o={})=>{const L2=String(t??'').split('\n');let sz=o.sz||21;g.font=FN(o.b?700:400,sz);while(sz>11&&Math.max(...L2.map(s=>g.measureText(s).width))>w-14){sz--;g.font=FN(o.b?700:400,sz)}g.fillStyle=o.c||(L2[0]===PRL_NEED?'#b45309':'#0f172a');g.textAlign=o.al||'center';
@@ -21884,7 +21950,7 @@ async function prlDraw(blk,p){const W=1240,H=1754,M=56,IW=W-2*M,cv=document.crea
  /* 그래프 */
  C('그래프',0,y,IW,hh);y+=hh;const gh=H-M-110-30-y;box(0,y,IW,gh);prlGraph(g,M+2,y+2,IW-4,gh-4,blk,p,R.s,1);g.strokeStyle=ln;g.lineWidth=1.5;g.strokeRect(M,y,IW,gh);y+=gh;
  /* 비고 */
- const nt=[p.lat!=null?`위치 ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${p.llSrc?' ('+p.llSrc+')':''}`:'위치 없음 → 창에서 📍 지도에서 찍기',p.node?`누수 분석 연결: 모델 절점 ${p.node}`:'',p.isIn?'유입점 지점':'','동수두 = 수압(m) + G.L',(PHs.aa||PHs.ab)?'전경·근경 = 지점 30m 안 가까운 사진(자동)':''].filter(Boolean).join(' · ');
+ const nt=[p.lat!=null?`위치 ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${p.llSrc?' ('+p.llSrc+')':''}`:'위치 없음 → 창에서 📍 지도에서 찍기',p.node?`누수 분석 연결: 모델 절점 ${p.node}`:'',p.isIn?'유입점 지점':'','동수두 = 수압(kgf/㎠)×10 + G.L',p.gl!=null&&p.glSrc&&p.glSrc!=='직접 넣음'?'G.L = '+p.glSrc:'',(FA&&FA.src==='rv')||(FB&&FB.src==='rv')?`${[FA&&FA.src==='rv'?'전경':'',FB&&FB.src==='rv'?'근경':''].filter(Boolean).join('·')} = 카카오 로드뷰 캡처(촬영 시점은 카카오 기준)`:'',p.hyd?'측정 지점 = '+p.hyd:'',(PHs.aa&&FA&&FA.src==='ph')||(PHs.ab&&FB&&FB.src==='ph')?'전경·근경 = 지점 30m 안 가까운 사진(자동)':''].filter(Boolean).join(' · ');
  C('비고',0,y,170,110);V(nt,170,y,IW-170,110,{al:'left',sz:16,c:'#334155'});
  g.font=FN(400,15);g.fillStyle='#64748b';g.textAlign='right';g.fillText(`출력 ${fmtDT(Date.now())}`,W-M,H-M+14);
  return{cv,miss:[!imL?'위치도':'',!imA?'전경':'',!imB?'근경':'',p.gl==null?'G.L':'',!p.addr?'주소':'',!R.s?'수압 자료':''].filter(Boolean)}}
@@ -21893,22 +21959,24 @@ function prlWin(){let w=$('prlW');if(w)return w;w=document.createElement('div');
  w.innerHTML=`<div class="fldBox ldvBox prlBox"><div class="fldHd"><b>📈 수압측정 대장</b><small class="ldvSub">관리대장 · 엑셀 대장 묶음 · ②-4 누수 분석과 같은 자료</small><button type="button" class="fldX" aria-label="닫기">✕</button></div><div class="fldBd">
   <div class="prlTop"><label>소블록 <select data-b="blk"></select></label><label>측정기간 <input type="date" data-b="d0"> ~ <input type="date" data-b="d1"></label></div>
   <div class="ldvX prlB"><label>🏞 배수지 <input type="text" data-m="res" placeholder="예: 마산배수지"></label><label class="prlS">H.W.L(m) <input type="number" step="any" data-m="hwl"></label><label class="prlS">L.W.L(m) <input type="number" step="any" data-m="lwl"></label><label>🚰 유입점 주소 <input type="text" data-m="inlet" placeholder="리스트 '유입점' 칸"></label></div>
+  <div class="ldvX prlU"></div>
   <div class="prlPts"></div>
   <div class="sbtns"><label class="btn ol" style="cursor:pointer">📂 수압 자료 넣기<input type="file" data-b="f" accept=".xlsx,.xlsm,.xls,.csv,.txt" multiple hidden></label><button type="button" class="btn" data-a="pv">📄 관리대장 미리보기</button></div>
   <p class="hint prlMsg"></p>
   <div class="ldvPv"><p class="hint">소블록을 고르고 📄 관리대장 미리보기를 누르세요.</p></div>
   <div class="sbtns ldvOut"><button type="button" class="btn ol" data-a="pr" disabled>🖨 인쇄·PDF</button><button type="button" class="btn ol" data-a="hw" disabled>📝 한글</button><button type="button" class="btn ol" data-a="im" disabled>🖼 그림 저장</button><button type="button" class="btn ol" data-a="pk" title="용역 수압측정 대장(xlsm)에 붙일 리스트·전체수압 엑셀 + 사진 폴더(번호.png·-1 전경·-2 근경·-3 그래프)">📒 엑셀 대장 묶음</button><button type="button" class="btn ol" data-a="lq">💧 누수 분석(②-4)</button></div>
   <p class="hint">수압 자료는 ②-4 누수 분석과 같은 자료입니다. 여기서 고친 G.L·배수지 수위·유입점은 🔴 경계밸브 추적·📐 수압 차이에, 📍 찍은 위치는 80m 안 모델 절점으로 L2 위치 계산에 바로 쓰입니다. 동수두 = 수압(m) + G.L. 자료에 없는 값은 '확인 필요'로 나옵니다. 위치도는 이 기기에만 저장합니다.</p></div></div>`;
- document.body.appendChild(w);w.querySelector('.fldX').onclick=()=>{w.hidden=true};w.addEventListener('click',e=>{if(e.target===w)w.hidden=true});
+ document.body.appendChild(w);w.querySelector('.fldX').onclick=()=>{w.hidden=true;prlRvStop()};w.addEventListener('click',e=>{if(e.target===w){w.hidden=true;prlRvStop()}});
  w.querySelector('.fldBox').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,nm=b.dataset.nm;
   if(a==='pv')prlShow();else if(a==='pk')prlPack(b);else if(a==='lq'){w.hidden=true;try{const o=$('lqBlk');if(o&&PRL.blk&&[...o.options].some(x=>x.value===PRL.blk)){o.value=PRL.blk;o.dispatchEvent(new Event('change'))}}catch(_){}if(typeof window.gwWinOpen==='function'&&(document.documentElement.classList.contains('gwOn')||document.body.classList.contains('gwOn')))window.gwWinOpen('leak');else try{const s=$('lqSec');if(s)s.scrollIntoView({block:'start',behavior:'smooth'})}catch(_){}}
-  else if(a==='pick')prlPick(nm);else if(a==='adr')prlAddr(nm,b);else if(a==='rel'){try{await IDB.set(`prl:loc:${PRL.blk}:${nm}`,null)}catch(_){}phToast('🗺 위치도를 다음 미리보기 때 다시 찍습니다.')}
+  else if(a==='rv'){await prlRvCap(PRL.blk,nm,[1,2],b)}else if(a==='pick')prlPick(nm);else if(a==='adr')prlAddr(nm,b);else if(a==='rel'){try{await IDB.set(`prl:loc:${PRL.blk}:${nm}`,null)}catch(_){}phToast('🗺 위치도를 다음 미리보기 때 다시 찍습니다.')}
   else if(PRL.cvs&&PRL.cvs.length)ldvOutX(a,b,PRL.cvs,'수압측정 대장',`수압측정대장_${fileSafe(PRL.blk)}_${fldToday().replace(/-/g,'')}`)});
  w.addEventListener('change',async e=>{const t=e.target;if(t.dataset.b==='blk'){PRL.blk=t.value;prlDefRange(PRL.blk);PRL.cvs=null;prlRender();return}
   if(t.dataset.b==='d0'||t.dataset.b==='d1'){PRL[t.dataset.b]=t.value;PRL.cvs=null;prlRender();return}
+  if(t.dataset.b==='pu'){if(!t.value)return;await prlSetUnit(PRL.blk,t.value);PRL.cvs=null;prlRender();try{phToast('📏 수압 단위를 '+LQ_PU[t.value][1]+'(으)로 다시 셈했습니다.')}catch(_){}return}
   if(t.dataset.b==='f'){const fs=[...t.files];t.value='';if(fs.length)prlLoad(fs);return}
   if(t.dataset.m){await prlSetB(PRL.blk,{[t.dataset.m]:t.value.trim()});PRL.cvs=null;return}
-  if(t.dataset.p){const nm=t.closest('[data-pt]').dataset.pt,k=t.dataset.p;let val=t.value.trim();if(k==='no')val=val===''?'':+val;await prlSet(PRL.blk,nm,{[k]:val});PRL.cvs=null;if(k==='no'||k==='f1'||k==='f2')prlRender()}});
+  if(t.dataset.p){const nm=t.closest('[data-pt]').dataset.pt,k=t.dataset.p;let val=t.value.trim();if(k==='no')val=val===''?'':+val;await prlSet(PRL.blk,nm,k==='gl'?{gl:val,glSrc:val===''?'':'직접 넣음'}:{[k]:val});PRL.cvs=null;if(k==='no'||k==='f1'||k==='f2')prlRender()}});
  return w}
 async function prlOpen(mode){const w=prlWin();w.hidden=false;const bs=prlBlks();if(!bs.includes(PRL.blk)){let pick='';try{const s=$('lqBlk');if(s&&bs.includes(s.value))pick=s.value}catch(_){}PRL.blk=pick||bs[0]||'';prlDefRange(PRL.blk)}prlRender();
  if(mode==='pk'&&PRL.blk)setTimeout(()=>{const b=w.querySelector('[data-a="pk"]');if(b)b.scrollIntoView({block:'center'})},100)}
@@ -21916,18 +21984,22 @@ function prlRender(){const w=$('prlW');if(!w)return;const bs=prlBlks(),sel=w.que
  w.querySelector('[data-b="d0"]').value=PRL.d0||'';w.querySelector('[data-b="d1"]').value=PRL.d1||'';const M=prlMeta(PRL.blk);['res','hwl','lwl','inlet'].forEach(k=>{const i=w.querySelector(`[data-m="${k}"]`);if(i&&document.activeElement!==i)i.value=M[k]!=null?M[k]:''});
  w.querySelectorAll('[data-m]').forEach(i=>i.disabled=!PRL.blk);w.querySelectorAll('.ldvOut [data-a="pr"],.ldvOut [data-a="hw"],.ldvOut [data-a="im"]').forEach(b=>b.disabled=!(PRL.cvs&&PRL.cvs.length));
  const el=w.querySelector('.prlPts');if(!PRL.blk){el.innerHTML=`<p class="hint">②-4 누수 분석에 1분 수압 자료가 없습니다. 아래 📂 수압 자료 넣기로 용역 수압측정 대장(xlsm, '…전체수압' 시트)이나 수압계 CSV(첫 열 시각, P1~P8 수압)를 넣으세요. 파일 이름에 소블록 이름이 있으면 그 소블록으로 들어갑니다.</p>`;return}
- const ps=prlPts(PRL.blk);el.innerHTML=ps.map(p=>{const R=prlRow(PRL.blk,p),P2=prlPhOf(p),opt=(cur,au)=>`<option value="">${au?'자동(가까운 사진)':'자동'}</option><option value="-"${cur==='-'?' selected':''}>비움</option>`+P2.N.map(o=>`<option value="${esc(o.m.id)}"${cur===o.m.id?' selected':''}>${esc(String(o.m.name||'사진').slice(0,24))} · ${Math.round(o.d)}m</option>`).join('');
+ if(!PRL.glDone)PRL.glDone=new Set();if(!PRL.glDone.has(PRL.blk)){PRL.glDone.add(PRL.blk);prlAutoFill(PRL.blk).then(n=>{if(n){PRL.cvs=null;prlRender()}}).catch(e=>console.warn('prlAutoFill',e))}
+ {const bk=PRL.blk,key=bk+'|'+prlPts(bk).map(p=>p.nm).join(',');if(PRL.rvKey!==key){PRL.rvKey=key;PRL.rvHas={};Promise.all(prlPts(bk).map(async p=>{PRL.rvHas[p.nm]={1:!!(await prlRvGet(bk,p.nm,1)),2:!!(await prlRvGet(bk,p.nm,2))}})).then(()=>{if(PRL.blk===bk)prlRender()})}}
+ {const ue=w.querySelector('.prlU'),U=prlUnitSum(PRL.blk);if(ue){if(!U){ue.innerHTML=''}else{const kg=isFinite(U.md)?U.md/10:NaN,low=isFinite(kg)&&kg<1,hi=isFinite(kg)&&kg>15,pv=k=>{if(!isFinite(U.md)||U.k==='mix')return'';const o=U.k==='mix'?'kgf':U.k;return ' → 중앙값 '+(U.md*LQ_PU[k][0]/LQ_PU[o][0]/10).toFixed(2)+' kgf/㎠'};
+  ue.innerHTML=`<label>📏 수압계 원자료 단위 <select data-b="pu">${U.k==='mix'?'<option value="" selected>열마다 다름</option>':''}${Object.keys(LQ_PU).map(k=>`<option value="${k}"${k===U.k?' selected':''}>${LQ_PU[k][1]}${k===U.k?'':pv(k)}</option>`).join('')}</select></label><small class="${low||hi?'c-rd':'mute'}">${low?`⚠️ 지금 수압 중앙값 ${kg.toFixed(2)} kgf/㎠ — 너무 낮습니다. 수압계 값이 MPa면 MPa를 고르세요(×10.2).`:hi?`⚠️ 지금 수압 중앙값 ${kg.toFixed(1)} kgf/㎠ — 너무 높습니다. 원자료 단위를 확인하세요.`:isFinite(kg)?`지금 수압 중앙값 ${kg.toFixed(2)} kgf/㎠`:''} · 바꾸면 ②-4 누수 분석·경계밸브 추적 값도 같이 바뀝니다.</small>`}}}
+ const ps=prlPts(PRL.blk);el.innerHTML=ps.map(p=>{const R=prlRow(PRL.blk,p),P2=prlPhOf(p),RV=PRL.rvHas&&PRL.rvHas[p.nm]||{},kn=m=>{try{const k=phKd(m);return PH_KD[k]?PH_KD[k].n+' · ':''}catch(_){return''}},opt=(cur,au,k)=>`<option value="">${au?'자동(수압 사진)':RV[k]?'자동(로드뷰)':'자동(로드뷰 · 아직 안 찍음)'}</option><option value="rv"${cur==='rv'?' selected':''}>🚶 로드뷰 캡처${RV[k]?'':' (아직 안 찍음)'}</option><option value="-"${cur==='-'?' selected':''}>비움</option>`+P2.N.map(o=>`<option value="${esc(o.m.id)}"${cur===o.m.id?' selected':''}>${esc(kn(o.m)+String(o.m.name||'사진').slice(0,22))} · ${Math.round(o.d)}m</option>`).join('');
   return `<div class="prlPt" data-pt="${esc(p.nm)}"><div class="prlPh"><b>${p.isIn?'🚰 ':''}${esc(String(p.no))}번</b> <small>${esc(p.nm)} · ${esc(R.per)} · 최대/평균/최소 ${prlF(R.mx,2)}/${prlF(R.av,2)}/${prlF(R.mn,2)} kgf/㎠</small></div>
-   <div class="ldvX"><label class="prlS">순번 <input type="number" data-p="no" value="${esc(String(p.no))}" style="max-width:5em"></label><label>📍 주소 <input type="text" data-p="addr" value="${esc(p.addr)}" placeholder="측정 지점 주소"></label><button type="button" class="btn ol sm" data-a="adr" data-nm="${esc(p.nm)}" title="찍은 위치로 주소 찾기">↻ 주소</button><label class="prlS">G.L(m) <input type="number" step="any" data-p="gl" value="${p.gl!=null?p.gl:''}" placeholder="${PRL_NEED}" style="max-width:7em"></label><label>비고 <input type="text" data-p="note" value="${esc(p.note)}" placeholder="예: 관리번호"></label></div>
-   <div class="ldvX"><span class="prlLL">${p.lat!=null?`🗺 ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${p.llSrc?' · '+esc(p.llSrc):''}`:'🗺 위치 없음'}</span><button type="button" class="btn ol sm" data-a="pick" data-nm="${esc(p.nm)}">📍 지도에서 찍기</button>${p.lat!=null?`<button type="button" class="btn ol sm" data-a="rel" data-nm="${esc(p.nm)}" title="지도를 고친 뒤 위치도 다시 찍기">↻ 위치도</button>`:''}<label>전경 <select data-p="f1">${opt(p.f1,P2.aa)}</select></label><label>근경 <select data-p="f2">${opt(p.f2,P2.ab)}</select></label></div></div>`}).join('')||'<p class="hint">이 소블록 자료에 수압 열이 없습니다.</p>';
+   <div class="ldvX"><label class="prlS">순번 <input type="number" data-p="no" value="${esc(String(p.no))}" style="max-width:5em"></label><label>📍 주소 <input type="text" data-p="addr" value="${esc(p.addr)}" placeholder="측정 지점 주소"></label><button type="button" class="btn ol sm" data-a="adr" data-nm="${esc(p.nm)}" title="찍은 위치로 주소 찾기">↻ 주소</button><label class="prlS" title="${esc(p.glSrc||'')}">G.L(m) <input type="number" step="any" data-p="gl" value="${p.gl!=null?p.gl:''}" placeholder="${PRL_NEED}" style="max-width:7em"></label>${p.glSrc&&p.glSrc!=='직접 넣음'?`<small class="mute">${esc(p.glSrc)}</small>`:''}<label>비고 <input type="text" data-p="note" value="${esc(p.note)}" placeholder="예: 관리번호"></label></div>
+   <div class="ldvX"><span class="prlLL">${p.lat!=null?`🗺 ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${p.llSrc?' · '+esc(p.llSrc):''}`:'🗺 위치 없음'}</span><button type="button" class="btn ol sm" data-a="pick" data-nm="${esc(p.nm)}">📍 지도에서 찍기</button>${p.lat!=null?`<button type="button" class="btn ol sm" data-a="rel" data-nm="${esc(p.nm)}" title="지도를 고친 뒤 위치도 다시 찍기">↻ 위치도</button>`:''}<label>전경 <select data-p="f1">${opt(p.f1,P2.aa,1)}</select></label><label>근경 <select data-p="f2">${opt(p.f2,P2.ab,2)}</select></label>${p.lat!=null?`<button type="button" class="btn ol sm" data-a="rv" data-nm="${esc(p.nm)}" title="소화전 쪽으로 카카오 로드뷰를 돌려 전경(넓게)·근경(확대) 두 장을 찍습니다. PC 크롬은 처음 한 번 '이 탭 공유'를 허락해야 할 수 있습니다.">🚶 로드뷰 찍기${RV[1]||RV[2]?' ✓':''}</button>`:''}</div></div>`}).join('')||'<p class="hint">이 소블록 자료에 수압 열이 없습니다.</p>';
  const m=w.querySelector('.prlMsg');if(m)m.innerHTML=PRL.msg||''}
 async function prlLoad(fs){const w=$('prlW'),m=w&&w.querySelector('.prlMsg');if(m)m.textContent='⏳ 읽는 중…';try{const s=$('lqBlk');if(s&&PRL.blk&&[...s.options].some(o=>o.value===PRL.blk))s.value=PRL.blk}catch(_){}
  try{await lqDataLoad(fs)}catch(e){console.warn(e)}PRL.msg=($('lqMsg')&&$('lqMsg').innerHTML)||'';const bs=prlBlks();if(!bs.includes(PRL.blk)||!PRL.blk){PRL.blk=bs[bs.length-1]||''}
  try{const f0=fs[0]&&lqBlkFromName(fs[0].name);if(f0&&bs.includes(f0))PRL.blk=f0}catch(_){}prlDefRange(PRL.blk);PRL.cvs=null;prlRender()}
 function prlPick(nm){const w=$('prlW');if(typeof map==='undefined'||!map)return;w.hidden=true;try{phToast('📍 지도에서 수압 측정 지점을 누르세요 (Esc 취소)')}catch(_){}
  const done=()=>{map.off('click',h);document.removeEventListener('keydown',k);try{map.getContainer().style.cursor=''}catch(_){}w.hidden=false},
-  h=async e=>{done();await prlSet(PRL.blk,nm,{lat:+e.latlng.lat.toFixed(7),lng:+e.latlng.lng.toFixed(7),llSrc:'지도에서 찍음'});const nn=await prlLink(PRL.blk,nm);PRL.cvs=null;prlRender();
-   const p=prlPts(PRL.blk).find(x=>x.nm===nn);if(p&&!p.addr)prlAddr(nn,null);if(nn!==nm)try{phToast(`🔗 누수 분석 연결: ${nn}`)}catch(_){}},
+  h=async e=>{done();await prlSet(PRL.blk,nm,{lat:+e.latlng.lat.toFixed(7),lng:+e.latlng.lng.toFixed(7),llSrc:'지도에서 찍음',hyd:''});{const x0=(prlMeta(PRL.blk).pts||{})[nm]||{};if(/^(관망해석 표고|모델 절점)/.test(x0.glSrc||''))await prlSet(PRL.blk,nm,{gl:'',glSrc:''})}const sn=await prlHydSnap(PRL.blk,nm);const nn=await prlLink(PRL.blk,nm);await prlGlFill(PRL.blk);if(sn)try{phToast('🧯 가까운 소화전 자리로 맞췄습니다.')}catch(_){}PRL.cvs=null;prlRender();
+   const p=prlPts(PRL.blk).find(x=>x.nm===nn);if(p)prlAddr(nn,null);/* 새로 찍으면 소화전 자리 주소로 다시 */if(nn!==nm)try{phToast(`🔗 누수 분석 연결: ${nn}`)}catch(_){}},
   k=ev=>{if(ev.key==='Escape')done()};
  setTimeout(()=>{map.on('click',h);document.addEventListener('keydown',k);try{map.getContainer().style.cursor='crosshair'}catch(_){}},50)}
 async function prlAddr(nm,btn){const p=prlPts(PRL.blk).find(x=>x.nm===nm);if(!p||p.lat==null){if(btn)alert('위치가 없어 주소를 찾을 수 없습니다. 📍 지도에서 찍기를 먼저 하세요.');return}
@@ -21956,7 +22028,7 @@ async function prlPack(btn){if(typeof JSZip==='undefined'||typeof XLSX==='undefi
   const base=`수압측정대장_${fileSafe(blk)}_${(PRL.d0||'').replace(/-/g,'')}-${(PRL.d1||'').replace(/-/g,'')}`;z.file(base+'.xlsx',XLSX.write(wb,{type:'array',bookType:'xlsx',compression:true}));
   /* 사진 폴더 */
   for(const p of ps){btn.textContent=`⏳ ${p.no}번 사진·그래프…`;const loc=await prlLoc(blk,p,false);if(loc&&loc.blob)z.file(`사진/${p.no}.png`,await ldgConv(loc.blob,'png'));else miss.push(`${p.no}.png(위치도)`);
-   const P2=prlPhOf(p);for(const [m,k,n] of [[P2.a,1,'전경'],[P2.b,2,'근경']]){let b=null;if(m)try{b=(await ldgBlobs([m]))[0]}catch(_){}if(b)z.file(`사진/${p.no}-${k}.jpg`,await ldgConv(b,'jpg'));else miss.push(`${p.no}-${k}.jpg(${n})`)}
+   for(const [k,n] of [[1,'전경'],[2,'근경']]){const F=await prlFoto(blk,p,k),b=F&&F.blob;if(b)z.file(`사진/${p.no}-${k}.jpg`,await ldgConv(b,'jpg'));else miss.push(`${p.no}-${k}.jpg(${n})`)}
    z.file(`사진/${p.no}-3.jpg`,await prlGraphBlob(blk,p))}
   /* 관리대장 그림(앱이 그린 모양) */
   btn.textContent='⏳ 관리대장 그리는 중…';for(const p of ps){const r=await prlDraw(blk,p);z.file(`관리대장/${p.no}.jpg`,await new Promise(res=>r.cv.toBlob(res,'image/jpeg',.9)))}
