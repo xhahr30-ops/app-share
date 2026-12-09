@@ -830,7 +830,7 @@ td .rt{width:auto;padding:5px 10px;font-size:12px}
 #selCard .selhint{margin:4px 0 0;font-size:11.5px;color:#64748b}#selCard .selsum{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
 #selCard .selt{background:#ecfeff;border:1px solid #a5f3fc;border-radius:10px;padding:0 7px;font-size:11.5px;white-space:nowrap}
 #selCard .selef{margin-top:5px;padding:6px;border:1px dashed #67e8f9;border-radius:8px;background:#f0fdff}
-html.dark #selCard{background:#1e293b;color:#e2e8f0;border-color:#155e75}html.dark #selCard .seln{color:#cbd5e1}html.dark #selCard .selr button{background:#0f172a;color:#e2e8f0;border-color:#334155}
+html.dark #selCard{background:#1e293b;color:#e2e8f0;border-color:#155e75}html.dark #selCard .seln{color:#cbd5e1}html.dark #selCard .selr button{background:#0f172a;color:#e2e8f0;border-color:#334155}html.dark #selCard .selr button.on{background:#0891b2;border-color:#22d3ee;color:#fff}html.dark #selCard .selr button.ok{background:#0e7490;border-color:#0e7490;color:#fff}html.dark #selCard .selsg button[data-s="sub"].on{background:#dc2626;border-color:#f87171}html.dark #selCard .selr button:disabled{opacity:.45}#selCard .selmiss{margin:4px 0;padding:6px 8px;border-radius:8px;background:#fef3c7;color:#78350f;font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}#selCard .selmiss button{background:#d97706!important;border-color:#d97706!important;color:#fff!important}html.dark #selCard .selmiss{background:#451a03;color:#fde68a}
 html.dark #selCard .selt{background:#164e63;border-color:#155e75}html.dark #selCard .selef{background:#0f172a}html.dark #selCard .selo label{color:#cbd5e1}
 @media (max-width:699px){#selCard{left:8px;right:8px;width:auto;bottom:8px;max-height:55%}}
 .shdraw .shdt.axdt{pointer-events:auto}.axdt button{margin:6px 3px 0;border:0;border-radius:8px;padding:6px 10px;font:700 12.5px 'Noto Sans KR',sans-serif;cursor:pointer;background:#fff;color:#1e293b;min-height:32px}.axdt button.ok{background:#4f46e5;color:#fff}
@@ -23086,7 +23086,7 @@ try{rpInit()}catch(e){console.warn('교체 완료',e)}
    - 그려서 고르기: 네모·다각형·손 그리기·지금 화면 (➕ 더하기 / ➖ 빼기 모드)
    - 고른 관로: 하늘색 테두리(관로 층 바로 아래, 화면 둘레만) → ✏ 속성 한꺼번에 · ✅ 교체 완료 · ⬚ 개략공사비·SHP · 📊 엑셀
    - 보이는(켜진) 관로 층만 고름. 폐관·빈 자리는 빼고, 선택은 저장하지 않음(새로 고치면 지워짐). 관로 번호(fi)로 기억 → 기준자료를 다시 올리면 지움 */
-const SEL={fi:new Set(),p2:new Set(),p2src:null,kind:'all',src:null,tap:false,mode:'add',part:true,svc:true,hist:[],rg:[],rgH:[],L:null,cv:null,ev:0,key:'',drawing:false,box:null,boxAt:0,open:false,fold:false,el:null};
+const SEL={fi:new Set(),p2:new Set(),p2src:null,kind:'all',miss:null,src:null,tap:false,mode:'add',part:true,svc:true,hist:[],rg:[],rgH:[],L:null,cv:null,ev:0,key:'',drawing:false,box:null,boxAt:0,open:false,fold:false,el:null};
 function selOk(){if(SEL.src&&SEL.src!==PIPE.raw){SEL.fi.clear();SEL.p2.clear();SEL.hist=[];SEL.rg=[];SEL.rgH=[]}SEL.src=PIPE.raw;
  {const Q=selP2(),v=Q&&Q.v||null;if(SEL.p2src!==v){SEL.p2.clear();SEL.p2src=v}if(Q)for(const i of SEL.p2)if(!Q.feats[i])SEL.p2.delete(i)}
  for(const fi of SEL.fi){const f=PIPE.feats[fi];if(!f||!f.properties||f.properties._빈||f.properties._폐관)SEL.fi.delete(fi)}return SEL.fi}
@@ -23130,11 +23130,13 @@ function selToggle(fi,force){selOk();selPush();const had=SEL.fi.has(fi),add=forc
  const a=attrOf(PIPE.feats[fi]);selChanged(`${add?'➕':'➖'} ${a.id||'관로'} ${add?(had?'(이미 선택)':'더함'):'뺌'} · 선택 ${(SEL.fi.size+SEL.p2.size).toLocaleString()}개`)}
 /* 범위(ring=[[경도,위도]...])로 더하기·빼기 */
 async function selByRing(ring,how,sub){let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;ring.forEach(c=>{if(c[0]<x0)x0=c[0];if(c[0]>x1)x1=c[0];if(c[1]<y0)y0=c[1];if(c[1]>y1)y1=c[1]});const R={t:'poly',ring,bb:[x0,y0,x1,y1]};
- const t0=performance.now(),r=await selCollect(R);
+ const t0=performance.now(),r=await selCollect(R);SEL.miss=null;
+ /* 고를 종류 때문에 0개면: 전체로 몇 개인지 세어 카드에 '전체로 다시 고르기' */
+ if(!sub&&SEL.kind!=='all'&&!(r.fi.size+r.p2.size)&&PIPE.feats){const k0=SEL.kind;SEL.kind='all';let na=0;try{const ra=await selCollect(R);na=ra.fi.size}finally{SEL.kind=k0}if(na)SEL.miss={ring,how,n:na,k:k0}}
  selOk();selPush();SEL.rg.push({ring,bb:R.bb,sub:!!sub});let n=0;const hn=r.fi.size+r.p2.size;
  r.fi.forEach(fi=>{if(sub){if(SEL.fi.delete(fi))n++}else if(!SEL.fi.has(fi)){SEL.fi.add(fi);n++}});r.p2.forEach(i=>{if(sub){if(SEL.p2.delete(i))n++}else if(!SEL.p2.has(i)){SEL.p2.add(i);n++}});
  const kd=SEL.kind!=='all'?SEL_KIND[SEL.kind]+' ':'',w=selKindMsg();
- selChanged(`${sub?'➖':'➕'} ${how}: ${kd}관로 ${n.toLocaleString()}개 ${sub?'뺌':'더함'}${hn>n?` (이미 ${sub?'없던':'고른'} ${(hn-n).toLocaleString()}개)`:''} · 선택 ${(SEL.fi.size+SEL.p2.size).toLocaleString()}개 (${Math.round(performance.now()-t0)}ms)${w&&!hn?' · '+w:''}`);return n}
+ selChanged(`${sub?'➖':'➕'} ${how}: ${kd}관로 ${n.toLocaleString()}개 ${sub?'뺌':'더함'}${hn>n?` (이미 ${sub?'없던':'고른'} ${(hn-n).toLocaleString()}개)`:''} · 선택 ${(SEL.fi.size+SEL.p2.size).toLocaleString()}개 (${Math.round(performance.now()-t0)}ms)${w&&!hn?' · '+w:''}${SEL.miss?` · ⚠ 범위 안 관로 ${SEL.miss.n.toLocaleString()}개는 고를 종류가 ${SEL_KIND[SEL.miss.k]}라 안 골라짐`:''}`);return n}
 /* 지도 누르기: Shift+클릭 또는 ☝ 눌러 고르기 켜짐 → 정보창 대신 더하기·빼기. 처리했으면 true */
 function selMapTap(e){const oe=e&&e.originalEvent;if(!map||!PIPE.feats||!PIPE.feats.length)return false;if(!(oe&&oe.shiftKey)&&!SEL.tap)return false;
  if(Date.now()-SEL.boxAt<500){setTimeout(()=>map.closePopup(),0);return true}/* Shift+끌기 네모가 끝나며 생긴 클릭 */
@@ -23234,6 +23236,7 @@ function selCardShow(){if(!map)return;const d=selCardEl();if(!SEL.open){d.hidden
   h+=`<div class="selr"><button type="button" data-s="tap" class="${SEL.tap?'on':''}" title="켜면 지도에서 관로를 그냥 눌러도 더하기·빼기 (정보창 대신)">☝ 눌러 고르기${SEL.tap?' 켜짐':''}</button><span class="selsg"><button type="button" data-s="add" class="${on('mode','add')}">➕ 더하기</button><button type="button" data-s="sub" class="${on('mode','sub')}">➖ 빼기</button></span></div>
   <div class="selr selk"><span class="selkl">고를 종류</span><span class="selsg selk3">${Object.keys(SEL_KIND).map(k=>`<button type="button" data-s="k:${k}" class="${SEL.kind===k?'on':''}">${SEL_KIND[k]}</button>`).join('')}</span>${SEL.kind!=='all'?`<button type="button" data-s="kAll" title="지도 전체에서 이 종류 관로를 모두 고릅니다">🎯 ${SEL_KIND[SEL.kind]} 전부</button>`:''}</div>
   ${SEL.kind!=='all'?`<p class="selhint">${SEL.kind==='ind'?'🏭 용도가 공업관로인 관로':'🆕 최근 관로(②-1b) 중 기존 관로(②-1)에 없는 자리의 관로'}만 골라집니다 — 아래 네모·다각형·지금 화면으로 그린 범위 안에서도 이 종류만.${selKindMsg()?' <b class="c-am">'+esc(selKindMsg())+'</b>':''}</p>`:''}
+  ${SEL.miss&&SEL.kind===SEL.miss.k?`<div class="selmiss"><span>⚠ 방금 그린 범위 안에 관로 <b>${n(SEL.miss.n)}</b>개가 있지만 고를 종류가 <b>${SEL_KIND[SEL.miss.k]}</b>라 0개 골라졌습니다.</span><button type="button" data-s="kRe">전체로 바꿔 다시 고르기</button></div>`:''}
   <div class="selr"><button type="button" data-s="rect">⬚ 네모</button><button type="button" data-s="poly">⬠ 다각형</button><button type="button" data-s="free">✍ 손 그리기</button><button type="button" data-s="view">🗺 지금 화면</button></div>
   <div class="selr selo"><label><input type="checkbox" id="selPart"${SEL.part?' checked':''}> 범위에 걸친 관로도</label><label><input type="checkbox" id="selSvc"${SEL.svc?' checked':''}> 급수관 포함</label></div>
   ${SEL.drawing&&SEL.drawMode==='poly'?`<div class="selr seldw"><span>⬠ 다각형 그리는 중 · 꼭짓점 <b>${SEL.drawN||0}</b>개 — ${(SEL.drawN||0)>=3?'<b>✓ 완성</b>을 눌러야 관로가 골라집니다':'꼭짓점을 3개 이상 찍으세요'}</span><button type="button" data-s="dwOk" class="ok"${(SEL.drawN||0)>=3?'':' disabled'}>✓ 완성</button><button type="button" data-s="dwBack"${SEL.drawN?'':' disabled'}>↶ 점 빼기</button><button type="button" data-s="dwX">✕ 취소</button></div>`:''}
@@ -23244,8 +23247,8 @@ function selCardShow(){if(!map)return;const d=selCardEl();if(!SEL.open){d.hidden
    <div id="selEd" hidden></div>`}
   else if(!SEL.drawing)h+=`<div class="selr sela"><button type="button" disabled title="관로를 먼저 고르세요">✏ 속성 한꺼번에</button><button type="button" disabled title="관로를 먼저 고르세요">✅ 교체 완료</button><button type="button" disabled title="관로를 먼저 고르세요">⬚ 개략공사비·SHP</button><button type="button" disabled title="관로를 먼저 고르세요">📊 엑셀</button>${SEL.hist.length?'<button type="button" data-s="undo">↶ 선택 되돌리기</button>':''}</div><p class="selhint">위 단추로 관로를 고르면 내보내기(📊 엑셀: 관로·수용가·시설물·삽도 / ⬚ SHP)가 켜집니다.</p>`}
  const ed=d.querySelector('#selEd'),keep=ed&&!ed.hidden?ed.innerHTML:null;d.innerHTML=h;if(keep!=null&&S.n){const e2=d.querySelector('#selEd');e2.innerHTML=keep;e2.hidden=false}}
-function selCfgSave(){try{localStorage.setItem('geo-sel',JSON.stringify({part:SEL.part,svc:SEL.svc,kind:SEL.kind}))}catch(_){}}
-try{const m=JSON.parse(localStorage.getItem('geo-sel')||'{}')||{};if(typeof m.part==='boolean')SEL.part=m.part;if(typeof m.svc==='boolean')SEL.svc=m.svc;if(m.kind in SEL_KIND)SEL.kind=m.kind}catch(_){}
+function selCfgSave(){try{localStorage.setItem('geo-sel',JSON.stringify({part:SEL.part,svc:SEL.svc}))}catch(_){}}
+try{const m=JSON.parse(localStorage.getItem('geo-sel')||'{}')||{};if(typeof m.part==='boolean')SEL.part=m.part;if(typeof m.svc==='boolean')SEL.svc=m.svc;/* 고를 종류는 다시 켤 때 늘 '전체'로 (공업관로가 남아 있으면 다른 곳에서 0개로 골라져 내보내기가 안 되는 것처럼 보였음) */}catch(_){}
 
 /* ── ✏ 속성 한꺼번에: 관경·재질·비고 (🛠 편집 현장 수정으로 저장 → 직원 공유·↶ 되돌리기 그대로) ── */
 function selEdShow(){const e=$('selEd');if(!e)return;if(!e.hidden&&e.dataset.k!=='rp'){e.hidden=true;return}e.dataset.k='ed';const st='min-width:0;font-size:13px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px';
@@ -23418,8 +23421,9 @@ async function xlsxPutImg(buf,si,dataUrl){const z=await JSZip.loadAsync(buf),b64
 
 /* ── 명령 (카드·리본·칩 공용) ── */
 function selCmd(k){if(!map)return;
- if(k.startsWith('k:')){const v=k.slice(2);if(v in SEL_KIND){SEL.kind=v;SEL.open=true;selCfgSave()}selCardShow();selChip();return}
+ if(k.startsWith('k:')){const v=k.slice(2);if(v in SEL_KIND){SEL.kind=v;SEL.open=true;SEL.miss=null;selCfgSave()}selCardShow();selChip();return}
  if(k==='kAll'){selKindAll();return}
+ if(k==='kRe'){const m=SEL.miss;SEL.miss=null;SEL.kind='all';selCfgSave();if(m)selByRing(m.ring,m.how);else{selCardShow();selChip()}return}
  switch(k){case 'card':case 'open':SEL.open=k==='card'?!SEL.open:true;if(SEL.open)SEL.fold=false;break;case 'close':SEL.open=false;SEL.tap=false;break;case 'fold':SEL.fold=!SEL.fold;break;
   case 'tap':SEL.tap=!SEL.tap;SEL.open=true;try{phToast(SEL.tap?'☝ 눌러 고르기 켜짐: 관로를 누르면 '+(SEL.mode==='sub'?'빠집니다':'더하기·빼기 됩니다'):'☝ 눌러 고르기 꺼짐: 관로를 누르면 정보창이 뜹니다',{ms:2200})}catch(_){}break;
   case 'add':case 'sub':SEL.mode=k;SEL.open=true;break;
