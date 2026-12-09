@@ -2726,7 +2726,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v62.1 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v63 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -7156,6 +7156,7 @@ const HELP=[['g','① 찾아 가기'],
  [['색 수압','색 유속','등고선 수압','등고선 꺼'],'지도 색 기준'],[['라벨 수압','라벨 유속','라벨 ID','라벨 꺼'],'라벨'],
  [['확대','축소','전체','전체 화면'],'지도 보기'],[['3D','2D'],'3D 보기 켜고 끄기'],
  [['물길주소 블록','물길주소 블록 지정','물길주소 블록 되돌리기'],'🌊 물길주소 새 소블록 경계로 절점·관로 블록명 다시 지정'],
+ [['Del'],'⌫ 지도에서 고른 절점·관로(또는 범위 선택) 바로 삭제 · Ctrl+Z 되돌리기'],
  ['g','④ 앱 기능 · ⑤ AI'],
  [['급수도달시간','INP 저장','결과 상세','열기'],'리본 단추 이름 그대로 (띄어쓰기 상관없음)'],
  [['? 수압이 낮은 이유'],'💬 AI 대화창으로 넘기기 (못 알아들은 말도 넘길지 물어봄)'],
@@ -8133,6 +8134,32 @@ function lLabels(ctx,ps,col){const vx0=WX(0),vx1=WX(MAP.W),vy0=WY(MAP.H),vy1=WY(
   box.querySelectorAll('[data-g62]').forEach(c=>c.onchange=()=>{LB[c.dataset.g62]=c.checked;lbSave();if(c.dataset.g62==='on'&&c.checked&&!C.ps.length)toast('소블록 경계가 없습니다. 블록 창에서 경계 SHP나 🌊 물길주소 경계를 불러오거나, 절점에 블록이 있으면 추정 경계로 그립니다.',7000);try{gpLayers()}catch(e){}requestDraw()})}catch(e){console.warn('v62 layer',e)}return r}}
 window.__gw62={D,ensure,plan,apply,undo,load,setSrc,fromFc,csv,LB,lsrc};
 })()}catch(e){console.warn('v62',e)}
+/* ════ v63 Delete 키로 선택한 절점·관로 바로 삭제 ════ */
+try{(()=>{
+const U={sel:null};
+// 사용자가 고른 것만 지우도록: 지도 클릭(말풍선 S.pop)·찾아 가기(focusEl)로 정한 선택을 기억(해석 뒤 자동 선택은 제외)
+try{const f0=focusEl;focusEl=function(t,i){const r=f0.apply(this,arguments);U.sel={t,i};return r}}catch(e){console.warn('v63 focus',e)}
+const typing=t=>t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||(t.closest&&t.closest('#gwLock,#cxPanel,#gwCmd,.cx-body')));
+function target(){if(!S.net)return null;const ok=h=>h&&(h.t==='n'?h.i<S.net.nodes.length:h.i<S.net.links.length);
+ if(S.pop&&ok(S.pop)&&!$('pop').classList.contains('hidden'))return{t:S.pop.t,i:S.pop.i};
+ if(U.sel&&S.sel&&U.sel.t===S.sel.t&&U.sel.i===S.sel.i&&ok(S.sel))return{t:S.sel.t,i:S.sel.i};return null}
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Delete'||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.isComposing||e.repeat)return;
+ if(window.gwIsLocked&&window.gwIsLocked())return;if(typing(e.target)||typing(document.activeElement))return;if(!S.net||!S.prj)return;
+ if(T.multi&&(T.multi.n.size||T.multi.l.size)){e.preventDefault();delMulti();return}
+ const h=target();if(!h){toast('지울 절점·관로를 지도에서 먼저 눌러 고르세요.');return}
+ e.preventDefault();const id=h.t==='n'?S.net.nodes[h.i].id:S.net.links[h.i].id;
+ try{closePop();U.sel=null;delEl(h);toast(`${id} 삭제했습니다. 되돌리기: Ctrl+Z`,4000)}catch(er){console.warn('v63 del',er);toast('삭제하지 못했습니다: '+(er&&er.message))}
+});
+// Ctrl+Z / Ctrl+Y 되돌리기·다시하기(지도 전체화면은 v9 단축키가 이미 처리)
+document.addEventListener('keydown',e=>{
+ if(!(e.ctrlKey||e.metaKey)||e.altKey||e.isComposing)return;const g=$('gp');if(g&&g.classList.contains('mfull'))return;
+ if(window.gwIsLocked&&window.gwIsLocked())return;if(typing(e.target)||typing(document.activeElement))return;
+ const k=(e.key||'').toLowerCase();const id=k==='z'?(e.shiftKey?'edRedo':'edUndo'):k==='y'?'edRedo':null;if(!id)return;
+ const b=$(id);if(b&&!b.disabled){e.preventDefault();b.click()}
+});
+window.__gw63={U,target};
+})()}catch(e){console.warn('v63',e)}
 AITOOLS.push(...TOOL_AI);Object.assign(TOOLLAB,TOOL_LAB);
 window.__gw={T,winOpen,gpSet,rbAct,run,refresh,AI,AITOOLS,cxSend,draw,fastDraw,fitView,midOf,S,MAP,ED,MS,edClick,setMode,setDual,hit,get SX(){return SX},get SY(){return SY}};
 </script>
