@@ -18959,14 +18959,14 @@ function lqRepPoly(nm){try{if(typeof poly==='undefined'||!poly||!poly.features)r
 const LQ_REP_AR=1,LQ_REP_DZ=18;
 async function lqRepShot(nm,pg,focus){const B=await mapShotBase([],k=>0,null,null,{bgOnly:true,bgHook:(g,W,H)=>{g.fillStyle='rgba(255,255,255,.45)';g.fillRect(0,0,W,H)}}),k=B.k,g=B.g;
  const px=(x,y)=>{const p=map.latLngToContainerPoint([y,x]);return[p.x*k,p.y*k]},vb=map.getBounds().pad(.05);
- g.save();g.lineCap='round';g.lineJoin='round';g.strokeStyle='#111827';const zf=focus!=null?1.6:1;
- (PIPE.feats||[]).forEach(f=>{if(!f||!f.geometry)return;const P=lineParts(f.geometry);if(!P.some(pl=>pl.some(q=>vb.contains([q[1],q[0]]))))return;const d=+attrOf(f).dia||0;g.lineWidth=(d>=300?2.6:d>=100?1.8:1.2)*k*zf;
+ g.save();g.lineCap='round';g.lineJoin='round';g.strokeStyle='#6b7280';/* 2026-12-09 '구분이 어려우면 관로 색 바꿔도 됨': 그 밖의 관로 검정 → 회색(지시선 검정·누수 추정 빨강과 구분) */const zf=focus!=null?1.6:1;
+ (PIPE.feats||[]).forEach(f=>{if(!f||!f.geometry)return;const P=lineParts(f.geometry);if(!P.some(pl=>pl.some(q=>vb.contains([q[1],q[0]]))))return;const d=+attrOf(f).dia||0;g.lineWidth=(d>=300?1.5:d>=100?1:.7)*k*zf;/* 2026-12-09 '상수관로 두께 더 얇게' 2.6/1.8/1.2 → 1.5/1/0.7 */
   P.forEach(pl=>{if(pl.length<2)return;g.beginPath();pl.forEach((q,i)=>{const [x,y]=px(q[0],q[1]);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()})});g.restore();
- if(focus==null)try{const R=map.getContainer().getBoundingClientRect(),c=LQ.cv&&LQ.cv._container;if(c&&c.width){const r=c.getBoundingClientRect();g.drawImage(c,(r.left-R.left)*k,(r.top-R.top)*k,r.width*k,r.height*k)}}catch(_){}
+ if(focus==null)try{const R=map.getContainer().getBoundingClientRect(),c=LQ.cv&&LQ.cv._container;if(c&&c.width){const r=c.getBoundingClientRect();g.globalAlpha=.45;/* 가능성 원이 색 관로를 덮지 않게 옅게 */g.drawImage(c,(r.left-R.left)*k,(r.top-R.top)*k,r.width*k,r.height*k);g.globalAlpha=1}}catch(_){}
  const rings=[];if(pg){const G=pg.geometry;(G.type==='Polygon'?[G.coordinates]:G.type==='MultiPolygon'?G.coordinates:[]).forEach(P=>P.forEach(c=>rings.push(c.map(([x,y])=>px(x,y)))))}
- if(rings.length){g.save();g.beginPath();g.rect(0,0,B.W,B.Hm);rings.forEach(r=>{r.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()});g.fillStyle='rgba(156,163,175,.9)';g.fill('evenodd');
+ if(rings.length){g.save();g.beginPath();g.rect(0,0,B.W,B.Hm);rings.forEach(r=>{r.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()});g.fillStyle='rgba(148,163,184,.42)';g.fill('evenodd');/* 2026-12-09 '블록 외곽이 너무 흐리게 보임' 회색 .9 → .42(배경 보이게) */
   g.beginPath();rings.forEach(r=>{r.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()});g.lineWidth=3*k;g.strokeStyle='#4338ca';g.stroke();g.restore()}
- lqRepRankDraw(B,nm,focus);B.rings=rings;return B}
+ B.rings=rings;lqRepRankDraw(B,nm,focus);return B}
 /* 지도 칸 크기 잠깐 고정: 높이는 화면 배치(flex)가 늘려 놓아 style.height만으로는 안 줄어듦 → !important */
 function lqRepBox(mc,w,h){[['width',w],['min-width',w],['max-width',w],['height',h],['min-height',h],['max-height',h]].forEach(([k,v])=>mc.style.setProperty(k,v+'px','important'));mc.style.setProperty('flex','none','important');mc.style.setProperty('align-self','flex-start','important')}
 async function lqRepMap(nm){if(!map||typeof mapShotBase!=='function')return{img:'',det:[]};const mc=map.getContainer(),css0=mc.style.cssText,R0=mc.getBoundingClientRect(),c0=map.getCenter(),z0=map.getZoom(),AR=LQ_REP_AR,out={img:'',det:[]};
@@ -18978,9 +18978,9 @@ async function lqRepMap(nm){if(!map||typeof mapShotBase!=='function')return{img:
   const B=await lqRepShot(nm,pg,null),k=B.k,rings=B.rings;
   if(rings.length){
    /* 줌이 정수라 남는 여백 잘라 내기(비율은 AR 그대로) */
-   const all=[].concat(...rings),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),bx0=Math.min(...xs),bx1=Math.max(...xs),by0=Math.min(...ys),by1=Math.max(...ys);let w0=Math.max(200*k,(bx1-bx0)*1.08),h0=Math.max(200*k,(by1-by0)*1.08);if(w0/h0>AR)h0=w0/AR;else w0=h0*AR;
-   const cw=Math.round(Math.min(B.W,w0)),ch=Math.round(Math.min(B.Hm,h0));if(cw<B.W-2||ch<B.Hm-2){const x0=Math.max(0,Math.min(B.W-cw,Math.round((bx0+bx1)/2-cw/2))),y0=Math.max(0,Math.min(B.Hm-ch,Math.round((by0+by1)/2-ch/2))),c2=document.createElement('canvas');c2.width=cw;c2.height=ch;c2.getContext('2d').drawImage(B.cv,x0,y0,cw,ch,0,0,cw,ch);B.cv=c2;B.g=c2.getContext('2d');B.W=cw;B.Hm=ch}}
-  mapShotDeco(B,true);out.img=B.cv.toDataURL('image/jpeg',.86);
+   const all=[].concat(...rings,B.extra||[]),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),bx0=Math.min(...xs),bx1=Math.max(...xs),by0=Math.min(...ys),by1=Math.max(...ys);let w0=Math.max(200*k,(bx1-bx0)*1.08),h0=Math.max(200*k,(by1-by0)*1.08);if(w0/h0>AR)h0=w0/AR;else w0=h0*AR;
+   const cw=Math.round(Math.min(B.W,w0)),ch=Math.round(Math.min(B.Hm,h0));if(cw<B.W-2||ch<B.Hm-2){const x0=Math.max(0,Math.min(B.W-cw,Math.round((bx0+bx1)/2-cw/2))),y0=Math.max(0,Math.min(B.Hm-ch,Math.round((by0+by1)/2-ch/2))),c2=document.createElement('canvas');c2.width=cw;c2.height=ch;c2.getContext('2d').drawImage(B.cv,x0,y0,cw,ch,0,0,cw,ch);B.cv=c2;B.g=c2.getContext('2d');B.W=cw;B.Hm=ch;B.ox=x0;B.oy=y0}}
+  lqRepLegend(B,nm);mapShotDeco(B,true);out.img=B.cv.toDataURL('image/jpeg',.86);
   /* 순위별 상세도: 관로마다 확대해 찍고 두 칸씩 한 그림(PDF·한글 같게) */
   const c=LQ.cand,R=c&&c.nm===nm&&c.R?c.R.slice(0,10):[],cells=[];if(R.length)lqRepBox(mc,460,460)/* 상세도 칸은 460px 고정 → 2배(920)로 찍혀 번호·축척이 칸(900)에서 화면 크기 그대로 */
   for(let j=0;j<R.length;j++){const f=PIPE.feats[R[j].fi];if(!f)continue;let pb=null;try{pb=L.geoJSON(f).getBounds()}catch(_){}if(!pb||!pb.isValid())continue;
@@ -18992,20 +18992,52 @@ async function lqRepMap(nm){if(!map||typeof mapShotBase!=='function')return{img:
   return out}catch(e){console.warn('보고서 지도',e);return out}
  finally{mc.style.cssText=css0;try{map.invalidateSize({animate:false,pan:false});map.setView(c0,z0,{animate:false})}catch(_){}}}
 /* 보고서 삽도: 점검 순위 관로(상위 10)를 굵게 + 번호 표(겹치면 둘레로 비켜 놓고 가는 선으로 잇기) */
+/* 1쪽 지도 범례: 순위 색 · 관리번호. 네 모서리 중 블록과 덜 겹치는 곳(위 왼쪽 대외비·위 오른쪽 방위·아래 왼쪽 축척 피해 그 안쪽) */
+function lqRepLegend(B,nm){const c=LQ.cand;if(!c||c.nm!==nm||!c.R||!c.R.length)return;const g=B.g,k=B.k,R=c.R.slice(0,10),F='"Noto Sans KR","Malgun Gothic",sans-serif',fs=10.5*k,lh=15*k,pad=7*k;
+ g.save();g.font=`700 ${fs}px ${F}`;const rows=R.map((r,j)=>`${j+1}위  ${r.id}`),tw=Math.max(g.measureText('누수 추정 관로 (순위)').width,...rows.map(t=>g.measureText(t).width))+26*k,w=tw+pad*2,h=lh*(rows.length+1)+pad*2-4*k;
+ const P2=new Path2D();(B.rings||[]).forEach(r=>{r.forEach(([x,y],i)=>{x-=B.ox||0;y-=B.oy||0;i?P2.lineTo(x,y):P2.moveTo(x,y)});P2.closePath()});
+ const C=[[B.W-w-8*k,B.Hm-h-24*k],[8*k,B.Hm-h-40*k],[B.W-w-8*k,62*k],[8*k,40*k]],score=([x,y])=>{let n=0;for(let i=0;i<=6;i++)for(let j=0;j<=6;j++)if(g.isPointInPath(P2,x+w*i/6,y+h*j/6,'evenodd'))n++;return n};
+ const [x,y]=C.map(p=>[p,score(p)]).sort((a,b)=>a[1]-b[1])[0][0];
+ g.fillStyle='rgba(255,255,255,.93)';g.strokeStyle='#94a3b8';g.lineWidth=1.2*k;if(g.roundRect){g.beginPath();g.roundRect(x,y,w,h,6*k);g.fill();g.stroke()}else{g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h)}
+ g.textBaseline='middle';g.textAlign='left';g.fillStyle='#0f172a';g.fillText('누수 추정 관로 (순위)',x+pad,y+pad+lh/2-2*k);g.font=`600 ${fs}px ${F}`;
+ rows.forEach((t,j)=>{const yy=y+pad+lh*(j+1)+lh/2-2*k;g.strokeStyle=LQ_RK_C[j%10];g.lineWidth=4*k;g.lineCap='round';g.beginPath();g.moveTo(x+pad,yy);g.lineTo(x+pad+16*k,yy);g.stroke();g.fillStyle='#0f172a';g.fillText(t,x+pad+22*k,yy)});g.restore()}
+/* 순위 1~10 색(빨강부터, 회색 관로·파란 경계와 구분되게) */
+const LQ_RK_C=['#dc2626','#ea580c','#ca8a04','#16a34a','#0d9488','#0284c7','#7c3aed','#c026d3','#db2777','#92400e'];
 function lqRepRankDraw(B,nm,focus){const c=LQ.cand;if(!c||c.nm!==nm||!c.R||!c.R.length)return;const g=B.g,k=B.k,px=(x,y)=>{const p=map.latLngToContainerPoint([y,x]);return[p.x*k,p.y*k]},R=c.R.slice(0,10),mids=[];
  const paths=R.map(r=>{const f=PIPE.feats[r.fi];return f?lineParts(f.geometry).map(pp=>pp.map(q=>px(q[0],q[1]))):[]});
  g.save();g.lineCap='round';g.lineJoin='round';
- const fx=focus!=null;[[11,'#fff'],[7,'#dc2626']].forEach(([w,col])=>{paths.forEach((P,j)=>P.forEach(pl=>{g.lineWidth=w*k*(fx?(j===focus?1.6:1.1):1);g.strokeStyle=col;if(pl.length<2)return;g.beginPath();pl.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));if(pl.length===2&&Math.hypot(pl[1][0]-pl[0][0],pl[1][1]-pl[0][1])<2)g.lineTo(pl[0][0]+.1,pl[0][1]);g.stroke()}))});
+ /* 2026-12-09 '번호가 너무 커': 1쪽 지도는 번호 반지름 11→7, 선 7→5 (상세도는 그대로) */const fx=focus!=null;[[fx?8:5,'#fff'],[fx?4.5:3,null]]/* 2026-12-09 '누수추정 빨강관로 두께 더 얇게' 1쪽 5→3·상세도 7→4.5 · '누수 추정관로별 색상' 순위마다 LQ_RK_C 색(번호·지시선도 같은 색) */.forEach(([w,col])=>{paths.forEach((P,j)=>P.forEach(pl=>{g.lineWidth=w*k*(fx?(j===focus?1.6:1.1):1);g.strokeStyle=col||LQ_RK_C[j%10];if(pl.length<2)return;g.beginPath();pl.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));if(pl.length===2&&Math.hypot(pl[1][0]-pl[0][0],pl[1][1]-pl[0][1])<2)g.lineTo(pl[0][0]+.1,pl[0][1]);g.stroke()}))});
+/* 2026-12-09 '번호 색상은 범례로 처리 · 지시선 없어도 됨': 1쪽 지도는 색 선만, 번호 대신 범례(lqRepLegend) */ if(!fx){g.restore();return}
  /* 번호는 관로 길이 절반 자리(꼭짓점 2개짜리 관로는 lqMid가 끝점이라) */const half=P=>{const pl=P.reduce((a,b)=>b.length>a.length?b:a,[]);if(!pl.length)return null;let L0=0;for(let i=1;i<pl.length;i++)L0+=Math.hypot(pl[i][0]-pl[i-1][0],pl[i][1]-pl[i-1][1]);let h=L0/2;for(let i=1;i<pl.length;i++){const d=Math.hypot(pl[i][0]-pl[i-1][0],pl[i][1]-pl[i-1][1]);if(d>=h&&d>0){const t=h/d;return[pl[i-1][0]+(pl[i][0]-pl[i-1][0])*t,pl[i-1][1]+(pl[i][1]-pl[i-1][1])*t]}h-=d}return pl[0]};
  R.forEach((r,j)=>{const a=half(paths[j]||[]);if(!a)return;if(fx&&(a[0]<0||a[1]<0||a[0]>B.W||a[1]>B.Hm))return;mids.push({j,a})});
  if(fx)mids.sort((x,y)=>(y.j===focus)-(x.j===focus));
- const rad=(fx?14:11)*k,placed=[],dirs=[[1,-1],[1,1],[-1,-1],[-1,1],[0,-1.4],[1.4,0],[0,1.4],[-1.4,0]];
+ const rad=(fx?14:7)*k,placed=[],dirs=[[1,-1],[1,1],[-1,-1],[-1,1],[0,-1.4],[1.4,0],[0,1.4],[-1.4,0]];
  mids.forEach(o=>{let pos=o.a;const free=q=>placed.every(p=>Math.hypot(p[0]-q[0],p[1]-q[1])>=rad*2.15)&&q[0]>rad&&q[1]>rad&&q[0]<B.W-rad&&q[1]<B.Hm-rad;
   if(!free(pos)){out:for(const d of [1.9,2.9,3.9,5])for(const [dx,dy] of dirs){const q=[o.a[0]+dx*rad*d/1.4,o.a[1]+dy*rad*d/1.4];if(free(q)){pos=q;break out}}}
   placed.push(pos);o.p=pos});
- mids.forEach(o=>{if(o.p!==o.a){g.beginPath();g.moveTo(o.a[0],o.a[1]);g.lineTo(o.p[0],o.p[1]);g.lineWidth=2.2*k;g.strokeStyle='#111827';g.stroke();g.beginPath();g.arc(o.a[0],o.a[1],2.6*k,0,7);g.fillStyle='#111827';g.fill()}});
+ /* 2026-12-09 '지시선으로 블록 외곽에 배치' → '수평 수직으로 정렬' → '번호는 상하좌우로 배치하여 선이 크로스 안 되게':
+  번호마다 위·아래·왼쪽·오른쪽으로 곧게 나가 블록 밖 빈자리에 놓고(지시선은 수평 또는 수직 한 줄), 이미 그은 선·번호와 겹치거나 엇갈리지 않는 가장 짧은 쪽을 고름.
+  같은 쪽 번호는 한 줄로 맞춤(엇갈림이 생기면 맞추지 않음). 블록 밖 자리가 없으면 예전처럼 둘레 빈자리 */
+ if(!fx&&B.rings&&B.rings.length){const P2=new Path2D();B.rings.forEach(r=>{r.forEach(([x,y],i)=>i?P2.lineTo(x,y):P2.moveTo(x,y));P2.closePath()});const inB=(x,y)=>g.isPointInPath(P2,x,y,'evenodd');
+  const outR=q=>!inB(q[0],q[1])&&[0,1,2,3,4,5,6,7].every(t=>!inB(q[0]+Math.cos(t*Math.PI/4)*rad*1.4,q[1]+Math.sin(t*Math.PI/4)*rad*1.4));
+  const inC=q=>q[0]>rad*1.5&&q[1]>rad*1.5&&q[0]<B.W-rad*1.5&&q[1]<B.Hm-rad*1.5,D=[[-1,0],[1,0],[0,-1],[0,1]];
+  const cross=(a,b,c,d)=>{const o=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));return o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0};
+  const segHit=(a,b,S)=>S.some(([c,d])=>cross(a,b,c,d)),near=(p,Q)=>Q.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<rad*2.3);
+  /* 선분이 다른 번호 동그라미를 지나가는지 */const segCirc=(a,b,Q)=>Q.some(q=>{const vx=b[0]-a[0],vy=b[1]-a[1],L2=vx*vx+vy*vy||1,t=Math.max(0,Math.min(1,((q[0]-a[0])*vx+(q[1]-a[1])*vy)/L2));return Math.hypot(a[0]+vx*t-q[0],a[1]+vy*t-q[1])<rad*1.15});
+  const cand=o=>D.map((d,di)=>{let s=rad*2;const mxs=Math.max(B.W,B.Hm);while(s<mxs){const q=[o.a[0]+d[0]*s,o.a[1]+d[1]*s];if(!inC(q))return null;if(outR(q))return{di,q,len:s};s+=rad*.4}return null}).filter(Boolean);
+  const S=[],Q=[],side=new Map();mids.forEach(o=>o.cs=cand(o));
+  [...mids].sort((x,y)=>Math.min(...x.cs.map(c=>c.len),1e9)-Math.min(...y.cs.map(c=>c.len),1e9)).forEach(o=>{let pick=null;
+   let alt=null;for(const c of [...o.cs].sort((x,y)=>x.len-y.len)){let q=c.q,s=c.len;const d=D[c.di];while((near(q,Q)||!outR(q))&&inC(q)){s+=rad*.4;q=[o.a[0]+d[0]*s,o.a[1]+d[1]*s]}if(!inC(q))continue;
+    const bad=S.filter(([c1,c2])=>cross(o.a,q,c1,c2)).length+(segCirc(o.a,q,Q)?2:0)+(S.some(([c1,c2])=>segCirc(c1,c2,[q]))?2:0);if(!bad){pick={di:c.di,q};break}if(!alt||bad<alt.bad)alt={di:c.di,q,bad}}
+   if(!pick&&alt)pick=alt;/* 엇갈림 없는 쪽이 없으면 가장 적게 엇갈리는 쪽(블록 안에 남기지 않음) */
+   if(pick){o.p=pick.q;o.di=pick.di;S.push([o.a,o.p]);Q.push(o.p)}else{o.di=-1;Q.push(o.p)}});
+  /* 같은 쪽은 한 줄로(왼쪽·오른쪽은 x, 위·아래는 y를 가장 바깥 값으로) — 엇갈리거나 겹치면 그 번호만 그대로 */
+  [0,1,2,3].forEach(di=>{const G=mids.filter(o=>o.di===di);if(G.length<2)return;const ax=di<2?0:1,v=di%2?Math.max(...G.map(o=>o.p[ax])):Math.min(...G.map(o=>o.p[ax]));
+   G.forEach(o=>{const np=o.p.slice();np[ax]=v;if(!inC(np)||!outR(np))return;const oth=mids.filter(x=>x!==o&&x.p),So=oth.filter(x=>x.di>=0).map(x=>[x.a,x.p]);if(segHit(o.a,np,So)||segCirc(o.a,np,oth.map(x=>x.p))||near(np,oth.map(x=>x.p))||So.some(([c1,c2])=>segCirc(c1,c2,[np])))return;o.p=np})});
+  B.extra=mids.map(o=>[o.p[0]+(o.di===0?-rad*1.5:o.di===1?rad*1.5:0),o.p[1]+(o.di===2?-rad*1.5:o.di===3?rad*1.5:0)])}
+ mids.forEach(o=>{if(o.p!==o.a){g.beginPath();g.moveTo(o.a[0],o.a[1]);if(o.el)g.lineTo(o.a[0],o.p[1]);g.lineTo(o.p[0],o.p[1]);g.lineWidth=(fx?2.2:1.3)*k;g.strokeStyle=LQ_RK_C[o.j%10];g.stroke();g.beginPath();g.arc(o.a[0],o.a[1],(fx?2.6:2)*k,0,7);g.fillStyle=LQ_RK_C[o.j%10];g.fill()}});
  g.textAlign='center';g.textBaseline='middle';
- mids.forEach(o=>{const [x,y]=o.p,rr=fx&&o.j!==focus?rad*.8:rad;g.font=`800 ${rr*1.12}px "Noto Sans KR","Malgun Gothic",sans-serif`;g.beginPath();g.arc(x,y,rr,0,7);g.fillStyle='#b91c1c';g.fill();g.lineWidth=2.4*k;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.fillText(String(o.j+1),x,y+.5*k)});
+ mids.forEach(o=>{const [x,y]=o.p,rr=fx&&o.j!==focus?rad*.8:rad;g.font=`800 ${rr*1.12}px "Noto Sans KR","Malgun Gothic",sans-serif`;g.beginPath();g.arc(x,y,rr,0,7);g.fillStyle=LQ_RK_C[o.j%10];g.fill();g.lineWidth=(fx?2.4:1.6)*k;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.fillText(String(o.j+1),x,y+.5*k)});
  g.restore()}
 function lqRepData(nm){const a=lqAnalyze(nm),b=lqPB(nm),D=LQ.data.get(nm),o={nm,at:fmtDT(Date.now()),a,b};
  o.from=a&&a.days.length?fmtD(a.days[0].ts):'';o.to=a&&a.days.length?fmtD(a.days[a.days.length-1].ts):'';o.np=D&&D.P?Object.keys(D.P).length:0;
@@ -19078,11 +19110,11 @@ async function lqReport(mode){const hw=mode==='hwpx';const nm=LQ.sel||$('lqBlk')
   const T=(h,rows)=>`<table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${h.length}">자료 없음</td></tr>`}</tbody></table>`;
   const sec=[];
   sec.push(`<h2>1. 요약</h2><div class="kp">${kpi('측정 기간',o.from?`${o.from} ~ ${o.to}`:'확인 필요',`수압 지점 ${o.np}곳`)}${kpi('야간최소유량 평균',isFinite(mnf)?lqF(mnf)+' ㎥/h':'-',`${LQ.cfg.n0}~${LQ.cfg.n1}시`)}${kpi('추정 누수량',lv.err?'-':f0(lv.lk)+' ㎥/일',lv.err?esc(lv.err):`1년 ${f0(lv.lk*365)} ㎥`,'rd')}${kpi('누수율',lv.err?'-':lqF(lv.pct)+'%',lv.err?'':`공급 ${f0(lv.sup)} ㎥/일`,'rd')}${kpi('판정',o.a&&o.a.flag?'⚠ 누수 의심':'평상',o.a?`최근 ${LQ.cfg.rec}일 vs 평상`:'1분 자료 없음',o.a&&o.a.flag?'rd':'')}</div>`);
-  sec.push(`<h2>2. 지도</h2>${img?`<img class="map" src="${img}" data-hwmm="170" alt="누수 예측 지도">`:'<p class="n">지도 캡처를 만들지 못했습니다(배경 지도를 못 불러오면 생김). 앱 화면의 📷 지도 캡처로 따로 붙이세요.</p>'}<p class="n">소블록 ${e(nm)} 경계(파란 선) 안만 보이게 함 · 빨간 굵은 선·번호 = 누수 추정(점검 순위) 관로, 번호는 5장 표 순위(겹치면 옆으로 비켜 선으로 이음) · 검은 선 = 그 밖의 관로 · 회색 = 블록 밖 · 붉은 원 = 누수 위치 가능성(클수록 큼)</p>`);
+  sec.push(`<h2>2. 지도</h2>${img?`<img class="map" src="${img}" data-hwmm="170" alt="누수 예측 지도">`:'<p class="n">지도 캡처를 만들지 못했습니다(배경 지도를 못 불러오면 생김). 앱 화면의 📷 지도 캡처로 따로 붙이세요.</p>'}<p class="n">소블록 ${e(nm)} 경계(파란 선) 안만 보이게 함 · 색 선 = 누수 추정(점검 순위) 관로, 순위마다 색이 다름(지도 안 범례·5장 표 ■ 색과 같음) · 회색 선 = 그 밖의 관로 · 회색 = 블록 밖 · 붉은 원 = 누수 위치 가능성(클수록 큼)</p>`);
   sec.push(`<div class="pgb"></div><h2>3. 추정 누수량 (야간최소유량 + 수압 보정)</h2>${lv.err?`<p class="n">${e(lv.err)}</p>`:T(['날짜','MNF ㎥/h','야간 수압 m','공급량 ㎥/일','추정 누수 ㎥/일','누수율'],lv.rows.map(r=>`<tr><td>${fmtD(r.ts)}</td><td>${lqF(r.mnf)}</td><td>${lqF(r.pn)}</td><td>${f0(r.sup)}</td><td><b>${f0(r.lk)}</b></td><td>${lqF(r.pct)}%</td></tr>`))+`<p class="n">야간 정상 사용 = 수용가 ${lv.cn.toLocaleString()}곳 × ${lv.nu} L/h · 수압 지수 N1 ${lv.N1} · 수압 기준 ${e(lv.pk||'모든 지점 평균')} · 야간 사용·N1은 확인 필요</p>`}`);
   sec.push(`<h2>4. 실측 − 해석 수압 차이</h2>${df.err?`<p class="n">${e(df.err)}</p>`:T(['지점','표고 차(대장−모델)',...df.hu.map(h=>h+'시 실측/해석'),'평균 차이 m','공통 뺀 차이'],df.rows.map(r=>`<tr><td>${e(lqSnm(r.s.k))}${r.s.inl?' (유입점)':''}</td><td>${sg(r.s.zd)}</td>${df.hu.map(h=>`<td>${lqF(r.h[h].m)} / ${lqF(r.h[h].md)}</td>`).join('')}<td>${sg(r.d)}</td><td class="${!r.s.inl&&r.rel<=-3?'rd':''}"><b>${r.s.inl?'-':sg(r.rel)}</b></td></tr>`))+`<p class="n">공통 차이 ${sg(df.cm)}m는 모든 지점이 함께 다른 몫(배수지 수위·표고 기준)으로 봄 · 공통 뺀 차이 −3m 이하 = 그 둘레 손실 의심</p>`}`);
-  const loc=o.loc;sec.push(`<h2>5. 점검 순위 관로 (상위 ${Math.min(10,o.R.length)})</h2>${loc&&loc.flat?'<p class="n rd">⚠ 위치 근거 부족: 아래 순위는 사실상 파손 위험 점수 순입니다.</p>':''}${T(['순위','관리번호','재질·관경','연수','이력','위험 점수',...(loc&&loc.w?['위치']:[])],o.R.slice(0,10).map((r,j)=>{const x=at(r),f=PIPE.feats[r.fi];return`<tr><td>${j+1}</td><td>${e(r.id)}</td><td>${e(x.mat)}${x.dia!=null?' '+x.dia:''}</td><td>${x.age??'-'}</td><td>${f._rkn||0}${r.un?' 🔴'+r.un:''}</td><td><b>${r.rk}</b></td>${loc&&loc.w?`<td>${Math.round(r.lp*100)}</td>`:''}</tr>`}))}<p class="n">순위 = ${loc&&loc.w?`위치 가능성 ${o.wl}% + 파손 위험 ${100-o.wl}%`:'파손 위험 점수'} · 🔴 미수리 누수탐사 관로가 맨 위</p>`);
-  if(RM.det.length){const nR=Math.min(10,o.R.length);RM.det.forEach((u,i)=>sec.push(`${i?'':`<div class="pgb"></div><h2>6. 순위별 상세도 (1~${nR}위)</h2><p class="n">순위마다 그 관로로 확대 · 빨간 굵은 선 = 누수 추정 관로(큰 번호 = 이 칸 순위) · 검은 선 = 그 밖의 관로 · 회색 = 블록 밖 · 관리번호·재질·관경은 5장 표와 같음</p>`}<img class="det" src="${u}" data-hwmm="100" alt="순위별 상세도 ${i*2+1}~${i*2+2}위">`))}
+  const loc=o.loc;sec.push(`<h2>5. 점검 순위 관로 (상위 ${Math.min(10,o.R.length)})</h2>${loc&&loc.flat?'<p class="n rd">⚠ 위치 근거 부족: 아래 순위는 사실상 파손 위험 점수 순입니다.</p>':''}${T(['순위','관리번호','재질·관경','연수','이력','위험 점수',...(loc&&loc.w?['위치']:[])],o.R.slice(0,10).map((r,j)=>{const x=at(r),f=PIPE.feats[r.fi];return`<tr><td><span style="color:${LQ_RK_C[j%10]}">■</span> ${j+1}</td><td>${e(r.id)}</td><td>${e(x.mat)}${x.dia!=null?' '+x.dia:''}</td><td>${x.age??'-'}</td><td>${f._rkn||0}${r.un?' 🔴'+r.un:''}</td><td><b>${r.rk}</b></td>${loc&&loc.w?`<td>${Math.round(r.lp*100)}</td>`:''}</tr>`}))}<p class="n">순위 = ${loc&&loc.w?`위치 가능성 ${o.wl}% + 파손 위험 ${100-o.wl}%`:'파손 위험 점수'} · 🔴 미수리 누수탐사 관로가 맨 위</p>`);
+  if(RM.det.length){const nR=Math.min(10,o.R.length);RM.det.forEach((u,i)=>sec.push(`${i?'':`<div class="pgb"></div><h2>6. 순위별 상세도 (1~${nR}위)</h2><p class="n">순위마다 그 관로로 확대 · 색 선 = 누수 추정 관로(순위마다 색, 큰 번호 = 이 칸 순위) · 회색 선 = 그 밖의 관로 · 회색 = 블록 밖 · 관리번호·재질·관경은 5장 표와 같음</p>`}<img class="det" src="${u}" data-hwmm="100" alt="순위별 상세도 ${i*2+1}~${i*2+2}위">`))}
   sec.push(`<h2>${RM.det.length?7:6}. 경계밸브 추적</h2>${bv.err?`<p class="n">${e(bv.err)}</p>`:(bv.ab.length?T(['순위','후보','혐의 %','가까운 수압 지점'],bv.C.filter(c=>c.p>0).slice(0,5).map((c,j)=>`<tr><td>${j+1}</td><td>${e(c.nm)}${c.fac?' · 시설물 '+e(c.fac):''}</td><td><b>${c.p}</b></td><td>${c.near>=0?e(lqSnm(bv.S[c.near].k))+' '+Math.round(c.nd)+'m':'-'}</td></tr>`)):'<p class="n">기준 수두보다 동수두가 높은 지점이 없어 혐의 경계밸브가 없습니다.</p>')+`<p class="n">기준 수두: ${e(bv.ref)}</p>`}`);
   {const rp=lqRpCalc(nm);if(!rp.err)sec.push(`<h2>수리 효과 (${rp.o.b}차 수리 전 → ${rp.o.a}차 수리 후)</h2>${lqRpHtml(nm,true)}`)}
   if(o.lr)sec.push(`<h2>${RM.det.length?8:7}. 누수 발생율 (📒 대장, ${o.lr.AR==='all'?'포항 전체':o.lr.AR} 표본)</h2><div class="g2">${T(['재질','건','km','건/100km'],o.lr.mat.filter(x=>x.n>0).map(x=>`<tr><td>${e(x.k)}</td><td>${x.n}</td><td>${lqF(x.km)}</td><td><b>${lqF(x.r)}</b></td></tr>`))}${T(['관경','건','km','건/100km'],o.lr.dia.map(x=>`<tr><td>${e(x.k)}</td><td>${x.n}</td><td>${lqF(x.km)}</td><td><b>${lqF(x.r)}</b></td></tr>`))}</div>`);
