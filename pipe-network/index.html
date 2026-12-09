@@ -2726,7 +2726,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v67 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v68 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -8326,6 +8326,150 @@ try{const btn=gb('mgShare','cloud','공유로 올리기',{tip:'해석 결과(수
  if($('gp')&&T.rib)gpRib(T.rib)}catch(e){console.warn('v67 rib',e)}
 window.__gw67={open,up,check,cur,sites,toElev,zipOne,unzipJson,req,U,M};
 })()}catch(e){console.warn('v67',e)}
+/* ════ v68 🗻 DEM 파일로 지반고 다시 매기기 (2026-12-09) ════
+   국토지리정보원 등 DEM 파일(.img ERDAS Imagine·.tif GeoTIFF·.asc ESRI ASCII, 여러 도엽을 묶은 .zip 그대로)을 읽어
+   접합점 위치의 지면고를 이중선형 보간으로 구하고, 기존 지반고와 차이를 미리 본 뒤 반영(되돌리기 가능)한다.
+   DEM 좌표계는 파일의 좌표계 정보(.img PE 문자열·.prj·GeoTIFF 키)로 알아내고, 없거나 다르면 절점이 가장 많이 들어가는 좌표계를 고른다.
+   배수지·탱크는 바꾸지 않음. DEM 값 0 m 미만(바다 칸)·자료 없음은 건너뜀(선택).
+   도구 › 입출력(io) 탭의 상자 · 리본 '🗻 DEM 지반고'(rbAct elvDem) · window.__gw68 */
+try{(()=>{
+const D={tiles:[],name:'',crs:'',crsWhy:'',busy:false,rows:null,net:null,o:{tg:'all',tol:5,dep:0,neg:true,crs:'auto'}};
+try{Object.assign(D.o,JSON.parse(lsGet('gw-dem68')||'{}')||{})}catch(_){}
+const oSave=()=>lsSet('gw-dem68',JSON.stringify(D.o));
+/* ── ZIP 풀기(가운데 목록 기준, 무압축·deflate) ── */
+async function inflateRaw(u){const ds=new DecompressionStream('deflate-raw');const r=new Blob([u]).stream().pipeThrough(ds);return new Uint8Array(await new Response(r).arrayBuffer())}
+async function inflateZ(u){const ds=new DecompressionStream('deflate');const r=new Blob([u]).stream().pipeThrough(ds);return new Uint8Array(await new Response(r).arrayBuffer())}
+async function unzip(u){const dv=new DataView(u.buffer,u.byteOffset,u.byteLength);let e=-1;for(let i=u.length-22;i>=Math.max(0,u.length-70000);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw new Error('ZIP 파일 구조를 읽지 못했습니다.');const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const out=[];
+ for(let k=0;k<n;k++){if(dv.getUint32(p,true)!==0x02014b50)break;const fl=dv.getUint16(p+8,true),m=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+  const nb=u.subarray(p+46,p+46+nl);let name;try{name=new TextDecoder(fl&0x800?'utf-8':'euc-kr').decode(nb)}catch(_){name=new TextDecoder().decode(nb)}p+=46+nl+xl+cl;
+  if(/\/$/.test(name)||!/\.(img|tif|tiff|asc|txt|prj|zip)$/i.test(name))continue;
+  const ln=dv.getUint16(lo+26,true),lx=dv.getUint16(lo+28,true),st=lo+30+ln+lx,raw=u.subarray(st,st+cs);
+  if(m===0)out.push({name,u:raw});else if(m===8)out.push({name,u:await inflateRaw(raw)});else throw new Error(name+': 지원하지 않는 ZIP 압축 방식('+m+')');}
+ return out}
+/* ── ERDAS Imagine(.img, HFA) ── */
+function readImg(u,name){const dv=new DataView(u.buffer,u.byteOffset,u.byteLength),L=(o)=>dv.getUint32(o,true);
+ if(new TextDecoder('latin1').decode(u.subarray(0,15))!=='EHFA_HEADER_TAG')throw new Error(name+': ERDAS .img 파일이 아닙니다.');
+ const hp=L(16),root=L(hp+8),ents=[];
+ const walk=(p,par)=>{let g=0;while(p&&g++<100000){const e={p,par,data:L(p+16),size:dv.getInt32(p+20,true),name:new TextDecoder('latin1').decode(u.subarray(p+24,p+88)).split('\0')[0],type:new TextDecoder('latin1').decode(u.subarray(p+88,p+120)).split('\0')[0],ch:L(p+12)};ents.push(e);if(e.ch)walk(e.ch,e);p=L(p)}};walk(root,null);
+ const lay=ents.find(e=>e.type==='Eimg_Layer');if(!lay)throw new Error(name+': 래스터 층을 찾지 못했습니다.');
+ const kids=ents.filter(e=>e.par===lay),get=t=>kids.find(e=>e.type===t)||ents.find(e=>e.type===t);
+ const w=dv.getInt32(lay.data,true),h=dv.getInt32(lay.data+4,true),pt=dv.getUint16(lay.data+10,true),bw=dv.getInt32(lay.data+12,true),bh=dv.getInt32(lay.data+16,true);
+ if(ents.some(e=>e.type==='ImgExternalRaster'))throw new Error(name+': 값이 별도 .ige 파일에 들어 있는 큰 .img입니다. GeoTIFF(.tif)나 ASCII(.asc)로 내보내 주세요.');
+ const mi=get('Eprj_MapInfo');if(!mi)throw new Error(name+': 좌표 정보(Map_Info)가 없습니다.');let o=mi.data;o+=8+L(o);
+ const ulx=dv.getFloat64(o+8,true),uly=dv.getFloat64(o+16,true);o+=24;o+=24;const px=dv.getFloat64(o+8,true),py=dv.getFloat64(o+16,true);
+ let nod=null;const nv=get('Eimg_NonInitializedValue');if(nv){try{const q=nv.data+8,dt=dv.getUint16(q+8,true),v=q+12;nod=dt===9?dv.getFloat32(v,true):dt===10?dv.getFloat64(v,true):dt===6?dv.getInt16(v,true):dt===8?dv.getInt32(v,true):dt===5?dv.getUint16(v,true):null}catch(_){}}
+ const sd=get('Edms_State');if(!sd)throw new Error(name+': 래스터 값(RasterDMS)이 없습니다.');
+ const cnt=L(sd.data+14);let bo=sd.data+22;const SZ={3:1,4:1,5:2,6:2,7:4,8:4,9:4,10:8}[pt];if(!SZ)throw new Error(name+': 지원하지 않는 값 형식('+pt+')');
+ const rdv=(off)=>pt===9?dv.getFloat32(off,true):pt===10?dv.getFloat64(off,true):pt===6?dv.getInt16(off,true):pt===5?dv.getUint16(off,true):pt===8?dv.getInt32(off,true):pt===7?dv.getUint32(off,true):pt===4?dv.getInt8(off):dv.getUint8(off);
+ const a=new Float32Array(w*h).fill(NaN),bpr=Math.ceil(w/bw);
+ for(let i=0;i<cnt;i++){const off=L(bo+2),lv=dv.getUint16(bo+10,true),cm=dv.getUint16(bo+12,true);bo+=14;if(!lv)continue;if(cm)throw new Error(name+': 압축된 .img(ESRI GRID 압축)는 아직 못 읽습니다. 압축 없이 다시 내보내거나 GeoTIFF·ASCII로 주세요.');
+  const r0=Math.floor(i/bpr)*bh,c0=(i%bpr)*bw;for(let r=0;r<bh&&r0+r<h;r++)for(let c=0;c<bw&&c0+c<w;c++)a[(r0+r)*w+c0+c]=rdv(off+(r*bw+c)*SZ)}
+ if(nod!=null)for(let i=0;i<a.length;i++)if(a[i]===nod)a[i]=NaN;
+ const s=new TextDecoder('latin1').decode(u.subarray(Math.max(0,u.length-400000)));const m=s.match(/(PROJCS|GEOGCS)\[[^\0]*/);
+ return{name,w,h,ulx,uly,px,py:Math.abs(py),a,wkt:m?m[0]:''}}
+/* ── ESRI ASCII(.asc) ── */
+function readAsc(txt,name){const hd={};let i=0;const ls=txt.split(/\r?\n/);for(;i<ls.length&&i<10;i++){const m=ls[i].trim().match(/^([A-Za-z_]+)\s+(\S+)/);if(!m||!/^(ncols|nrows|xllcorner|yllcorner|xllcenter|yllcenter|cellsize|dx|dy|nodata_value)$/i.test(m[1]))break;hd[m[1].toLowerCase()]=+m[2]}
+ const w=hd.ncols,h=hd.nrows,cx=hd.cellsize||hd.dx,cy=hd.cellsize||hd.dy;if(!(w>0&&h>0&&cx>0))throw new Error(name+': ESRI ASCII 머리글(ncols·nrows·cellsize)이 없습니다.');
+ const xl=hd.xllcenter!=null?hd.xllcenter:hd.xllcorner+cx/2,yl=hd.yllcenter!=null?hd.yllcenter:hd.yllcorner+cy/2,nod=hd.nodata_value;
+ const a=new Float32Array(w*h);const body=ls.slice(i).join(' ').trim().split(/\s+/);if(body.length<w*h)throw new Error(name+': 값 개수가 모자랍니다.');for(let k=0;k<w*h;k++){const v=+body[k];a[k]=v===nod||!isFinite(v)?NaN:v}
+ return{name,w,h,ulx:xl,uly:yl+(h-1)*cy,px:cx,py:cy,a,wkt:''}}
+/* ── GeoTIFF(.tif, 무압축·deflate, 줄·타일) ── */
+async function readTif(u,name){const dv=new DataView(u.buffer,u.byteOffset,u.byteLength),le=u[0]===0x49;if(!(u[0]===u[1]&&(u[0]===0x49||u[0]===0x4d)))throw new Error(name+': TIFF 파일이 아닙니다.');
+ const g16=o=>dv.getUint16(o,le),g32=o=>dv.getUint32(o,le);if(g16(2)===43)throw new Error(name+': BigTIFF는 아직 못 읽습니다.');
+ const ifd=g32(4),n=g16(ifd),T={},SZ={1:1,2:1,3:2,4:4,5:8,6:1,7:1,8:2,9:4,10:8,11:4,12:8,16:8};
+ for(let k=0;k<n;k++){const e=ifd+2+k*12,tag=g16(e),ty=g16(e+2),c=g32(e+4),sz=(SZ[ty]||1)*c,vo=sz<=4?e+8:g32(e+8),vals=[];
+  if(ty===2){T[tag]=new TextDecoder('latin1').decode(u.subarray(vo,vo+c)).replace(/\0+$/,'');continue}
+  for(let j=0;j<c&&j<1e6;j++){const q=vo+j*(SZ[ty]||1);vals.push(ty===3?g16(q):ty===4||ty===16?g32(q):ty===12?dv.getFloat64(q,le):ty===11?dv.getFloat32(q,le):ty===8?dv.getInt16(q,le):ty===9?dv.getInt32(q,le):u[q])}T[tag]=vals}
+ const w=T[256][0],h=T[257][0],bps=(T[258]||[8])[0],cmp=(T[259]||[1])[0],fmt=(T[339]||[1])[0],spp=(T[277]||[1])[0],pred=(T[317]||[1])[0],pc=(T[284]||[1])[0];
+ if(![1,8,32946].includes(cmp))throw new Error(name+': 이 압축 방식('+cmp+')은 못 읽습니다. 압축 없음 또는 DEFLATE로 내보내 주세요.');if(pred!==1)throw new Error(name+': 예측(Predictor) 압축은 못 읽습니다. 압축 없이 내보내 주세요.');
+ const B=bps/8,rd=(v,o)=>fmt===3?(bps===64?v.getFloat64(o,le):v.getFloat32(o,le)):fmt===2?(bps===16?v.getInt16(o,le):bps===32?v.getInt32(o,le):v.getInt8(o)):(bps===16?v.getUint16(o,le):bps===32?v.getUint32(o,le):v.getUint8(o));
+ const step=pc===1?spp*B:B,a=new Float32Array(w*h).fill(NaN);
+ const tiled=!!T[322],tw=tiled?T[322][0]:w,th=tiled?T[323][0]:((T[278]||[h])[0]),offs=tiled?T[324]:T[273],cnts=tiled?T[325]:T[279],tpr=Math.ceil(w/tw);
+ for(let k=0;k<offs.length;k++){let blk=u.subarray(offs[k],offs[k]+cnts[k]);if(cmp!==1)blk=await inflateZ(blk);const bv=new DataView(blk.buffer,blk.byteOffset,blk.byteLength);
+  const r0=tiled?Math.floor(k/tpr)*th:k*th,c0=tiled?(k%tpr)*tw:0,bw=tiled?tw:w;
+  for(let r=0;r<th&&r0+r<h;r++)for(let c=0;c<bw&&c0+c<w;c++){const o=(r*bw+c)*step;if(o+B>blk.length)break;a[(r0+r)*w+c0+c]=rd(bv,o)}}
+ const nod=T[42113]!=null?+T[42113]:null;if(nod!=null&&isFinite(nod))for(let i=0;i<a.length;i++)if(a[i]===nod)a[i]=NaN;
+ const sc=T[33550],tp=T[33922];if(!sc||!tp)throw new Error(name+': 좌표 정보(GeoTIFF 태그)가 없습니다. .tfw만 있는 TIFF는 아직 못 읽습니다.');
+ let epsg='';const gk=T[34735];if(gk){for(let j=4;j+3<gk.length;j+=4)if((gk[j]===3072||gk[j]===2048)&&gk[j+1]===0&&gk[j+3]>1000){epsg=String(gk[j+3]);if(gk[j]===3072)break}}
+ const area=gk&&(()=>{for(let j=4;j+3<gk.length;j+=4)if(gk[j]===1025)return gk[j+3];return 1})();const half=area===2?0:0.5;
+ return{name,w,h,ulx:tp[3]+(half-tp[0])*sc[0],uly:tp[4]-(half-tp[1])*sc[1],px:sc[0],py:sc[1],a,wkt:'',epsg}}
+/* ── 좌표계 알아내기 ── */
+const PRM=(w,k)=>{const m=w.match(new RegExp('PARAMETER\\["'+k+'",\\s*([-0-9.eE]+)','i'));return m?+m[1]:NaN};
+function crsOfWkt(w){if(!w)return'';if(/^GEOGCS/i.test(w))return'4326';const cm=PRM(w,'Central_Meridian'),fe=PRM(w,'False_Easting'),fn=PRM(w,'False_Northing'),k=PRM(w,'Scale_Factor'),la=PRM(w,'Latitude_Of_Origin');
+ for(const c of Object.keys(TMP)){const p=TMP[c];if(Math.abs(p[1]-cm)<1e-6&&Math.abs(p[3]-fe)<1&&Math.abs(p[4]-fn)<1&&(!isFinite(k)||Math.abs(p[2]-k)<1e-6)&&(!isFinite(la)||Math.abs(p[0]-la)<1e-6))return c}return''}
+const CANDS=()=>[...new Set(['5179','5186','5187','5185','5188','5181',...Object.keys(TMP),'4326'])];
+function mkTo(dc){const P=crs(),mc=crsCode();if(!P)return null;if(dc===mc)return(x,y)=>[x,y];
+ return(x,y)=>{const [lo,la]=P.toLL(x,y);return dc==='4326'?[lo,la]:TMP[dc]?tmFwd(lo,la,TMP[dc]):[NaN,NaN]}}
+function sample(X,Y){for(const t of D.tiles){const c=(X-t.ulx)/t.px,r=(t.uly-Y)/t.py;if(c<-0.5||r<-0.5||c>t.w-0.5||r>t.h-0.5)continue;
+  const c0=Math.max(0,Math.min(t.w-2,Math.floor(c))),r0=Math.max(0,Math.min(t.h-2,Math.floor(r))),fc=Math.max(0,Math.min(1,c-c0)),fr=Math.max(0,Math.min(1,r-r0)),A=t.a,w=t.w;
+  const v=[A[r0*w+c0],A[r0*w+c0+1],A[(r0+1)*w+c0],A[(r0+1)*w+c0+1]],wt=[(1-fc)*(1-fr),fc*(1-fr),(1-fc)*fr,fc*fr];let s=0,ws=0;for(let k=0;k<4;k++)if(isFinite(v[k])){s+=v[k]*wt[k];ws+=wt[k]}
+  if(ws>0.05)return s/ws}return NaN}
+function coverOf(dc,idx){const f=mkTo(dc);if(!f)return 0;let n=0;idx.forEach(i=>{const nd=S.net.nodes[i],[x,y]=f(nd.x,nd.y);if(isFinite(sample(x,y)))n++});return n}
+function pickCrs(){const N=S.net.nodes,J=N.map((n,i)=>i).filter(i=>N[i].type===0&&isFinite(N[i].x)),st=Math.max(1,Math.floor(J.length/400)),smp=J.filter((_,k)=>k%st===0);
+ if(D.o.crs!=='auto'){D.crs=D.o.crs;D.crsWhy='직접 고름';return}
+ const fromFile=D.fileCrs;let best=null;const tryC=(c,why)=>{const n=coverOf(c,smp);if(!best||n>best.n)best={c,n,why}};
+ if(fromFile)tryC(fromFile,'파일 좌표계 정보');if(!best||best.n<smp.length*0.5)CANDS().forEach(c=>{if(c!==fromFile)tryC(c,'절점이 가장 많이 들어가는 좌표계')});
+ D.crs=best?best.c:'';D.crsWhy=best?best.why+(fromFile&&best.c!==fromFile?` (파일에는 EPSG:${fromFile})`:''):''}
+/* ── 파일 읽기 ── */
+async function load(files){D.busy=true;D.rows=null;redraw();const tiles=[],prj=[],err=[];let fileCrs='';
+ const one=async(name,u)=>{const ext=(name.match(/\.([a-z]+)$/i)||[])[1]?.toLowerCase();try{
+  if(ext==='zip'){for(const f of await unzip(u))await one(f.name,f.u)}else if(ext==='img')tiles.push(readImg(u,name));else if(ext==='tif'||ext==='tiff')tiles.push(await readTif(u,name));
+  else if(ext==='asc'||ext==='txt')tiles.push(readAsc(new TextDecoder().decode(u),name));else if(ext==='prj')prj.push(new TextDecoder().decode(u))}catch(e){err.push(e.message||String(e))}};
+ try{for(const f of files)await one(f.name,new Uint8Array(await f.arrayBuffer()))}catch(e){err.push(e.message||String(e))}
+ tiles.forEach(t=>{const c=t.epsg?(t.epsg==='4326'||TMP[t.epsg]?t.epsg:''):crsOfWkt(t.wkt);if(c&&!fileCrs)fileCrs=c;delete t.wkt});if(!fileCrs&&prj.length)fileCrs=crsOfWkt(prj[0]);
+ const cells=tiles.reduce((s,t)=>s+t.w*t.h,0);D.busy=false;
+ if(!tiles.length){D.tiles=[];D.name='';redraw();toast(err[0]||'DEM 파일(.img·.tif·.asc 또는 이를 담은 .zip)을 고르세요.',8000);return}
+ tiles.forEach(t=>{let mn=1e9,mx=-1e9,nv=0;for(const v of t.a)if(isFinite(v)){nv++;if(v<mn)mn=v;if(v>mx)mx=v}Object.assign(t,{mn,mx,nv})});
+ D.tiles=tiles;D.fileCrs=fileCrs;D.cells=cells;D.err=err;D.name=files.length===1?files[0].name:files.length+'개 파일';pickCrs();
+ if(err.length)toast('일부 파일을 못 읽었습니다: '+err[0],8000);calc()}
+/* ── 차이 계산·반영 ── */
+function calc(){D.rows=null;if(!D.tiles.length||!S.net){redraw();return}const f=mkTo(D.crs);if(!f){toast('관망 좌표계를 먼저 골라야 DEM과 맞출 수 있습니다(지도 위 좌표계).',6000);redraw();return}
+ const N=S.net.nodes,rows=[];let out=0;N.forEach((n,i)=>{if(n.type!==0||!isFinite(n.x))return;const [x,y]=f(n.x,n.y),z=sample(x,y);if(!isFinite(z)){out++;return}rows.push({i,old:n.elev,dem:z,d:z-n.elev})});
+ D.rows=rows;D.out=out;D.net=S.net;redraw()}
+function target(){const A=D.o,dep=+A.dep||0;return(D.rows||[]).filter(r=>(!A.neg||r.dem>=0)&&(A.tg==='all'||(A.tg==='zero'?r.old<=0:Math.abs(r.dem-dep-r.old)>(+A.tol||0))))}
+function apply(){if(!D.rows||D.net!==S.net){calc();if(!D.rows)return}const tg=target(),dep=+D.o.dep||0;if(!tg.length){toast('바꿀 절점이 없습니다.');return}
+ if(!confirm(`접합점 ${tg.length.toLocaleString()}개의 지반고를 DEM${dep?` − ${dep} m`:''} 값으로 바꿀까요? (되돌리기 가능)`))return;
+ const p=S.prj,u=S.net.u;snapUndo('DEM 지반고');let n=0;tg.forEach(r=>{p.setNodeValue(S.net.nodes[r.i].i,0,Math.round((r.dem-dep)*100)/100/u.lf);n++});
+ const mean=tg.reduce((s,r)=>s+r.dem-dep-r.old,0)/tg.length;D.rows=null;
+ afterStruct(`DEM 지반고 다시 매김(${D.name}, EPSG:${D.crs}) 접합점 ${n.toLocaleString()}개${dep?`, 매설깊이 ${dep} m 차감`:''} · 평균 ${mean>=0?'+':''}${fmt(mean,2)} m`);toast(`접합점 ${n.toLocaleString()}개 지반고를 DEM 값으로 바꿨습니다. 되돌리기(Ctrl+Z)로 되돌릴 수 있습니다.`,6000);calc()}
+function csvDl(){if(!D.rows)return;const N=S.net.nodes,dep=+D.o.dep||0,L=['절점ID,블록,X,Y,기존지반고(m),DEM(m),적용값(m),차이(m)'];
+ [...D.rows].sort((a,b)=>Math.abs(b.d)-Math.abs(a.d)).forEach(r=>{const n=N[r.i];L.push([n.id,n.blk||'',n.x.toFixed(2),n.y.toFixed(2),r.old.toFixed(2),r.dem.toFixed(2),(r.dem-dep).toFixed(2),(r.dem-dep-r.old).toFixed(2)].map(v=>/[",]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v).join(','))});
+ const b=new Blob(['﻿'+L.join('\r\n')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(S.name||'관망').replace(/\.inp$/i,'')+'_DEM지반고차이.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+/* ── 화면(도구 › 입출력 탭 상자) ── */
+const med=v=>{if(!v.length)return NaN;const s=[...v].sort((a,b)=>a-b);return s[Math.floor(s.length/2)]};
+function ui(){const A=D.o,cs=[['auto','자동(파일 정보·겹침)'],['5179','EPSG:5179 UTM-K'],['5186','EPSG:5186 중부'],['5187','EPSG:5187 동부'],['5185','EPSG:5185 서부'],['5188','EPSG:5188 동해'],['5181','EPSG:5181 중부(카카오)'],['4326','EPSG:4326 경위도']];
+ let h=`<div class="flex flex-wrap items-center gap-2"><label class="inline-flex items-center gap-1 cursor-pointer px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold"><input id="dmF" type="file" multiple data-accept=".zip,.img,.tif,.tiff,.asc,.txt,.prj" class="hidden">📂 DEM 파일(.zip·.img·.tif·.asc)</label>${tsel('dmC','DEM 좌표계',cs,A.crs)}</div>`;
+ if(D.busy)h+=`<p class="text-xs text-indigo-600 font-bold">DEM 읽는 중…</p>`;
+ else if(D.tiles.length){const T0=D.tiles,ps=[...new Set(T0.map(t=>fmt(t.px,t.px<1?5:1)))].join('·'),mn=Math.min(...T0.map(t=>t.mn)),mx=Math.max(...T0.map(t=>t.mx));
+  h+=`<div class="grid grid-cols-2 gap-x-4">${kv('파일',esc(D.name))+kv('도엽(격자)',T0.length+'장 · '+D.cells.toLocaleString()+'칸')+kv('격자 크기',ps+(D.crs==='4326'?' °':' m'))+kv('DEM 좌표계',D.crs?'EPSG:'+D.crs:'모름')+kv('표고 범위',fmt(mn,1)+' ~ '+fmt(mx,1)+' m')+kv('좌표계 근거',esc(D.crsWhy||'-'))}</div>`;
+  if(D.rows){const r=D.rows,dd=r.map(x=>x.d),ad=dd.map(Math.abs),c=k=>ad.filter(v=>v>k).length,mean=dd.reduce((s,v)=>s+v,0)/(dd.length||1),neg=r.filter(x=>x.dem<0).length,z0=r.filter(x=>x.old<=0).length,tg=target();
+   h+=`<div class="grid grid-cols-2 gap-x-4">${kv('DEM 안 접합점',r.length.toLocaleString()+(D.out?` <span class="text-red-600">(밖 ${D.out.toLocaleString()})</span>`:''))+kv('차이 평균·중앙값',`${mean>=0?'+':''}${fmt(mean,2)} · ${fmt(med(dd),2)} m`)+kv('차이 5·10·20 m 넘음',`${c(5).toLocaleString()} · ${c(10).toLocaleString()} · <span class="${c(20)?'text-red-600':''}">${c(20).toLocaleString()}</span>개`)+kv('기존 0 m 이하',z0.toLocaleString()+'개')+kv('DEM 0 m 미만(바다 칸)',neg.toLocaleString()+'개')+kv('바꿀 절점',`<span class="text-indigo-700">${tg.length.toLocaleString()}</span>개`)}</div>
+   <div class="flex flex-wrap items-center gap-2">${tsel('dmT','대상',[['all','모든 접합점'],['zero','기존 0 m 이하만'],['tol','차이가 기준 넘는 것만']],A.tg)}${A.tg==='tol'?tin('dmTol','기준(m)',A.tol,3):''}${tin('dmD','매설깊이 빼기(m)',A.dep,3.5)}<label class="inline-flex items-center gap-1 text-slate-600"><input id="dmN" type="checkbox" ${A.neg?'checked':''}>0 m 미만 DEM 건너뜀</label></div>
+   <div class="flex flex-wrap gap-2">${tbtnP('dmGo','🗻 지반고 반영')}${tbtn('dmSel','⬚ 바꿀 절점 지도에 선택')}${tbtn('dmCsv','📄 차이표 CSV')}</div>`+
+   tbl(['절점','블록','기존(m)','DEM(m)','차이(m)'],[...r].sort((a,b)=>Math.abs(b.d)-Math.abs(a.d)).slice(0,200).map(x=>{const n=S.net.nodes[x.i];return`<tr ${rowAttr('n',x.i)}><td class="text-left">${esc(n.id)}</td><td class="text-left">${esc(n.blk||'')}</td><td>${fmt(x.old,2)}</td><td>${fmt(x.dem,2)}</td><td class="font-bold ${Math.abs(x.d)>10?'text-red-600':''}">${x.d>=0?'+':''}${fmt(x.d,2)}</td></tr>`}),{h:220})}
+  else h+=tnote(D.crs?'관망 좌표계를 확인하세요.':'<span class="text-red-600">DEM과 관망이 겹치지 않습니다. DEM 좌표계를 직접 골라 보세요.</span>')}
+ return tbox('🗻 DEM 파일로 지반고 다시 매기기',h+tnote('국토지리정보원 DEM 등 격자 표고를 접합점 자리에서 이중선형 보간으로 읽습니다. 여러 도엽은 zip 그대로 넣으면 됩니다. 배수지·탱크는 바꾸지 않으며, 반영 뒤 되돌리기(Ctrl+Z)로 되돌릴 수 있습니다. 격자가 굵은 DEM(90 m 등)은 시가지·좁은 골짜기에서 실제와 수 m 이상 다를 수 있으니 차이표를 보고 대상을 고르세요.'))}
+function bind(){const f=$('dmF');if(!f)return;f.onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)await load(fs)};
+ const rd=()=>{const A=D.o;if($('dmT'))A.tg=$('dmT').value;if($('dmTol'))A.tol=+$('dmTol').value||0;if($('dmD'))A.dep=+$('dmD').value||0;if($('dmN'))A.neg=$('dmN').checked;oSave()};
+ $('dmC').onchange=()=>{D.o.crs=$('dmC').value;oSave();if(D.tiles.length&&S.net){pickCrs();calc()}};
+ ['dmT','dmTol','dmD','dmN'].forEach(id=>{const e=$(id);if(e)e.onchange=()=>{rd();redraw()}});
+ const g=$('dmGo');if(g)g.onclick=()=>{rd();apply()};const s=$('dmSel');if(s)s.onclick=()=>{rd();T.multi.n=new Set(target().map(x=>x.i));T.multi.l.clear();renderMulti();requestDraw();toast(`절점 ${T.multi.n.size.toLocaleString()}개를 선택했습니다.`)};
+ const c=$('dmCsv');if(c)c.onclick=csvDl;const box=f.closest('.rounded-xl');if(box)bindRows(box)}
+function redraw(){try{if(T.tab==='io'&&$('dmF'))toolsRender()}catch(_){}}
+const _u=TT.io.ui,_b=TT.io.bind;
+TT.io.ui=function(){let h=_u.apply(this,arguments);if(D.net&&D.net!==S.net&&D.tiles.length&&S.net){D.net=S.net;setTimeout(calc,0)}const j=h.indexOf('📍 시설물 점 레이어'),i=j>0?h.lastIndexOf('<div class="rounded-xl',j):-1;
+ const mine=ui();return i>0?h.slice(0,i)+mine+h.slice(i):h+mine};
+TT.io.bind=function(){const r=_b.apply(this,arguments);try{bind()}catch(e){console.warn('v68 bind',e)}return r};
+function open(){toolsTab('io','DEM 파일로');if(D.tiles.length&&S.net&&D.net!==S.net)calc()}
+try{const btn=gb('elvDem','mount','DEM 지반고',{tip:'DEM 파일(.img·.tif·.asc·zip)로 접합점 지반고를 다시 매깁니다 — 기존 값과 차이 미리 보기·되돌리기'});
+ const add=h=>/data-rb="elvIn"/.test(h)?h.replace(/(data-rb="elvIn"[\s\S]*?<\/button>)/,m=>m+btn):h;
+ ['tool','mdl'].forEach(k=>{if(typeof RIB[k]==='function'){const o=RIB[k];RIB[k]=function(){return add(o.apply(this,arguments))}}});
+ const _ra=rbAct;rbAct=function(a){if(a==='elvDem'){open();return}return _ra.apply(this,arguments)};
+ if(typeof DDM!=='undefined'&&DDM.misc&&!DDM.misc.some(x=>x[0]==='elvDem'))DDM.misc.push(['elvDem','DEM 지반고 다시 매기기']);
+ if($('gp')&&T.rib)gpRib(T.rib)}catch(e){console.warn('v68 rib',e)}
+window.__gw68={D,load,calc,apply,sample,readImg,readTif,readAsc,unzip,crsOfWkt,pickCrs,target,open};
+})()}catch(e){console.warn('v68',e)}
 AITOOLS.push(...TOOL_AI);Object.assign(TOOLLAB,TOOL_LAB);
 window.__gw={T,winOpen,gpSet,rbAct,run,refresh,AI,AITOOLS,cxSend,draw,fastDraw,fitView,midOf,S,MAP,ED,MS,edClick,setMode,setDual,hit,get SX(){return SX},get SY(){return SY}};
 </script>
