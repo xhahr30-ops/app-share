@@ -5,6 +5,7 @@
 | 앱 | 공유 주소 |
 |---|---|
 | 스마트 물길주소 | https://xhahr30-ops.github.io/app-share/geo-join/ |
+| 스마트 물길만들기 (새 현장 기초자료 정리 · 서용이 돛단배 게임 · 묶음 zip을 물길주소에 넣기) | https://xhahr30-ops.github.io/app-share/geo-make/ |
 | 스마트 물길주소 · 의성군 | https://xhahr30-ops.github.io/app-share/geo-join-uiseong/ |
 | 스마트 물길해석 (v43, 옛 이름: 웹 관망해석기) | https://xhahr30-ops.github.io/app-share/pipe-network/ |
 | 민원대장 관리 (긴급누수민원) | https://xhahr30-ops.github.io/app-share/minwon/ |
@@ -12,6 +13,6 @@
 | 스마트 식대정산 (법인·현장·예산 비움 · 자료는 각자 브라우저에 저장) | https://xhahr30-ops.github.io/app-share/meal-settlement/ |
 | 스마트 물길점검 (현장점검 일정 지도 · 일정 57곳·사무실 주소·이름은 가운데 글자 가림(구*순) · 연락처 제외) | https://xhahr30-ops.github.io/app-share/insp-schedule/ |
 
-최근 변경: 2026-11-18 스마트 물길주소 — 📋 공정보고 메일 예약 보내기(정한 시각에 공유 서버가 엑셀 첨부 발송)
+최근 변경: 2026-12-10 🎮 스마트 물길만들기 새 앱 + 물길주소 묶음 zip 바로 읽기·🗣 안내 목소리
 
 만든이: 구병순
