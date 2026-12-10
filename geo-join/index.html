@@ -2176,7 +2176,7 @@ html.qzon,html.qzon body{overflow:hidden!important}
   <p class="hint" id="fMsg">정수장·배수지·가압장은 항상, 유량계는 줌 13, 소화전·밸브류는 줌 15, 제수밸브는 줌 16부터 지도에 보입니다. 밸브는 올려주신 나비 모양 심볼을 관로 방향으로 돌려 그리고(닫힌 제수밸브는 검은 심볼), 소화전·유량계·정수장·배수지·가압장·관말은 색 원 배지 아이콘으로 그립니다.</p>
   <div id="fPanel" hidden>
    <label class="f">지도 표시<select id="fShow"><option value="auto">표시 (확대 시)</option><option value="on">항상 표시</option><option value="off">숨김</option></select></label>
-   <label class="f">심볼 모양<select id="fSym"><option value="badge">색 원 배지 (지금 기본)</option><option value="orig">처음 첨부한 SVG 심볼</option></select></label>
+   <label class="f">심볼 모양<select id="fSym"><option value="badge">색 원 배지 (예전 기본)</option><option value="A">A 색 채움 통일 (지금 기본)</option><option value="B">B 흰 바탕+색 테두리</option><option value="orig">도면식 (처음 첨부한 SVG 심볼)</option></select></label>
    <label class="f">시설물 라벨<select id="fLbl"><option value="on">이름 (유량계·가압장·배수지·정수장)</option><option value="yr">설치년도 (모든 시설물, 줌 17부터)</option><option value="both">이름 + 설치년도</option><option value="off">숨김</option></select></label>
    <div class="sbtns"><button type="button" class="btn ol" id="fEdGo" title="지도 왼쪽 🛠 단추와 같음: 시설 옮기기·추가·삭제 표시·속성 고치기 (관로에 붙이기)">🛠 지도에서 편집</button><button type="button" class="btn ol" onclick="sxOpen('fac')" title="현장 수정이 반영된 지금 시설물을 SHP(zip)로 저장: 전체/수정분만 · 전체/소블록/지금 화면 · 좌표계 · CP949/UTF-8">💾 SHP 내보내기</button><button type="button" class="btn ol" onclick="mtXlsx()" title="시설물 정보창 🗂 유지관리 기록 (회차별·시설별 요약, 관리번호·소블록만, 고객 정보 없음)">🗂 유지관리 대장 엑셀</button><button type="button" class="btn ol" id="fChgX" title="현장에서 고친 시설 목록 (관리번호·바뀐 항목·좌표, 고객 정보 없음)">📋 현장 수정 목록 엑셀</button><button type="button" class="btn ol" id="fRotFill" title="회전값이 없는 밸브를 3m 안의 관로 방향으로 채우기 (미리보기 후 적용)">🧭 밸브 회전값 채우기</button></div>
    <p class="hint" id="fZoomHint" hidden></p>
@@ -2844,7 +2844,7 @@ function laySym(k){try{switch(k){
  case 'bg':return SV(20,14,'<rect x="1" y="1" width="18" height="12" rx="2" fill="#e2e8f0" stroke="#94a3b8"/><path d="M1 9L7 5L12 9L15 7L19 10" fill="none" stroke="#16a34a" stroke-width="1.4"/><path d="M4 1V13M10 1V13M16 1V13" stroke="#cbd5e1" stroke-width=".6"/>');
  }}catch(_){}const r=LAY.find(x=>x.k===k);return `<span class="gwl-s" style="background:${r?r.s:'#94a3b8'}"></span>`}
 /* 펼친 범례 (기기별 저장 geo-gwLx) */
-const LX=new Set((LS.get('geo-gwLx')||'').split(',').filter(Boolean));const LXC={};
+const LX=new Set((LS.get('geo-gwLx')??'fac').split(',').filter(Boolean));const LXC={};
 const lxRow=(sym,nm,n)=>`<div>${sym}<span class="nm" title="${escH(nm)}">${escH(nm)}</span>${n!=null&&n!==''?`<small>${n}</small>`:''}</div>`;
 function laySub(k){try{
  if(k==='blk'){const nm=F('blkNames')||[];if(!nm.length)return'';const H=new Set(F('blkHidList')||[]),on=nm.filter(n=>!H.has(n)).length;
@@ -2859,7 +2859,8 @@ function laySub(k){try{
   return ck('al',r.al!==false,'<span class="ln" style="height:3px;background:#d946ef"></span>','관로 (자홍, 줌 13↑)',r.feats.length)+ck('nw',r.nw,'<span class="ln" style="height:5px;background:#dc2626"></span>','🆕 새로 생긴 관',D?D.nw.size:null)+ck('old',r.old,'<span class="ln" style="height:0;border-top:4px dashed #111827;background:none"></span>','❌ 기존에만 있는 관',D?D.old.length:null)+(F('p2IndCount')?ck('ind',r.ind!==false,'<span class="ln" style="height:5px;background:#facc15;outline:1px solid #a16207"></span>','🏭 공업관로 (노랑, 줌 11↑)',F('p2IndCount')):'')+(D?'':'<div class="tip">🔍 기존관과 비교 전 (②-1b 창)</div>')}
  if(k==='rp'){const r=G('RP');if(!r)return'';const pc=Math.round((+r.w||1)*100)+'%';return lxRow('<span class="ln" style="height:6px;background:#16a34a;flex:none;width:18px;border-radius:3px"></span>','교체 완료로 지정','')+lxRow('<span class="ln" style="height:5px;background:#4ade80;flex:none;width:18px;border-radius:3px"></span>','설치연도 기준'+(r.yr?' ('+r.yr+'년 이후)':' (꺼짐)'),'')+`<div class="gwl-psz"><span class="nm">초록 테두리 두께</span><button type="button" data-rpw="-1" title="가늘게" aria-label="교체 완료 테두리 가늘게">−</button><small>${pc}</small><button type="button" data-rpw="1" title="굵게" aria-label="교체 완료 테두리 굵게">＋</button></div><div class="gwl-bb"><button type="button" data-rpw="0">↺ 두께 처음대로</button></div><div class="tip">✅ 교체 완료 창의 두께 막대와 같이 바뀜</div>`}
  if(k==='fac'){const f=G('FAC');if(!f||!f.kinds||!f.kinds.length)return'';/* ⚙️ 시설물 탭과 같은 목록(켜고 끄기·크기·사진 있는 것만)을 그대로 그림 → layFill */
-  return `<div class="gwl-fk" data-v="${escH(JSON.stringify([f.feats.length,f.kinds,[...(f.hidden||[])],f.ksz||{},!!f.phOnly,f.phc||0]))}"></div><div class="tip">체크 = 지도에 보이기 · −/＋ = 아이콘 크기 (⚙️ 시설물 탭과 같이 바뀜) · 줄에서 마우스 오른쪽 버튼 = 라벨·이름·투명도</div>`}
+  /* 2026-12-10 사용자 "레이어 창에서 설정 가능하게": ⚙ 설정 창의 심볼 모양·시설물 라벨 칸을 여기서도 바로 고름(data-mir = 같은 칸 값 바꿈) */
+  return selH('fSym','🎨 스타일')+selH('fLbl','🏷️ 라벨')+`<div class="gwl-fk" data-v="${escH(JSON.stringify([f.feats.length,f.kinds,[...(f.hidden||[])],f.ksz||{},!!f.phOnly,f.phc||0]))}"></div><div class="tip">체크 = 지도에 보이기 · −/＋ = 아이콘 크기 (⚙️ 시설물 탭과 같이 바뀜) · 줄에서 마우스 오른쪽 버튼 = 라벨·이름·투명도</div>`}
  if(k==='pt'){if(!G('PT')||!G('PT').n)return'';const h=F('mLegendHtml');if(!h)return'';const d=document.createElement('div');d.innerHTML=h;
   const leg=[...d.children].map(x=>{const i=x.querySelector('i');const st=i?i.getAttribute('style')||'':'';if(i)i.remove();return `<div><i style="${escH(st)}"></i><span class="nm">${escH(x.textContent.trim())}</span></div>`}).join('');
   const C=F('ptClsCount');if(!C)return leg;const row=(g,n,lb,c)=>{const hd=C.hid[g].has(n);return `<label class="gwl-ck${hd?' off':''}"><input type="checkbox" data-th="${g}|${escH(n)}"${hd?'':' checked'}><span class="nm" title="${escH(lb)}">${escH(lb)}</span><small>${c.toLocaleString()}곳</small></label>`};
@@ -2910,7 +2911,7 @@ function layRender(){const tb=$('gwLayB');if(!tb||$('gwLay').hidden)return;
  layFill(tb)}
 /* 시설물 목록: 설정 창과 같은 함수(facKindsUi)로 그리고, 바꾸면 설정 창·레이어 창 둘 다 다시 그림 */
 function layFill(tb){tb.querySelectorAll('.gwl-fk').forEach(el=>{F('facKindsUi',el);el.classList.add('fkinds');el.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'))})}
-const laySync=()=>setTimeout(()=>{F('facKindsUi');layKey='';layRender()},0);
+const laySync=()=>setTimeout(()=>{F('facKindsUi');layKey='';layRender()},0);window.gwLaySync=laySync;/* 아이콘 스타일 바꾸면 레이어 창 목록 아이콘도 다시 그림 */
 $('gwLayB').addEventListener('change',e=>{if(e.target.closest('.gwl-fk'))laySync()});
 /* 소블록·관로 항목·수용가 구분 켜고 끄기 (지도 그리는 함수는 앱 쪽 blkHidSet·pipeHidSet·ptHidSet) */
 $('gwLayB').addEventListener('change',e=>{const t=e.target,d=t.dataset;if(d.bh!=null)F('blkHidSet',[d.bh],!t.checked);else if(d.phd!=null)F('pipeHidSet',d.phd,!t.checked);else if(d.tss!=null)F('tsHidSet',d.tss,!t.checked);else if(d.kdh!=null)F('kdHidSet',d.kdh,!t.checked);else if(d.phls!=null)F('phLsOffSet',!t.checked);else if(d.mws!=null)F('mwHidSet',d.mws,!t.checked);else if(d.mkg!=null)F('mkGrpHid',d.mkg,!t.checked);else if(d.p2s!=null)F('p2Part',d.p2s,t.checked);else if(d.th!=null){const i=d.th.indexOf('|');F('ptHidSet',d.th.slice(0,i),d.th.slice(i+1),!t.checked)}else if(t.classList.contains('gwl-qb'))F('ptQBSet',t.value);else return;layKey='';setTimeout(layRender,40)});
@@ -9633,10 +9634,37 @@ const FSVG=(()=>{const W=(vb,b)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBo
  /* 2026-11-17 사용자 "관말 흰색 네모 없애라": 심볼 뒤 반투명 흰 네모 바탕은 쓰지 않음(선 둘레 흰 테두리로 대신).
    나중에 심볼을 바꾸거나 새로 붙여도 되살아나지 않게, 반투명 흰 사각형(<rect … fill="#fff" fill-opacity=…>)은 여기서 한 번 더 걸러 냄 */
  {const WB=/<rect\b[^>]*fill="#fff(?:fff)?"[^>]*fill-opacity="[^"]*"[^>]*\/>/g;for(const o of [S,S._O])for(const k in o)if(typeof o[k]==='string')o[k]=o[k].replace(WB,'')}
+ /* 2026-12-10 시설물 아이콘 스타일 A안(색 채움 통일)·B안(흰 바탕+색 테두리). 모양·뜻(열림 흰/닫힘 검정)은 그대로, 밝은 지도·파란 관로 위에서 잘 보이게.
+   _BASE = 지금 기본(배지) 전체 사본, _ST[스타일] = 그 스타일에서 바꿀 심볼만. facSymSet이 _BASE 위에 덮어씀 */
+ {const gin=k=>{const m=S[k].match(/<g [^>]*>([\s\S]*)<\/g><\/svg>$/);return m?m[1]:''},PF='27,1 27,27 1,1 1,27',SH='<defs><filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-opacity=".45"/></filter></defs>',
+  C={gate:'#111827',ind:'#eab308',indC:'#b45309',vlv:'#65a30d',vlvC:'#3f6212',bnd:'#dc2626',drain:'#92400e',air:'#0891b2',prv:'#c026d3',check:'#4f46e5',hyd:'#dc2626',meter:'#0d9488',pump:'#b91c1c',res:'#0284c7',wtp:'#0369a1',end:'#64748b',sply:'#475569',stop:'#334155'},
+  G={hyd:gin('hyd'),meter:gin('meter'),pump:gin('pump'),res:gin('res'),wtp:gin('wtp'),end:gin('end'),air:`<text x="7.5" y="12.6" font-size="13" fill="currentColor" ${T}>A</text>`,
+   drain:'<path d="M2 2.5h11v2.2H2z M6.4 4.7h2.2v4.8H11l-3.5 4-3.5-4h2.4z"/>',prv:'<rect x="3.2" y="3.2" width="8.6" height="8.6" transform="rotate(45 7.5 7.5)"/>',stop:'<polygon points="13,2 13,13 2,2 2,13"/>'},
+  bf=(f,st,sw,pts)=>`<polygon points="${pts||PF}" fill="${f}" stroke="${st}" stroke-width="${sw}" stroke-linejoin="round"/>`,
+  /* A안: 색 배지(흰 테두리 굵게+그림자) · 나비 = 흰 테두리(halo)+그림자, 테두리 굵게 */
+  bgA=(c,g,u)=>W('0 0 32 32',`${SH}<g filter="url(#s)"><circle cx="16" cy="16" r="14" fill="${u?'#fff':c}" stroke="${u?c:'#fff'}" stroke-width="${u?3:2.4}"/></g><g transform="translate(6.6 6.6) scale(1.253)" fill="${u?c:'#fff'}" color="${u?c:'#fff'}">${g}</g>`),
+  bfA=(f,st,pts)=>W('-3 -3 34 34',`${SH}<g filter="url(#s)">${bf('#fff','#fff',6,pts)}${bf(f,st,2.6,pts)}</g>`),
+  ringA=(f)=>W('-6 -6 40 40',`${SH}<g filter="url(#s)"><circle cx="14" cy="14" r="18.5" fill="#fee2e2" stroke="${C.bnd}" stroke-width="3.4"/></g>${bf(f,'#111827',2.6)}`),
+  /* B안: 흰 바탕+종류 색 테두리·그림 */
+  bgB=(c,g,u)=>W('0 0 32 32',`<circle cx="16" cy="16" r="14.2" fill="#fff" stroke="${c}" stroke-width="2.8"${u?' stroke-dasharray="4 2.4"':''}/><g transform="translate(6.6 6.6) scale(1.253)" fill="${c}" color="${c}">${g}</g>`),
+  bfB=(f,st,pts)=>W('-2 -2 32 32',bf(f,st,3,pts));
+ S._ST={
+  A:{gate:bfA('#fff',C.gate),gateC:bfA(C.gate,C.gate),ind:bfA(C.ind,'#111827'),indC:bfA(C.indC,'#111827'),vlv:bfA(C.vlv,'#111827'),vlvC:bfA(C.vlvC,'#111827'),check:bfA('#fff',C.gate,'27,6 27,22 1,1 1,27'),
+   bnd:ringA('#fff'),bndC:ringA(C.gate),stop:bgA(C.stop,G.stop),stopC:bgA('#000',G.stop),
+   sply:W('0 0 32 32',`${SH}<g filter="url(#s)"><rect x="3" y="3" width="26" height="26" rx="6" fill="${C.sply}" stroke="#fff" stroke-width="2.4"/></g><rect x="10" y="10" width="12" height="12" rx="1.5" fill="#fff"/>`),
+   air:bgA(C.air,G.air),drain:bgA(C.drain,G.drain),prv:bgA(C.prv,G.prv),hyd:bgA(C.hyd,G.hyd),hydG:bgA(C.hyd,G.hyd),hydU:bgA(C.hyd,G.hyd,1),
+   meter:bgA(C.meter,G.meter),pump:bgA(C.pump,G.pump),res:bgA(C.res,G.res),wtp:bgA(C.wtp,G.wtp),end:bgA(C.end,G.end)},
+  B:{gate:bfB('#fff',C.gate),gateC:bfB(C.gate,C.gate),ind:bfB('#fff','#ca8a04'),indC:bfB('#ca8a04','#ca8a04'),vlv:bfB('#fff',C.vlv),vlvC:bfB(C.vlv,C.vlv),check:bfB('#fff',C.check,'27,6 27,22 1,1 1,27'),
+   bnd:W('-6 -6 40 40',`<circle cx="14" cy="14" r="18.4" fill="#fff" stroke="${C.bnd}" stroke-width="3"/>${bf('#fff',C.gate,2.6)}`),bndC:W('-6 -6 40 40',`<circle cx="14" cy="14" r="18.4" fill="#fff" stroke="${C.bnd}" stroke-width="3"/>${bf(C.gate,C.gate,2.6)}`),
+   stop:bgB(C.stop,G.stop),stopC:W('0 0 32 32',`<circle cx="16" cy="16" r="14.2" fill="${C.stop}" stroke="${C.stop}" stroke-width="2.8"/><g transform="translate(6.6 6.6) scale(1.253)" fill="#fff">${G.stop}</g>`),
+   sply:W('0 0 32 32',`<rect x="4" y="4" width="24" height="24" rx="4" fill="#fff" stroke="${C.sply}" stroke-width="2.8"/><rect x="11" y="11" width="10" height="10" fill="${C.sply}"/>`),
+   air:bgB(C.air,G.air),drain:bgB(C.drain,G.drain),prv:bgB(C.prv,G.prv),hyd:bgB(C.hyd,G.hyd),hydG:bgB(C.hyd,G.hyd),hydU:bgB(C.hyd,G.hyd,1),
+   meter:bgB(C.meter,G.meter),pump:bgB(C.pump,G.pump),res:bgB(C.res,G.res),wtp:bgB(C.wtp,G.wtp),end:bgB(C.end,G.end)}};
+  S._BASE={};for(const k in S)if(typeof S[k]==='string')S._BASE[k]=S[k]}
  S._B={};for(const k in S._O)S._B[k]=S[k];return S})();
 const FSYM={img:new Map(),bmp:new Map()};
 /* 시설물 심볼 모양: 'badge' = 색 원 배지(Temaki, 기본) · 'orig' = 처음 첨부하신 SVG. 밸브류는 둘 다 같은 나비 모양 */
-function facSymSet(v){Object.assign(FSVG,v==='orig'?FSVG._O:FSVG._B);FSYM.img.clear();FSYM.bmp.clear();if(typeof facDraw==='function'&&FAC.n)facDraw();if(typeof facKindsUi==='function')facKindsUi()}
+function facSymSet(v){Object.assign(FSVG,FSVG._BASE,v==='orig'?FSVG._O:(FSVG._ST[v]||{}));FSYM.img.clear();FSYM.bmp.clear();if(typeof facDraw==='function'&&FAC.n)facDraw();if(typeof facKindsUi==='function')facKindsUi();if(window.gwLaySync)window.gwLaySync()}
 function facSymImg(key){let im=FSYM.img.get(key);if(!im&&FSVG[key]){im=new Image();im.onload=()=>{FSYM.bmp.clear();facDraw()};im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(FSVG[key]);FSYM.img.set(key,im)}return im}
 /* 크기별 비트맵을 한 번만 만들어 두고 drawImage로 찍음 (수천 개도 빠르게) */
 function facSprite(key,s,dpr){const ck=key+'|'+s+'|'+dpr;let c=FSYM.bmp.get(ck);if(c)return c;const im=facSymImg(key);if(!im||!im.complete||!im.naturalWidth)return null;
@@ -9945,9 +9973,11 @@ function lymTarget(el){if(!el||!el.closest)return null;const r=el.closest('.fkr'
  const tr=el.closest('#gwLayB tr');if(tr&&!tr.classList.contains('sub')&&!tr.classList.contains('g')){const c=tr.querySelector('input[data-l]');if(c)return{t:'lay',k:c.dataset.l}}return null}
 function lymClose(){if(LYM.el)LYM.el.hidden=true;LYM.tg=null}
 function lymHtml(tg){const B=(a,t,x='')=>`<button type="button" data-a="${a}"${x}>${t}</button>`;
+ /* 2026-12-10 🎨 시설물 아이콘 스타일: ⚙ 설정 창까지 안 가도 레이어 창 시설물 줄 메뉴에서 바로 바꿈(⚙ '심볼 모양' 칸과 같은 값) */
+ const SYMS=()=>{const f=$('fSym');if(!f)return'';const cur=f.value;return `<div class="lym-g">🎨 아이콘 스타일 (모든 시설물)</div><div class="lym-seg">${[['A','A 색 채움'],['B','B 흰 바탕'],['badge','예전 배지'],['orig','도면식']].map(([v,t])=>B('sym',t,` data-v="${v}"${v===cur?' class="on"':''}`)).join('')}</div>`};
  if(tg.t==='lay'){const tr=document.querySelector(`#gwLayB input[data-l="${tg.k}"]`),row=tr&&tr.closest('tr');if(!row)return'';const nm=(row.querySelector('label')||{}).textContent||'',on=tr.checked,xb=row.querySelector('.gwl-x');
   const tab={pipe:'pipe',fac:'pipe',hop:'pipe',ind:'pipe',vlv:'pipe',pl:'pipe',ph:'ph',vid:'ph'}[tg.k]||'map';
-  return `<div class="lym-h"><b>${esc(nm.trim())}</b></div>`+(tr.disabled?'<p class="lym-n">아직 자료가 없는 레이어입니다</p>':B('vis',on?'🙈 끄기':'👁 켜기'))+(xb&&!xb.hidden?B('lx',xb.getAttribute('aria-expanded')==='true'?'▾ 범례 접기':'▸ 범례 펼치기'):'')
+  return `<div class="lym-h"><b>${esc(nm.trim())}</b></div>`+(tr.disabled?'<p class="lym-n">아직 자료가 없는 레이어입니다</p>':B('vis',on?'🙈 끄기':'👁 켜기'))+(/^(fac|ind|vlv)$/.test(tg.k)&&!tr.disabled?SYMS():'')+(xb&&!xb.hidden?B('lx',xb.getAttribute('aria-expanded')==='true'?'▾ 범례 접기':'▸ 범례 펼치기'):'')
    +(/^(bl|cl|pl|pipe|fac|pt|blk)$/.test(tg.k)?B('lblw','🎨 라벨 색·글꼴·크기 (라벨 탭)'):'')
    /* 2026-11-23: 검토 레이어는 조건(개수·길이·범위)을 바꾸는 자기 창을 바로 엶 */
    +(LYM_WIN[tg.k]&&window.gwWinOpen?B('win',LYM_WIN[tg.k]):'')+B('ui','⚙️ 설정 창 ('+({map:'지도',pipe:'관로·시설물',ph:'사진'})[tab]+' 탭)',` data-tab="${tab}"`)}
@@ -9958,6 +9988,7 @@ function lymHtml(tg){const B=(a,t,x='')=>`<button type="button" data-a="${a}"${x
  const g=$('fLbl'),gt=g&&g.selectedOptions[0]?g.selectedOptions[0].textContent.split(' (')[0]:'';
  return `<div class="lym-h">${area?'':facSym(I,18)} <b>${esc(I.name)}</b>${I.name!==k?` <small>${esc(k)}</small>`:''}</div>`
   +B('vis',on?'🙈 이 종류 끄기':'👁 이 종류 켜기')+B('only','🎯 이 종류만 보기')+(oth?B('all','🔄 모든 종류 다시 보기'):'')
+  +(area?'':SYMS())
   +(area?'':`<div class="lym-r"><span>🔎 크기</span>${B('sz','−',' data-d="-1"')}<b>${pc}%</b>${B('sz','＋',' data-d="1"')}${B('sz','↺',' data-d="0" title="100%로"')}</div>`
   +`<div class="lym-g">🏷️ 라벨 (이 종류만)</div><div class="lym-seg">${FKL_OPT.map(([v,t])=>B('lbl',t,` data-v="${v}"${v===kl?' class="on"':''}`)).join('')}</div>`
   +`<p class="lym-n">전체 따름 = ⚙ 시설물 라벨(${esc(gt)}). 이름 = 시설명 칸, 없으면 관리번호</p>`
@@ -9975,6 +10006,7 @@ function lymAct(e){const b=e.target.closest('button[data-a]');if(!b)return;e.pre
 function lymDo(a,b){const tg=LYM.tg;if(!tg)return;if(a==='x')return lymClose();
  if(a==='lblw'){lymClose();const gm={pl:'pl',pipe:'pl',cl:'cl',pt:'cl',bl:'bl',blk:'bl'};if(tg.t==='lay')lstFocus(gm[tg.k]||'fac','');else lstFocus('fac',tg.k[0]==='#'?'':tg.k);return}
  if(a==='win'){lymClose();try{window.gwWinOpen(tg.k)}catch(_){}return}
+ if(a==='sym'){const f=$('fSym');if(f&&b){f.value=b.dataset.v;f.dispatchEvent(new Event('change'))}setTimeout(lymRe,80);return}
  if(a==='ui'){lymClose();if(window.LBLM){const p=$('lblSet');if(p&&!p.hidden)lblOpen(false)}uiPanel(true,b.dataset.tab||'map');return}
  if(tg.t==='lay'){const c=document.querySelector(`#gwLayB input[data-l="${tg.k}"]`);
   if(a==='vis'&&c&&!c.disabled){c.click();setTimeout(lymRe,80)}else if(a==='lx'){const x=c&&c.closest('tr').querySelector('.gwl-x');if(x)x.click();lymClose()}return}
@@ -10140,7 +10172,7 @@ const facFile=(fn,label)=>async e=>{const fs=[...e.target.files];e.target.value=
 $('f4').onchange=facFile(facLoad,'시설물 읽기');$('fUpd').onchange=facFile(facUpdate,'변경분 반영');
 $('fUndo').onclick=facUndo;$('fEdGo').onclick=()=>{if(typeof feSet==='function'){feSet(true);const mb=$('map');if(mb&&mb.scrollIntoView)mb.scrollIntoView({block:'nearest'})}};$('fChgX').onclick=()=>facChgXlsx();$('fRotFill').onclick=()=>facRotFill();$('fHistBtn').onclick=()=>{$('fHistBox').hidden=!$('fHistBox').hidden};
 $('fForget').onclick=async()=>{if(!confirm('이 PC에 저장된 상수도 시설물 기준자료(이전 버전 포함)를 지울까요? 지금 지도의 시설물은 그대로 남습니다.'))return;try{await IDB.del('facs');await IDB.del('facs_prev')}catch(_){}facSavedShow(null)};
-{const v=facCfg();if(v.show)$('fShow').value=v.show;if(v.crs)$('fCrs').value=v.crs;if(v.names!=null)$('fNames').value=v.names;if(v.lbl)$('fLbl').value=v.lbl;if(v.sym==='orig'){$('fSym').value='orig';facSymSet('orig')}if(Array.isArray(v.hidden))v.hidden.forEach(k=>FAC.hidden.add(k));FAC.ksz=v.ksz&&typeof v.ksz==='object'?v.ksz:{};FAC.phOnly=!!v.phOnly;FAC.klbl=v.klbl&&typeof v.klbl==='object'?v.klbl:{};FAC.kop=v.kop&&typeof v.kop==='object'?v.kop:{}}
+{const v=facCfg();if(v.show)$('fShow').value=v.show;if(v.crs)$('fCrs').value=v.crs;if(v.names!=null)$('fNames').value=v.names;if(v.lbl)$('fLbl').value=v.lbl;{const sv=['badge','A','B','orig'].includes(v.sym)?v.sym:'A';$('fSym').value=sv;if(sv!=='badge')facSymSet(sv)}if(Array.isArray(v.hidden))v.hidden.forEach(k=>FAC.hidden.add(k));FAC.ksz=v.ksz&&typeof v.ksz==='object'?v.ksz:{};FAC.phOnly=!!v.phOnly;FAC.klbl=v.klbl&&typeof v.klbl==='object'?v.klbl:{};FAC.kop=v.kop&&typeof v.kop==='object'?v.kop:{}}
 $('fShow').onchange=()=>{facCfgSave();facDraw();uiPanelSync()};$('fLbl').onchange=()=>{facCfgSave();facDraw()};$('fSym').onchange=()=>{facCfgSave();facSymSet($('fSym').value)};$('fCrs').onchange=facCfgSave;
 $('fNames').oninput=()=>{clearTimeout(FAC.nt);FAC.nt=setTimeout(()=>{facCfgSave();facAreas();facKindsUi();facDraw()},300)};
 try{facInit()}catch(e){console.warn('시설물 지도',e)}
