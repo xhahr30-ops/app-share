@@ -118,7 +118,7 @@ textarea{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .brdB>p:first-child{margin-top:4px!important}.terr svg{max-height:520px}
 /* 영토 지도·내정·계절 과제·장수 카드 (2026-12-11 C안) */
 .terr{margin-top:8px;border:1px solid var(--line2);border-radius:12px;background:#e0f2fe;overflow:hidden}.dark .terr{background:#0c1a2e}.terr svg{display:block;width:100%;height:auto;max-height:360px}
-.terr{position:relative}.terr svg{cursor:grab;touch-action:none;user-select:none}.terr svg.drag{cursor:grabbing}.terr .ld:hover{fill:#e0e7ff}.terr .ld.pick{fill:#c7d2fe;stroke:#4338ca;stroke-width:2.2}.dark .terr .ld.pick{fill:#3730a3;stroke:#a5b4fc}.dark .terr .ld:hover{fill:#334155}
+.terr{position:relative}.terr svg{cursor:grab;touch-action:none;user-select:none}.terr svg.drag{cursor:grabbing}.terr .mn{fill:#475569;stroke:#f8fafc;paint-order:stroke;font-weight:600;font-family:inherit;pointer-events:none}.dark .terr .mn{fill:#cbd5e1;stroke:#0f172a}.terr .mn.on{fill:#312e81;font-weight:800}.dark .terr .mn.on{fill:#fff}.terr .ld:hover{fill:#e0e7ff}.terr .ld.pick{fill:#c7d2fe;stroke:#4338ca;stroke-width:2.2}.dark .terr .ld.pick{fill:#3730a3;stroke:#a5b4fc}.dark .terr .ld:hover{fill:#334155}
 .tctl{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}.tctl button{width:30px;height:30px;border:1px solid var(--line2);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 1px 3px #0002}.tctl button:hover{border-color:#6366f1;color:#4338ca}
 .tjump{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:calc(100% - 60px)}.tjump select{width:auto;max-width:220px;font-size:12px;padding:3px 6px;box-shadow:0 1px 3px #0002}.tnm{font-size:12px;font-weight:800;background:var(--card);border:1px solid var(--line2);border-radius:6px;padding:2px 8px;box-shadow:0 1px 3px #0002}
 .terr .ld{fill:#f8fafc;stroke:#cbd5e1;stroke-width:.6}.dark .terr .ld{fill:#1e293b;stroke:#334155}.terr .pv{fill:none;stroke:#94a3b8;stroke-width:1.2}.terr .st{stroke-width:1.6}.terr .rq{fill:#fef3c7;stroke:#f59e0b;stroke-width:1.6;stroke-dasharray:4 3}.terr .me{stroke:#1e1b4b;stroke-width:2.6;animation:tpl 1.6s ease-in-out infinite}.dark .terr .me{stroke:#fff}
@@ -556,14 +556,27 @@ const MKr=1.22;let GBm=null,TV=null,TVD=null,TVK=.026,TP=null;
 function terrVB(sv,v){const r=TVD?TVD[2]/TVD[3]:1;let[x,y,w,hh]=v;w=Math.min(14,Math.max(.12,w));hh=w/r;
  const cx=x+v[2]/2,cy=y+v[3]/2;x=cx-w/2;y=cy-hh/2;/* 우리나라 밖으로 너무 나가지 않게 */x=Math.min(132.5-w*.3,Math.max(123.5-w*.7,x));y=Math.min(-32.6*MKr-hh*.3,Math.max(-39.2*MKr-hh*.7,y));
  TV=[x,y,w,hh];sv.setAttribute('viewBox',TV.map(n=>n.toFixed(4)).join(' '));const fs=w*TVK;/* 글자는 화면에서 같은 크기 */
- sv.querySelectorAll('text.sl').forEach(t=>{const f=fs;t.setAttribute('font-size',f.toFixed(4));t.setAttribute('stroke-width',(f*.28).toFixed(4));t.setAttribute('y',(+t.dataset.y+f*.35).toFixed(4))})}
+ sv.querySelectorAll('text.sl').forEach(t=>{const f=fs;t.setAttribute('font-size',f.toFixed(4));t.setAttribute('stroke-width',(f*.28).toFixed(4));t.setAttribute('y',(+t.dataset.y+f*.35).toFixed(4))});terrLab(sv)}
+/* 🏷 시군구 이름 (사용자 2026-12-11 "지자체명 텍스트로 보여줘"): 전국 화면에선 너무 빽빽해 숨기고, 확대하면 보임.
+ 글자는 화면에서 같은 크기, 겹치면 면적 큰 지자체·누른 지자체·현장 이름을 먼저 남김 */
+let MNO=null;
+function terrLab(sv){const g=sv.querySelector('.mng');if(!g)return;const v=(sv.getAttribute('viewBox')||'').split(/\s+/).map(Number),w=v[2];
+ if(!(w<=3.2)){g.style.display='none';return}g.style.display='';const M=gbm().M;
+ if(!MNO)MNO=M.map((m,i)=>i).sort((a,b)=>(M[b].bb[1]-M[b].bb[0])*(M[b].bb[3]-M[b].bb[2])-(M[a].bb[1]-M[a].bb[0])*(M[a].bb[3]-M[a].bb[2]));
+ const f=w*TVK*.72,box=[],hit=(x,y,ww,hh)=>box.some(q=>x<q[0]+q[2]&&q[0]<x+ww&&y<q[1]+q[3]&&q[1]<y+hh);
+ sv.querySelectorAll('text.sl').forEach(t=>{const n=t.textContent.length,fz=+t.getAttribute('font-size'),ww=n*fz*.95;box.push([+t.getAttribute('x')-ww/2,+t.getAttribute('y')-fz,ww,fz*1.25])});
+ const T={};g.querySelectorAll('text.mn').forEach(t=>T[t.dataset.i]=t);
+ const ord=TP!=null&&T[TP]?[TP,...MNO.filter(i=>i!==TP)]:MNO;
+ ord.forEach(i=>{const t=T[i];if(!t)return;const x=+t.getAttribute('x'),y=+t.dataset.y+f*.35,ww=t.textContent.length*f*.95,hh=f*1.2;
+  if(x+ww/2<v[0]||x-ww/2>v[0]+w||y<v[1]||y-f>v[1]+v[3]||hit(x-ww/2,y-f,ww,hh)){t.style.display='none';return}
+  t.style.display='';t.setAttribute('font-size',f.toFixed(4));t.setAttribute('stroke-width',(f*.3).toFixed(4));t.setAttribute('y',y.toFixed(4));t.classList.toggle('on',i===TP);box.push([x-ww/2,y-f,ww,hh])})}
 function terrFit(sv,bb){const r=TVD[2]/TVD[3];let w=Math.max(.35,(bb[1]-bb[0])*1.6),hh=Math.max(.35*MKr/r,(bb[3]-bb[2])*MKr*1.6);if(w/hh<r)w=hh*r;else hh=w/r;
  terrVB(sv,[(bb[0]+bb[1])/2-w/2,-(bb[2]+bb[3])/2*MKr-hh/2,w,hh])}
-function terrBind(){const box=document.querySelector('.terr'),sv=box&&box.querySelector('svg');if(!sv||!TVD)return;if(TV)terrVB(sv,TV);
+function terrBind(){const box=document.querySelector('.terr'),sv=box&&box.querySelector('svg');if(!sv||!TVD)return;if(TV)terrVB(sv,TV);else terrLab(sv);
  const cur=()=>(sv.getAttribute('viewBox')||'').split(/\s+/).map(Number),pt=e=>{const p=sv.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(sv.getScreenCTM().inverse())};
  const upp=()=>{const v=cur(),r=sv.getBoundingClientRect();return Math.max(v[2]/r.width,v[3]/r.height)};
  const zoomAt=(p,f)=>{const v=cur();terrVB(sv,[p.x-(p.x-v[0])*f,p.y-(p.y-v[1])*f,v[2]*f,v[3]*f])};
- const nm=box.querySelector('.tnm'),show=i=>{const m=gbm().M[i];if(!m)return;nm.textContent='📍 '+m.n;nm.hidden=false;TP=i;sv.querySelectorAll('.pick').forEach(x=>x.classList.remove('pick'));const pa=sv.querySelector(`path[data-i="${i}"]`);if(pa)pa.classList.add('pick')};if(TP!=null&&TV)show(TP);
+ const nm=box.querySelector('.tnm'),show=i=>{const m=gbm().M[i];if(!m)return;nm.textContent='📍 '+m.n;nm.hidden=false;TP=i;sv.querySelectorAll('.pick').forEach(x=>x.classList.remove('pick'));const pa=sv.querySelector(`path[data-i="${i}"]`);if(pa)pa.classList.add('pick');terrLab(sv)};if(TP!=null&&TV)show(TP);
  sv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(pt(e),Math.pow(1.0018,e.deltaY))},{passive:false});
  sv.addEventListener('dblclick',e=>{e.preventDefault();zoomAt(pt(e),.5)});
  const P=new Map();let mv=0,pd=0,pm=null;
@@ -598,10 +611,11 @@ function terrHtml(R){const G=gbm(),M=G.M;if(!M.length||!BRD)return '';const me=S
  TVD=[a,-d*MKr,W,(d-c)*MKr];TVK=fs/W;const vb=TV||TVD;
  const st=Object.keys(own).map(i=>{const o=own[i],mk=o.s.mk,op=o.rq?.9:mk?(.35+.6*Math.min(1,mk.st/30)):.6;return `<path data-i="${i}" class="${o.rq&&!o.me?'rq':'st'}${o.me?' me':''}" vector-effect="non-scaling-stroke" style="${o.rq&&!o.me?'':`fill:${esc(o.col)};fill-opacity:${op.toFixed(2)};stroke:${esc(o.col)}`}" d="${M[i].d}"><title>${esc(o.s.name)} · ${esc(M[i].n)}${o.rq?' · 신청 대기':''}</title></path>`}).join('');
  const pv=G.P.map(x=>`<path class="pv" vector-effect="non-scaling-stroke" d="${x}"/>`).join('');
+ const mn='<g class="mng">'+M.map((m,i)=>own[i]?'':`<text class="mn" data-i="${i}" data-y="${(-m.lat*MKr).toFixed(4)}" x="${m.lng}" y="${(-m.lat*MKr).toFixed(4)}" text-anchor="middle">${esc(String(m.n).replace(/^(.+?)시(.+구)$/,'$1 $2'))}</text>`).join('')+'</g>';
  const lab=T.filter(o=>o.ix.length).map(o=>{const nm=String(o.s.short||o.s.name||'').replace(/(시|군|구)$/,'');const mk=o.me&&E?{st:E.stars}:o.s.mk;return `<text class="sl" data-y="${(-o.la*MKr).toFixed(4)}" x="${o.ln}" y="${(-o.la*MKr+fs*.35).toFixed(3)}" font-size="${fs.toFixed(4)}" stroke-width="${(fs*.28).toFixed(4)}" text-anchor="middle">${o.rq&&!o.me?'⛵':o.me?'🚩':'🏯'}${esc(nm)}${mk?' ⭐'+mk.st:''}</text>`}).join('');
  /* 현장으로 바로 가기 목록 */
  const jo=T.filter(o=>o.ix.length).map(o=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;o.ix.forEach(i=>{const q=M[i].bb;x0=Math.min(x0,q[0]);x1=Math.max(x1,q[1]);y0=Math.min(y0,q[2]);y1=Math.max(y1,q[3])});return `<option value="${[x0,x1,y0,y1].map(v=>v.toFixed(3)).join(',')}">${o.rq&&!o.me?'⛵':o.me?'🚩':'🏯'} ${esc(o.s.name||'')}${o.rq?' (신청 대기)':''}</option>`}).join('');
- return `<div class="terr"><svg viewBox="${vb.map(v=>(+v).toFixed(4)).join(' ')}" role="img" aria-label="현장 영토 지도 · 끌어서 옮기기 · 휠·두 손가락으로 확대">${base}${st}${pv}${lab}</svg>
+ return `<div class="terr"><svg viewBox="${vb.map(v=>(+v).toFixed(4)).join(' ')}" role="img" aria-label="현장 영토 지도 · 끌어서 옮기기 · 휠·두 손가락으로 확대">${base}${st}${pv}${mn}${lab}</svg>
   <div class="tjump"><select aria-label="지자체로 이동" title="현장(지자체)으로 바로 이동"><option value="">🧭 지자체로 이동…</option><option value="all">🇰🇷 전국</option>${jo}</select><span class="tnm" hidden></span></div>
   <div class="tctl"><button type="button" data-tz="in" title="확대">＋</button><button type="button" data-tz="out" title="축소">－</button><button type="button" data-tz="home" title="처음 화면">⌂</button></div>
   <div class="terrL"><span><i style="background:#6366f1"></i>🏯 개통한 현장(진할수록 별 많음)</span><span><i style="background:#fef3c7;border:1px dashed #f59e0b"></i>⛵ 신청 대기</span><span>🚩 우리 현장</span><button type="button" class="btn ol" data-a="terrz" style="margin-left:auto;padding:1px 8px;font-size:11px">${zm?'🗺 전국 보기':'🔍 우리 지역 크게'}</button><span>경계 © 통계청(2013)</span></div></div>`}
