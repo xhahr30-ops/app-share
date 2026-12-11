@@ -95,6 +95,7 @@ textarea{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .gen .sr{display:grid;grid-template-columns:30px 1fr 22px;gap:4px;align-items:center;margin-top:2px}.gen .sr .bar{height:5px;margin:0}.gen .rk1{position:absolute;right:6px;top:4px;font-size:16px}
 .avp{display:flex;flex-wrap:wrap;gap:3px}.avp button{font-size:20px;border:1px solid var(--line2);background:var(--card);border-radius:8px;width:34px;height:34px;cursor:pointer}.avp button.on{border-color:#6366f1;box-shadow:0 0 0 2px #a5b4fc}
 /* 맞추는 법 */
+.aiq{margin-top:8px;border-top:1px dashed var(--line2);padding-top:7px}.aiq b{font-size:13px}
 .fixd{margin-top:12px;border:1px solid var(--line2);border-radius:10px;padding:6px 9px;background:var(--sub)}.fixd>summary{cursor:pointer;font-weight:800}.fx{margin:5px 0 0 4px;border-left:3px solid var(--line2);padding-left:8px}.fx.on{border-color:#f59e0b}.fx>summary{cursor:pointer;font-size:13px;font-weight:700}.fx.on>summary{color:#b45309}.fx ol{margin:4px 0 4px;padding-left:20px;font-size:13px}.fx li{margin:2px 0}
 footer{max-width:1440px;margin:0 auto;padding:6px 12px 20px;color:var(--mute);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
 @media (max-width:860px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -689,7 +690,32 @@ const FIX={
   {t:'물길주소에 넣었는데 안 들어가요',on:()=>false,how:['zip을 풀지 말고 그대로 넣어야 합니다(풀면 물길만들기.json을 못 봄)','스마트 물길주소가 2026-12-10 판 이상인지 확인(📖 사용법 창 아래 판 날짜) — 예전 판은 안의 파일을 하나씩만 읽습니다','현장 비밀번호로 그 현장을 연 상태인지 확인(다른 현장에 넣으면 그 현장 자료가 됩니다)']},
   {t:'지도에서 위치가 어긋나요',on:()=>false,how:['경계·관로가 바다나 엉뚱한 곳 → 그 SHP 좌표계(.prj)가 틀림: 3·5번 표에서 다른 좌표계로 바꿔 묶음 다시 만들기','수용가 점만 어긋남 → 주소가 지번/도로명 섞임: 물길주소 ① 주소 변환 결과의 "확인 필요" 목록에서 고치기']}]};
 function fixHtml(k){const L=(FIX[k]||[]).map(x=>{let on=false;try{on=!!x.on()}catch(_){}return{...x,on}}).sort((a,b)=>b.on-a.on);if(!L.length)return '';const n=L.filter(x=>x.on).length;
- return `<details class="fixd"${n?' open':''}><summary>🛠 규칙에 안 맞을 때 맞추는 법 ${n?`<span class="badge b-am">지금 해당 ${n}</span>`:`<span class="mute" style="font-size:12px">(${L.length}가지)</span>`}</summary>${L.map(x=>`<details class="fx${x.on?' on':''}"${x.on?' open':''}><summary>${x.on?'⚠ ':''}${esc(x.t)}</summary><ol>${x.how.map(h=>`<li>${esc(h)}</li>`).join('')}</ol></details>`).join('')}</details>`}
+ return `<details class="fixd"${n?' open':''}><summary>🛠 규칙에 안 맞을 때 맞추는 법 ${n?`<span class="badge b-am">지금 해당 ${n}</span>`:`<span class="mute" style="font-size:12px">(${L.length}가지)</span>`}</summary>${L.map(x=>`<details class="fx${x.on?' on':''}"${x.on?' open':''}><summary>${x.on?'⚠ ':''}${esc(x.t)}</summary><ol>${x.how.map(h=>`<li>${esc(h)}</li>`).join('')}</ol></details>`).join('')}
+  <div class="aiq"><b>🤖 그래도 안 맞으면 AI에게 물어보기</b><p class="mute" style="font-size:12px;margin:2px 0 6px">지금 걸린 문제·자료 모양(시트·열 이름·개수만)·FRD 규칙을 담은 요청문을 만들어요. <b>고객 이름·주소·전화 값은 넣지 않아요.</b> claude.ai 새 대화에 붙여 넣으면 고치는 순서를 알려 줘요.</p>
+  <div class="row"><button type="button" class="btn ol" data-a="aiq:${k}">📋 AI 요청문 복사</button><a class="btn ol" href="https://claude.ai/new" target="_blank" rel="noopener">↗ claude.ai 열기</a><button type="button" class="btn ol" data-a="aiqv:${k}">👀 요청문 보기</button></div><div class="pre" id="aiqV_${k}" hidden style="max-height:240px;overflow:auto;font-size:11.5px"></div></div></details>`}
+/* 🤖 AI 요청문 (사용자 2026-12-11 "양식이 맞지 않을 때 AI에게 요청 내용 넣어") — 원본 값은 안 넣음: 시트·열 이름(개인정보 열은 이름도 가림)·개수·판정·지금 해당 문제·FRD 규칙만 */
+function aiShape(k){const L=[],ly=b=>(b&&b.L||[]).map(l=>`- 레이어 ${l.nm}: ${l.geo} ${N(l.n)}개 · .prj ${l.prj?'있음':'없음'} · .cpg ${l.cp||'없음'} · 칸 ${((l.fields||[]).map(f=>typeof f==='string'?f:f.name||f[0]).filter(Boolean).join(', '))||'(못 읽음)'}`);
+ const col=i=>i==null?'-':XLSX.utils.encode_col(i);
+ if(k==='site')L.push(`- 현장 이름: ${S.site.name||'(없음)'} · 코드: ${S.site.code||'(없음)'} · 지역: ${S.site.region||'(없음)'} · 좌표계: ${S.site.crs} · 지도 가운데: ${S.site.center||'(없음)'}`);
+ if(k==='bill'||k==='name'){const b=F.bill;if(!b)L.push('- 수용가 엑셀: 아직 안 넣음');else{const sc=b.sc||{},H=(sc.H||[]).map((h,i)=>`${col(i)}:${PRIV.test(h)?'(개인정보 열 · 이름 가림)':h||'(빈칸)'}`);
+  L.push(`- 파일: ${b.src} · 시트 ${(sc.sheets||[]).join(', ')} · 읽은 시트 '${sc.sh}' · 머리글 ${(sc.hr||0)+1}행`,`- 머리글 열: ${H.slice(0,60).join(' | ')}`,`- 지금 찾은 열: ${Object.entries(sc.map||{}).map(([kk,i])=>((BF.find(x=>x[0]===kk)||[])[1]||kk)+'='+col(i)).join(', ')||'(못 찾음)'}`,`- 월 사용량 열: ${(sc.mon||[]).length}개 ${(sc.mon||[]).slice(0,3).map(m=>col(m.c)+'='+m.ym).join(', ')}${(sc.mon||[]).length>3?' …':''}`,`- 결과: 수용가 ${N(b.n)}건 · 월 ${b.ms.length}개 · 소블록 ${b.blk.length}개 · 소블록 빈 행 ${N(b.nb)} · 관리번호 빈 행 ${N(b.nm)}`)}}
+ if(k==='blk'||k==='name'){const b=F.blk;if(!b)L.push('- 소블록 경계: 아직 안 넣음');else{L.push(`- 파일: ${b.src||b.name||''} · 이름 칸: ${b.nameField||'(안 고름)'}`,...ly(b))}}
+ if(k==='name'&&F.bill&&F.blk&&F.blk.nameField){const r=nameCheck();L.push(`- 부과량 블록 이름 ${r.bl.length}개 중 경계와 맞는 것 ${r.ok}개`,`- 안 맞는 부과량 블록 이름: ${r.only.slice(0,40).join(', ')||'없음'}`,`- 경계 쪽 블록 이름: ${blkNames().slice(0,60).join(', ')}`,`- 지금 별칭표: ${S.alias.trim().split('\n').length} 줄`)}
+ if(k==='pipe'||k==='fac'){const b=F[k];if(!b)L.push('- 아직 안 넣음');else L.push(`- 파일: ${b.src||b.name||''}`,...ly(b))}
+ if(k==='nrw'){const b=F.nrw;L.push(b?`- 파일: ${b.name} · 시트: ${(b.sheets||[]).join(', ')} · '유수율(소블록별)' 시트 ${b.sheetOk?'있음':'없음'}`:'- 아직 안 넣음')}
+ if(k==='hyd'){const b=F.hyd;L.push(b?`- 파일: ${b.name}`:'- 아직 안 넣음')}
+ if(k==='pack'){const ck=check();L.push(...ck.md.split('\n').filter(x=>/⚠/.test(x)))}
+ if(k==='ai'&&S.sum)L.push('- 자료요약(값 모양만):',S.sum.slice(0,6000));
+ if(k==='bill'&&S.sum)L.push('','[참고: 자료요약 — 값은 모양만(숫자 9·한글 가·영문 A)]',S.sum.slice(0,5000));
+ return L}
+function aiAsk(k){const i=ST.findIndex(s=>s.k===k),s=ST[i],r=E&&E.R[i]||{info:''},on=(FIX[k]||[]).filter(x=>{try{return x.on()}catch(_){return false}});
+ const fr=($('frdRule')||{}).textContent||'';
+ return ['너는 상수도 관망 기초자료 정리를 돕는 전문가야. "스마트 물길주소" 앱에 넣을 자료를 "스마트 물길만들기"로 FRD 양식에 맞추는 중인데, 아래 마을(단계)에서 양식이 맞지 않아.',
+ '','[해 줄 일]','1. 왜 안 맞는지 쉬운 말로 짚어 줘.','2. 엑셀(또는 QGIS)에서 고치는 순서를 번호로 알려 줘. 열 글자(A, B…)·시트 이름을 그대로 써서.','3. 고친 뒤 물길만들기에서 다시 넣었을 때 확인할 점을 알려 줘.',k==='bill'||k==='ai'?'4. 열 위치만 다르면, 물길만들기 ② AI 등대에 붙여 넣을 변환 규칙 JSON(아래 FRD 규칙의 꼴)도 써 줘.':'',
+ '','[꼭 지킬 것]','- 고객 이름·주소·전화번호·상호 같은 개인정보는 묻지도, 답에 쓰지도 마. 나는 원본 값을 붙여 넣지 않고 시트·열 이름·개수만 줄게.','- 숫자는 내가 준 것에서만 쓰고, 모르면 "확인 필요"라고 해.','- 한국어로, 현장 직원이 따라 할 수 있게 짧게.',
+ '',`[현장] ${S.site.name||'확인 필요'} (${S.site.code||'코드 없음'}) · 좌표계 기본 ${S.site.crs}`,`[마을] ${i}. ${s.ic} ${VIL[i]} · ${s.n} (${s.lv})`,`[목표] ${s.c.map((c,j)=>'⭐'.repeat(j+1)+' '+c).join(' / ')}`,`[지금 판정] 별 ${r.s||0}/3 · ${r.info||''}`,
+ '','[지금 걸린 문제]',...(on.length?on.map(x=>`- ${x.t} (앱 안내: ${x.how.join(' → ')})`):['- (앱이 찾은 문제 없음 — 그래도 안 되는 점: 여기에 직접 적어 주세요)']),
+ '','[자료 모양]',...aiShape(k),'','[FRD 규칙 (스마트 물길주소가 읽는 꼴)]',fr.slice(0,9000)].filter(x=>x!=='').join('\n').replace(/\n\[/g,'\n\n[')}
 function fixMd(){return ['# 스마트 물길만들기 · 규칙에 안 맞을 때 맞추는 법','',...ST.flatMap((s,i)=>FIX[s.k]?[`## ${i}. ${s.ic} ${s.n}`,'',...FIX[s.k].flatMap(x=>[`### ${x.t}`,'',...x.how.map((h,j)=>`${j+1}. ${h}`),''])]:[])].join('\n')}
 
 /* ── 🌊 물길 퀴즈 (사용자 2026-12-10 "중간에 스마트 물길에서처럼 퀴즈 넣어 줘") ──
@@ -783,6 +809,8 @@ document.addEventListener('click',async e=>{const pg=e.target.closest('[data-pg]
  const d=e.target.closest('label.drop');if(d){e.preventDefault();const k=d.dataset.drop,acc={bill:'.xlsx,.xlsm,.xls,.xlsb,.csv',nrw:'.xlsx,.xlsm,.xls',hyd:'.inp,.txt'}[k]||'.zip';put(k,await pickFiles(acc));return}
  {const v=e.target.closest('[data-av]');if(v){try{localStorage.setItem('mk-av',v.dataset.av)}catch(_){}const nk=($('genNick')||{}).value;brdRender();if(nk!=null&&$('genNick'))$('genNick').value=nk;SND.play('tap');genSend(true);return}}
  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;if(a!=='pack'&&a!=='packu')SND.play('tap');
+ if(/^aiqv?:/.test(a)){const k=a.split(':')[1],t=aiAsk(k);if(a.startsWith('aiqv')){const v=$('aiqV_'+k);if(v){v.hidden=!v.hidden;v.textContent=t}return}
+  try{await navigator.clipboard.writeText(t);b.textContent='✅ 복사했어요 — claude.ai에 붙여 넣으세요'}catch(_){dl(new Blob([t],{type:'text/plain;charset=utf-8'}),'AI요청문_'+k+'_'+today()+'.txt');b.textContent='⬇ 복사가 막혀 파일로 받았어요'}return}
  if(a.startsWith('del:')){const k=a.slice(4);delete F[k];await DB.set('F:'+k,null);if(k==='bill'||k==='blk')S.pack=null;render();return}
  switch(a){case 'sum':{const fs=await pickFiles('.xlsx,.xlsm,.xls,.xlsb,.csv,.zip,.inp',true);if(!fs.length)return;note('⏳ 살펴보는 중…');S.sum=await summarize(fs);render();return}
   case 'sumdl':dl(new Blob([S.sum],{type:'text/markdown;charset=utf-8'}),'자료요약_'+today()+'.md');return;
