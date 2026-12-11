@@ -118,6 +118,9 @@ textarea{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .brdB>p:first-child{margin-top:4px!important}.terr svg{max-height:520px}
 /* 영토 지도·내정·계절 과제·장수 카드 (2026-12-11 C안) */
 .terr{margin-top:8px;border:1px solid var(--line2);border-radius:12px;background:#e0f2fe;overflow:hidden}.dark .terr{background:#0c1a2e}.terr svg{display:block;width:100%;height:auto;max-height:360px}
+.terr{position:relative}.terr svg{cursor:grab;touch-action:none;user-select:none}.terr svg.drag{cursor:grabbing}.terr .ld:hover{fill:#e0e7ff}.terr .ld.pick{fill:#c7d2fe;stroke:#4338ca;stroke-width:2.2}.dark .terr .ld.pick{fill:#3730a3;stroke:#a5b4fc}.dark .terr .ld:hover{fill:#334155}
+.tctl{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}.tctl button{width:30px;height:30px;border:1px solid var(--line2);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 1px 3px #0002}.tctl button:hover{border-color:#6366f1;color:#4338ca}
+.tjump{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:calc(100% - 60px)}.tjump select{width:auto;max-width:220px;font-size:12px;padding:3px 6px;box-shadow:0 1px 3px #0002}.tnm{font-size:12px;font-weight:800;background:var(--card);border:1px solid var(--line2);border-radius:6px;padding:2px 8px;box-shadow:0 1px 3px #0002}
 .terr .ld{fill:#f8fafc;stroke:#cbd5e1;stroke-width:.6}.dark .terr .ld{fill:#1e293b;stroke:#334155}.terr .pv{fill:none;stroke:#94a3b8;stroke-width:1.2}.terr .st{stroke-width:1.6}.terr .rq{fill:#fef3c7;stroke:#f59e0b;stroke-width:1.6;stroke-dasharray:4 3}.terr .me{stroke:#1e1b4b;stroke-width:2.6;animation:tpl 1.6s ease-in-out infinite}.dark .terr .me{stroke:#fff}
 @keyframes tpl{50%{stroke-opacity:.35}}@media (prefers-reduced-motion:reduce){.terr .me{animation:none}}
 .terr .sl{font-weight:800;fill:#0f172a;stroke:#fff;paint-order:stroke;font-family:inherit}.dark .terr .sl{fill:#f8fafc;stroke:#0f172a}.terrL{display:flex;flex-wrap:wrap;gap:4px 10px;padding:5px 8px;font-size:11.5px;color:var(--mute)}.terrL i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:3px;vertical-align:-1px}
@@ -545,9 +548,36 @@ function brdRender(){const el=$('brd');if(!el)return;const ft=t=>t?new Date(t).t
  if(BRD.reqs.length)h+=`<p style="font-size:12.5px;margin:8px 0 2px"><b>⏳ 만들기 신청 대기</b></p><div class="rk">`+BRD.reqs.map(r=>`<div class="rkr" style="--c:#f59e0b"><span class="n">⛵</span><div><span class="nm">${esc(r.name)}</span> <small class="mute">${esc(r.region)} · ${ft(r.at)} 신청</small>${r.mk?`<div class="bar xp"><i style="width:${Math.min(100,r.mk.lv*10)}%"></i></div><small>Lv.${r.mk.lv} · ⭐ ${r.mk.st}/30</small>`:''}</div><div class="u">관리자 확인 중</div></div>`).join('')+'</div>';
  const my=R.findIndex(s=>s.id===me);if(my>=0&&R[my].mk&&my>0&&R[my-1].mk){const gap=R[my-1].sc-R[my].sc;if(gap>0)h+=`<p style="font-size:12.5px;margin:8px 0 0">💪 ${esc(R[my-1].name)}까지 별 <b>${gap}</b>개 남았어요!</p>`}
  h+=genHtml()+'</div></div>';
- el.innerHTML=h+'<small class="mute" style="font-size:11px">사용 횟수는 앱을 연 기기 수·횟수만 셉니다(이름은 안 보냄). 고객 정보는 오가지 않아요.</small>'}
+ el.innerHTML=h+'<small class="mute" style="font-size:11px">사용 횟수는 앱을 연 기기 수·횟수만 셉니다(이름은 안 보냄). 고객 정보는 오가지 않아요.</small>';terrBind()}
 /* ── 🗾 영토 지도 (통계청 2013 시·군·구, 물길주소 👑 행정지도와 같은 자료) ── */
-const MKr=1.22;let GBm=null;
+const MKr=1.22;let GBm=null,TV=null,TVD=null,TVK=.026,TP=null;
+/* 🧭 영토 지도 옮겨 보기 (사용자 2026-12-11 "다른 지자체 이동하여 볼 수 있게"): 끌어서 옮기기 · 휠/두 손가락 확대 · 두 번 눌러 확대 ·
+ 시군구를 누르면 그 지자체로 맞춤(이름 표시) · ＋ － ⌂ 단추 · '지자체로 이동' 목록. 옮긴 화면(TV)은 현황판을 새로 그려도 그대로, ⌂·전국/우리 지역 단추로 처음 화면 */
+function terrVB(sv,v){const r=TVD?TVD[2]/TVD[3]:1;let[x,y,w,hh]=v;w=Math.min(14,Math.max(.12,w));hh=w/r;
+ const cx=x+v[2]/2,cy=y+v[3]/2;x=cx-w/2;y=cy-hh/2;/* 우리나라 밖으로 너무 나가지 않게 */x=Math.min(132.5-w*.3,Math.max(123.5-w*.7,x));y=Math.min(-32.6*MKr-hh*.3,Math.max(-39.2*MKr-hh*.7,y));
+ TV=[x,y,w,hh];sv.setAttribute('viewBox',TV.map(n=>n.toFixed(4)).join(' '));const fs=w*TVK;/* 글자는 화면에서 같은 크기 */
+ sv.querySelectorAll('text.sl').forEach(t=>{const f=fs;t.setAttribute('font-size',f.toFixed(4));t.setAttribute('stroke-width',(f*.28).toFixed(4));t.setAttribute('y',(+t.dataset.y+f*.35).toFixed(4))})}
+function terrFit(sv,bb){const r=TVD[2]/TVD[3];let w=Math.max(.35,(bb[1]-bb[0])*1.6),hh=Math.max(.35*MKr/r,(bb[3]-bb[2])*MKr*1.6);if(w/hh<r)w=hh*r;else hh=w/r;
+ terrVB(sv,[(bb[0]+bb[1])/2-w/2,-(bb[2]+bb[3])/2*MKr-hh/2,w,hh])}
+function terrBind(){const box=document.querySelector('.terr'),sv=box&&box.querySelector('svg');if(!sv||!TVD)return;if(TV)terrVB(sv,TV);
+ const cur=()=>(sv.getAttribute('viewBox')||'').split(/\s+/).map(Number),pt=e=>{const p=sv.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(sv.getScreenCTM().inverse())};
+ const upp=()=>{const v=cur(),r=sv.getBoundingClientRect();return Math.max(v[2]/r.width,v[3]/r.height)};
+ const zoomAt=(p,f)=>{const v=cur();terrVB(sv,[p.x-(p.x-v[0])*f,p.y-(p.y-v[1])*f,v[2]*f,v[3]*f])};
+ const nm=box.querySelector('.tnm'),show=i=>{const m=gbm().M[i];if(!m)return;nm.textContent='📍 '+m.n;nm.hidden=false;TP=i;sv.querySelectorAll('.pick').forEach(x=>x.classList.remove('pick'));const pa=sv.querySelector(`path[data-i="${i}"]`);if(pa)pa.classList.add('pick')};if(TP!=null&&TV)show(TP);
+ sv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(pt(e),Math.pow(1.0018,e.deltaY))},{passive:false});
+ sv.addEventListener('dblclick',e=>{e.preventDefault();zoomAt(pt(e),.5)});
+ const P=new Map();let mv=0,pd=0,pm=null;
+ sv.addEventListener('pointerdown',e=>{sv.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});mv=0;if(P.size===2){const[a,b]=[...P.values()];pd=Math.hypot(a.x-b.x,a.y-b.y);pm={clientX:(a.x+b.x)/2,clientY:(a.y+b.y)/2}}sv.classList.add('drag')});
+ sv.addEventListener('pointermove',e=>{const o=P.get(e.pointerId);if(!o)return;const dx=e.clientX-o.x,dy=e.clientY-o.y;mv+=Math.abs(dx)+Math.abs(dy);
+  if(P.size===1){const u=upp(),v=cur();terrVB(sv,[v[0]-dx*u,v[1]-dy*u,v[2],v[3]])}
+  o.x=e.clientX;o.y=e.clientY;
+  if(P.size===2){const[a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pd>0&&d>0)zoomAt(pt(pm),pd/d);pd=d;pm={clientX:(a.x+b.x)/2,clientY:(a.y+b.y)/2}}});
+ const end=e=>{const tap=P.size===1&&mv<6;P.delete(e.pointerId);if(!P.size)sv.classList.remove('drag');
+  if(tap&&e.type==='pointerup'){const t=document.elementFromPoint(e.clientX,e.clientY),pa=t&&t.closest&&t.closest('path[data-i]');if(pa){const i=+pa.dataset.i,m=gbm().M[i];show(i);terrFit(sv,m.bb)}}};
+ sv.addEventListener('pointerup',end);sv.addEventListener('pointercancel',end);
+ box.querySelector('.tctl').addEventListener('click',e=>{const b=e.target.closest('[data-tz]');if(!b)return;const v=cur(),c={x:v[0]+v[2]/2,y:v[1]+v[3]/2};
+  if(b.dataset.tz==='home'){terrVB(sv,TVD);TV=null;TP=null;nm.hidden=true;sv.querySelectorAll('.pick').forEach(x=>x.classList.remove('pick'))}else zoomAt(c,b.dataset.tz==='in'?.6:1/.6)});
+ box.querySelector('.tjump select').addEventListener('change',e=>{const v=e.target.value;e.target.value='';if(!v)return;if(v==='all'){nm.hidden=true;terrVB(sv,[124.45,-38.75*MKr,6.6,TVD[3]*6.6/TVD[2]]);return}terrFit(sv,v.split(',').map(Number))})}
 function terrZoom(){try{return localStorage.getItem('mk-terr')==='z'}catch(_){return false}}
 function gbm(){if(GBm)return GBm;let B=null;try{B=JSON.parse($('hqBase').textContent)}catch(_){}if(!B||!B.m)return GBm={M:[],P:[]};
  const pth=g=>{const P=g.type==='Polygon'?[g.coordinates]:g.coordinates;let d='',a=1e9,b=-1e9,c=1e9,e=-1e9;P.forEach(p=>p.forEach(r=>{d+='M'+r.map(([x,y])=>{a=Math.min(a,x);b=Math.max(b,x);c=Math.min(c,y);e=Math.max(e,y);return x+','+(-y*MKr).toFixed(3)}).join('L')+'Z'}));return{d,P,bb:[a,b,c,e]}};
@@ -564,11 +594,16 @@ function terrHtml(R){const G=gbm(),M=G.M;if(!M.length||!BRD)return '';const me=S
  const own={};T.forEach(o=>{o.ix=muniOf(o.s);let la=0,ln=0;o.ix.forEach(i=>{la+=M[i].lat;ln+=M[i].lng;if(!(i in own)||o.me)own[i]=o});o.la=o.ix.length?la/o.ix.length:0;o.ln=o.ix.length?ln/o.ix.length:0});
  let a=1e9,b=-1e9,c=1e9,d=-1e9;Object.keys(own).forEach(i=>{const q=M[i].bb;a=Math.min(a,q[0]);b=Math.max(b,q[1]);c=Math.min(c,q[2]);d=Math.max(d,q[3])});if(a>1e8){a=127.6;b=129.6;c=35.6;d=37.1}
  const zm=terrZoom();if(!zm){a=124.45;b=131.05;c=33.05;d=38.75}else{const p=Math.max(.2,(b-a)*.15);a-=p;b+=p;c-=p*.8;d+=p*.8;const w=Math.max(1.6,b-a),cx=(a+b)/2;a=cx-w/2;b=cx+w/2;const hh=Math.max(w*.6/MKr,d-c),cy=(c+d)/2;c=cy-hh/2;d=cy+hh/2;const w2=hh*MKr;if(w2>w){a=cx-w2/2;b=cx+w2/2}}
- const W=b-a,fs=W*(zm?.032:.026),base=M.map((m,i)=>own[i]||m.bb[1]<a||m.bb[0]>b||m.bb[3]<c||m.bb[2]>d?'':`<path class="ld" vector-effect="non-scaling-stroke" d="${m.d}"><title>${esc(m.n)}</title></path>`).join('');
- const st=Object.keys(own).map(i=>{const o=own[i],mk=o.s.mk,op=o.rq?.9:mk?(.35+.6*Math.min(1,mk.st/30)):.6;return `<path class="${o.rq&&!o.me?'rq':'st'}${o.me?' me':''}" vector-effect="non-scaling-stroke" style="${o.rq&&!o.me?'':`fill:${esc(o.col)};fill-opacity:${op.toFixed(2)};stroke:${esc(o.col)}`}" d="${M[i].d}"><title>${esc(o.s.name)} · ${esc(M[i].n)}${o.rq?' · 신청 대기':''}</title></path>`}).join('');
+ const W=b-a,fs=W*(zm?.032:.026),base=M.map((m,i)=>own[i]?'':`<path class="ld" data-i="${i}" vector-effect="non-scaling-stroke" d="${m.d}"><title>${esc(m.n)}</title></path>`).join('');
+ TVD=[a,-d*MKr,W,(d-c)*MKr];TVK=fs/W;const vb=TV||TVD;
+ const st=Object.keys(own).map(i=>{const o=own[i],mk=o.s.mk,op=o.rq?.9:mk?(.35+.6*Math.min(1,mk.st/30)):.6;return `<path data-i="${i}" class="${o.rq&&!o.me?'rq':'st'}${o.me?' me':''}" vector-effect="non-scaling-stroke" style="${o.rq&&!o.me?'':`fill:${esc(o.col)};fill-opacity:${op.toFixed(2)};stroke:${esc(o.col)}`}" d="${M[i].d}"><title>${esc(o.s.name)} · ${esc(M[i].n)}${o.rq?' · 신청 대기':''}</title></path>`}).join('');
  const pv=G.P.map(x=>`<path class="pv" vector-effect="non-scaling-stroke" d="${x}"/>`).join('');
- const lab=T.filter(o=>o.ix.length).map(o=>{const nm=String(o.s.short||o.s.name||'').replace(/(시|군|구)$/,'');const mk=o.me&&E?{st:E.stars}:o.s.mk;return `<text class="sl" x="${o.ln}" y="${(-o.la*MKr+fs*.35).toFixed(3)}" font-size="${fs.toFixed(4)}" stroke-width="${(fs*.28).toFixed(4)}" text-anchor="middle">${o.rq&&!o.me?'⛵':o.me?'🚩':'🏯'}${esc(nm)}${mk?' ⭐'+mk.st:''}</text>`}).join('');
- return `<div class="terr"><svg viewBox="${a} ${(-d*MKr).toFixed(3)} ${W} ${((d-c)*MKr).toFixed(3)}" role="img" aria-label="현장 영토 지도">${base}${st}${pv}${lab}</svg>
+ const lab=T.filter(o=>o.ix.length).map(o=>{const nm=String(o.s.short||o.s.name||'').replace(/(시|군|구)$/,'');const mk=o.me&&E?{st:E.stars}:o.s.mk;return `<text class="sl" data-y="${(-o.la*MKr).toFixed(4)}" x="${o.ln}" y="${(-o.la*MKr+fs*.35).toFixed(3)}" font-size="${fs.toFixed(4)}" stroke-width="${(fs*.28).toFixed(4)}" text-anchor="middle">${o.rq&&!o.me?'⛵':o.me?'🚩':'🏯'}${esc(nm)}${mk?' ⭐'+mk.st:''}</text>`}).join('');
+ /* 현장으로 바로 가기 목록 */
+ const jo=T.filter(o=>o.ix.length).map(o=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;o.ix.forEach(i=>{const q=M[i].bb;x0=Math.min(x0,q[0]);x1=Math.max(x1,q[1]);y0=Math.min(y0,q[2]);y1=Math.max(y1,q[3])});return `<option value="${[x0,x1,y0,y1].map(v=>v.toFixed(3)).join(',')}">${o.rq&&!o.me?'⛵':o.me?'🚩':'🏯'} ${esc(o.s.name||'')}${o.rq?' (신청 대기)':''}</option>`}).join('');
+ return `<div class="terr"><svg viewBox="${vb.map(v=>(+v).toFixed(4)).join(' ')}" role="img" aria-label="현장 영토 지도 · 끌어서 옮기기 · 휠·두 손가락으로 확대">${base}${st}${pv}${lab}</svg>
+  <div class="tjump"><select aria-label="지자체로 이동" title="현장(지자체)으로 바로 이동"><option value="">🧭 지자체로 이동…</option><option value="all">🇰🇷 전국</option>${jo}</select><span class="tnm" hidden></span></div>
+  <div class="tctl"><button type="button" data-tz="in" title="확대">＋</button><button type="button" data-tz="out" title="축소">－</button><button type="button" data-tz="home" title="처음 화면">⌂</button></div>
   <div class="terrL"><span><i style="background:#6366f1"></i>🏯 개통한 현장(진할수록 별 많음)</span><span><i style="background:#fef3c7;border:1px dashed #f59e0b"></i>⛵ 신청 대기</span><span>🚩 우리 현장</span><button type="button" class="btn ol" data-a="terrz" style="margin-left:auto;padding:1px 8px;font-size:11px">${zm?'🗺 전국 보기':'🔍 우리 지역 크게'}</button><span>경계 © 통계청(2013)</span></div></div>`}
 /* ── 🏛 내정 능력치: 마을별 별(0~3) → 호구·성곽·수로·시설·재정 ── */
 const NAE=[['호구',2,'수용가'],['성곽',3,'경계'],['수로',5,'관로'],['시설',6,'시설물'],['재정',7,'유수율']];
@@ -872,7 +907,7 @@ document.addEventListener('click',async e=>{const pg=e.target.closest('[data-pg]
   case 'alsave':S.alias=$('alias').value;render();return;
   case 'ck':S.ck=1;render();return;
   case 'brd':brdLoad(true);return;
-  case 'terrz':try{localStorage.setItem('mk-terr',terrZoom()?'all':'z')}catch(_){}brdRender();rbSync();return;
+  case 'terrz':try{localStorage.setItem('mk-terr',terrZoom()?'all':'z')}catch(_){}TV=null;brdRender();rbSync();return;
   case 'wkqz':qzShow('이번 주 계절 과제');return;
   case 'genup':{const v=(($('genNick')||{}).value||'').trim();if(!v){$('genMsg').innerHTML='<span class="warn">별명이나 애칭을 넣어 주세요(실명 말고).</span>';return}try{localStorage.setItem('mk-nick',v)}catch(_){}genSend(true);toast(['🎴 장수 카드를 올렸어요',v]);return}
   case 'gendn':{const u=myUid();try{localStorage.removeItem('mk-nick')}catch(_){}hqCall({op:'mk_gen',u,del:1}).then(()=>brdLoad(true)).catch(()=>{});brdRender();return}
@@ -936,7 +971,7 @@ document.addEventListener('click',e=>{const r=e.target.closest('#gw [data-r]');
  if(r){const a=r.dataset.r;SND.play('tap');
   if(a==='qz')qzShow('한 문제 풀고 가요');
   else if(a==='brd'){pgSet(2);brdLoad(true)}
-  else if(a==='terr'){pgSet(2);try{localStorage.setItem('mk-terr',terrZoom()?'all':'z')}catch(_){}brdRender();rbSync()}
+  else if(a==='terr'){pgSet(2);try{localStorage.setItem('mk-terr',terrZoom()?'all':'z')}catch(_){}TV=null;brdRender();rbSync()}
   else if(a==='wk'){qzShow('이번 주 계절 과제')}
   else if(a==='gen'){pgSet(2);setTimeout(()=>{const n=$('genNick');if(n){const d=n.closest('details');if(d)d.open=true;n.scrollIntoView({behavior:'smooth',block:'center'});n.focus({preventScroll:true})}else toast(['🎴 현황판을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'])},120)}}
  if(e.target.closest('#gwRib .gw-b')&&innerWidth<900){$('gw').classList.add('rc');rbH()}},true);
