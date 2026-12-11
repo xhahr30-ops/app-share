@@ -521,23 +521,22 @@ function fixMd(){return ['# 스마트 물길만들기 · 규칙에 안 맞을 �
 /* ── 🌊 물길 퀴즈 (사용자 2026-12-10 "중간에 스마트 물길에서처럼 퀴즈 넣어 줘") ──
    물길주소 용어 퀴즈 문제은행(qzKB 218문제: 백과사전·바른 용어·1급 교안, 문제마다 출처) + 기초자료 규칙(FRD) 문제.
    마을에 처음 배를 댈 때 한 문제(출발 나루터 빼고), 언제든 ❓ 단추로 한 문제. 틀려도 감점 없음 · 정답·출처·근거 보여 줌. 5개 맞히면 🎓 배지. */
-const QF=[['기초자료 규칙','FRD 부과량 양식에서 소블록 이름이 들어가는 열은?','Y열',['X열','B열','Z열'],'스마트 물길주소 FRD 기초자료 양식','부과량 양식','A 수용가번호 · B 관리번호 … X 대블록 · Y 소블록 · Z열부터 월별 사용량'],
- ['기초자료 규칙','FRD 부과량 양식에서 월별 사용량이 시작되는 열은?','Z열',['Y열','A열','M열'],'스마트 물길주소 FRD 기초자료 양식','부과량 양식','Z열부터 월별 사용량(머리글 YYYY-MM)'],
- ['기초자료 규칙','FRD 부과량 양식에서 관리번호가 들어가는 열은?','B열',['A열','C열','Y열'],'스마트 물길주소 FRD 기초자료 양식','부과량 양식','A 수용가번호 · B 관리번호 · C 주소 · D 구주소'],
- ['기초자료 규칙','물길주소용 결과 파일(엑셀·묶음)에 넣지 않는 것은?','고객 이름·전화번호',['관리번호','소블록 이름','월별 사용량'],'스마트 물길주소 FRD 2장 공통 규칙','2장','수용가명·상호·전화·검침담당 열은 옮기지 않음 — 식별은 관리번호·소블록만'],
- ['기초자료 규칙','SHP 묶음에 .prj 파일이 없을 때 생기는 일로 맞는 것은?','좌표계를 몰라 지도 위치가 어긋날 수 있다',['한글 칸 이름이 깨진다','관로 관경이 사라진다','파일을 아예 못 연다'],'스마트 물길주소 FRD 10장','shp.crs','crs는 .prj가 없을 때만 적는다(EPSG:5187/5186/5185/5179/4326)'],
- ['기초자료 규칙','SHP의 한글 속성이 깨질 때 손볼 파일은?','.cpg',['.shx','.prj','.shp'],'스마트 물길주소 FRD 기초자료 양식','SHP 글자','.cpg에 UTF-8 또는 949(CP949)를 적어 글자 꼴을 알려 줌'],
- ['기초자료 규칙','경북 동쪽(포항·안동·의성) 관망도 SHP에 흔한 좌표계는?','EPSG:5187 (동부 원점)',['EPSG:5185 (서부 원점)','EPSG:5179 (UTM-K)','EPSG:4326 (경위도)'],'스마트 물길주소 현장 카드','좌표계','포항·안동·의성 현장 좌표계 5187'],
- ['기초자료 규칙','제수밸브의 지물부호(시설물 코드)는?','SA200',['SA119','SA117','SA204'],'스마트 물길주소 시설물 종류표','지물부호','SA200 제수밸브 · SA119 소화전 · SA117 유량계 · SA204 감압밸브'],
- ['기초자료 규칙','부과량 블록 이름과 경계 SHP 블록 이름이 다를 때 잇는 방법은?','별칭(부과량이름=경계이름)',['경계 SHP를 지우고 다시 그림','수용가 엑셀에서 그 행을 지움','좌표계를 바꿈'],'스마트 물길주소 FRD 10장','alias','alias: ["부과량이름=경계이름"]'],
- ['기초자료 규칙','소블록 경계 SHP에서 블록 이름 칸은 물길주소에서 어떤 이름으로 바뀌나?','BLK_NM',['FTR_CDE','PIP_DIP','SA200'],'스마트 물길주소 FRD 10장','name_field','name_field는 경계의 블록 이름 칸(BLK_NM으로 바뀜)']];
+/* 사용자 2026-12-11 "퀴즈는 물길주소 퀴즈 활용해" → 따로 만든 문제는 빼고 물길주소 용어 퀴즈 문제은행만 씀.
+   같은 브라우저에 물길주소가 본부에서 받은 최신 판(<현장>-quiz-bank={ver,bank}, 기출 포함)이 있으면 그것을, 없으면 이 앱에 든 기본 판(qzKB). 고르는 비율도 물길주소처럼 기출·교안·백과사전·바른 용어 섞음. */
 let QZB=null;
-function qzBank(){if(QZB)return QZB;let a=[];try{a=JSON.parse($('qzKB').textContent)}catch(_){}return QZB=a.concat(QF).filter(q=>Array.isArray(q)&&q[1]&&q[2]&&Array.isArray(q[3]))}
+let QZV='기본 판';
+function qzBank(){if(QZB)return QZB;let a=[],best=null;try{a=JSON.parse($('qzKB').textContent)}catch(_){}
+ try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/-quiz-bank$/.test(k))continue;const c=JSON.parse(localStorage.getItem(k)||'null');if(c&&Array.isArray(c.bank)&&c.bank.length>=5&&(!best||String(c.ver)>String(best.ver)))best=c}}catch(_){}
+ if(best){a=best.bank;QZV='본부 판 '+best.ver}return QZB=a.filter(q=>Array.isArray(q)&&q[1]&&q[2]&&Array.isArray(q[3]))}
+const qzG=q=>/^관망운영관리사 (문제은행|통합)/.test(q[4]||''),qzK=q=>/^1급 교안/.test(q[4]||'');
 function qzPick(){const B=qzBank();if(!B.length)return null;S.qz=S.qz||{n:0,ok:0,seen:[]};const seen=new Set(S.qz.seen);let pool=B.filter(q=>!seen.has(q[1]));if(!pool.length){S.qz.seen=[];pool=B}
- /* 기초자료 규칙 문제를 3번에 1번꼴로 */const f=pool.filter(q=>q[0]==='기초자료 규칙'),o=pool.filter(q=>q[0]!=='기초자료 규칙');const src=(f.length&&(Math.random()<.34||!o.length))?f:o;return src[Math.floor(Math.random()*src.length)]}
+ /* 물길주소처럼: 기출 있으면 기출 2·교안 1·백과사전 1·바른 용어 1 비율, 없으면 교안 3·바른 용어 1·백과사전 1 */
+ const G=pool.filter(qzG),K=pool.filter(qzK),W=pool.filter(q=>q[0]==='바른 용어'),D=pool.filter(q=>!qzG(q)&&!qzK(q)&&q[0]!=='바른 용어');
+ const w=G.length?[[G,2],[K,1],[D,1],[W,1]]:[[K,3],[D,1],[W,1]],T=w.filter(x=>x[0].length);let r=Math.random()*T.reduce((a,x)=>a+x[1],0),src=pool;for(const[x,n]of T){if((r-=n)<0){src=x;break}}
+ return src[Math.floor(Math.random()*src.length)]}
 function qzShow(why){const q=qzPick();if(!q)return;const old=$('qzW');if(old)old.remove();const opts=[q[2],...q[3]].map(v=>[v,Math.random()]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
  const d=document.createElement('div');d.id='qzW';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','물길 퀴즈');
- d.innerHTML=`<div class="qzb"><div class="qzh">🌊 물길 퀴즈 <small>${esc(why||'')}</small><span class="sp"></span><small>🎓 ${S.qz.ok}/${S.qz.n}</small></div><p class="qzc">${esc(q[0])}</p><p class="qzq">${esc(q[1])}</p><div class="qzo">${opts.map((v,i)=>`<button type="button" class="qzopt" data-q="${i}">${'①②③④'[i]} ${esc(v)}</button>`).join('')}</div><div id="qzR"></div>
+ d.innerHTML=`<div class="qzb"><div class="qzh">🌊 물길 퀴즈 <small>${esc(why||'')}</small><span class="sp"></span><small>🎓 ${S.qz.ok}/${S.qz.n}</small></div><p class="qzc">${qzG(q)?'📝 관망운영관리사 기출 · ':qzK(q)?'📝 관망운영관리사형 · ':''}${esc(q[0])} <span class="mute" style="font-weight:500">· 물길주소 용어 퀴즈 ${esc(QZV)}</span></p><p class="qzq">${esc(q[1])}</p><div class="qzo">${opts.map((v,i)=>`<button type="button" class="qzopt" data-q="${i}">${'①②③④'[i]} ${esc(v)}</button>`).join('')}</div><div id="qzR"></div>
   <div class="row" style="justify-content:space-between"><label class="mute" style="font-size:12px"><input type="checkbox" id="qzOff"${S.qzOff?' checked':''}> 마을 도착 때 퀴즈 안 내기</label><span><button class="btn ol" data-qz="skip">건너뛰기</button> <button class="btn" data-qz="go" hidden>계속 노 젓기 ⛵</button></span></div></div>`;
  document.body.appendChild(d);d.querySelector('.qzopt').focus();SND.play('quiz');setTimeout(()=>VO.say('물길 퀴즈! '+q[1]+' '+opts.map((v,i)=>(i+1)+'번, '+v).join('. '),true),450);
  d.addEventListener('click',e=>{const b=e.target.closest('.qzopt');if(b&&!d.dataset.done){d.dataset.done=1;const v=opts[+b.dataset.q],ok=v===q[2];SND.play(ok?'ok':'no');setTimeout(()=>VO.say(ok?'맞았어요! '+(q[6]||''):'아쉬워요. 정답은 '+q[2]+'. '+(q[6]||''),true),500);S.qz.n++;if(ok)S.qz.ok++;S.qz.seen=[...S.qz.seen,q[1]].slice(-400);
