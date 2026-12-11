@@ -4527,7 +4527,7 @@ function loAtlasView(it,b,o){const A=o||LO.doc.atlas,bb=L.geoJSON({type:'Feature
 function loExt(it,v){const crs=loCRS(),Z=16,pc=crs.latLngToPoint(L.latLng(v.c[0],v.c[1]),Z),gw=it.w/1000*v.sc/vpMpp(Z,v.c[0]),gh=gw*it.h/it.w,
   nw=crs.pointToLatLng(L.point(pc.x-gw/2,pc.y-gh/2),Z),se=crs.pointToLatLng(L.point(pc.x+gw/2,pc.y+gh/2),Z);return{w:nw.lng,e:se.lng,n:nw.lat,s:se.lat}}
 /* ---- 지도 칸 찍기: 지금 켜진 레이어 그대로, 칸 축척이 되는 확대 단계로 지도를 옮겨 mapShotBase ---- */
-async function loShot(it,ctx,dpm){const m=G('map'),mc=m.getContainer(),v=loView(it,ctx),st0=mc.getAttribute('style'),zs0=m.options.zoomSnap,a=it.w/it.h;let big=false,dpr0,mkRs=null,lyRs=null;
+async function loShot(it,ctx,dpm){const m=G('map'),mc=m.getContainer(),v=loView(it,ctx),st0=mc.getAttribute('style'),zs0=m.options.zoomSnap,a=it.w/it.h;let big=false,dpr0,mkRs=null,lyRs=null,plRs=null;
  try{const R=mc.getBoundingClientRect(),fw0=Math.max(50,Math.min(R.width-16,(R.height-16)*a)),isc=Math.max(.25,Math.min(4,(+it.ics||100)/100)),f=Math.min(3,Math.max(.3,Math.max(fw0,900)/fw0/isc));
   /* 아이콘·글자 크기 배율(it.ics): 지도 칸을 잠깐 줄이거나 키워 찍음 → 같은 땅 범위에 아이콘 px가 상대적으로 커지거나 작아짐 */
   /* 폰·좁은 칸이면 아이콘이 종이에서 커지므로 지도 칸을 잠깐 키워서 찍음(소블록 현황도와 같은 방법) */
@@ -4536,12 +4536,18 @@ async function loShot(it,ctx,dpm){const m=G('map'),mc=m.getContainer(),v=loView(
   let z=Math.log2(156543.03392*Math.cos(v.c[0]*Math.PI/180)*fw/gwm);z=Math.max(m.getMinZoom(),Math.min(m.getMaxZoom()||19,z));
   mkRs=loMkApply(it);lyRs=loLayApply(it);m.options.zoomSnap=0;m.setView(v.c,z,{animate:false});m.fire('moveend');await vpWait(big?2000:1400);
   const z1=m.getZoom(),crs=m.options.crs,gw=gwm/vpMpp(z1,v.c[0]),kk=Math.max(1,Math.min(dpm>12?4:3,it.w*dpm/gw));
+  plRs=loPlApply(gw/it.w);if(plRs)await vpWait(350);
   const B=await F('mapShotBase',[],0,null,kk,{dom:true});if(!B)throw new Error('지도 캡처 함수를 찾지 못했습니다');
   const o=crs.latLngToPoint(m.containerPointToLatLng([0,0]),z1),bb=loExt(it,v);let leg=[];try{leg=await vpLegend(bb)}catch(e){console.warn('조판 범례',e)}
   const P=G('PIPE'),secret=!!P&&[P.layer,P.layerS].some(l=>l&&m.hasLayer(l));
-  return{cv:B.cv,k:B.k,z:z1,o,leg,secret,attr:B.attr||'',note:B.note||'',masked:B.masked||0,v:{c:v.c.slice(),sc:v.sc,w:it.w,h:it.h},dpm}}
- finally{if(mkRs)try{mkRs()}catch(_){}if(lyRs)try{lyRs()}catch(_){}m.options.zoomSnap=zs0;if(big){window.SHOT_DPR=dpr0||0;if(st0==null)mc.removeAttribute('style');else mc.setAttribute('style',st0);m.invalidateSize({pan:false})}}}
-const loStale=(it,ctx,dpm)=>{const S=(ctx.shots||LO.shot).get(loSK(it,ctx)),v=loView(it,ctx);return !S||S.v.sc!==v.sc||S.v.w!==it.w||S.v.h!==it.h||Math.abs(S.v.c[0]-v.c[0])>1e-7||Math.abs(S.v.c[1]-v.c[1])>1e-7||(dpm&&S.dpm<dpm-.01)};
+  return{cv:B.cv,k:B.k,z:z1,o,leg,secret,attr:B.attr||'',note:B.note||'',masked:B.masked||0,v:{c:v.c.slice(),sc:v.sc,w:it.w,h:it.h},dpm,pl:loPlKey()}}
+ finally{if(plRs)try{plRs()}catch(_){}if(mkRs)try{mkRs()}catch(_){}if(lyRs)try{lyRs()}catch(_){}m.options.zoomSnap=zs0;if(big){window.SHOT_DPR=dpr0||0;if(st0==null)mc.removeAttribute('style');else mc.setAttribute('style',st0);m.invalidateSize({pan:false})}}}
+/* 📐 관로 선 굵기(조판 설정, 조판 전체): plm ''=지도 화면대로 · 'mm'=종이에서 plw mm로 모든 관경 같게 · 'x'=관경 굵기×plw. 찍는 동안만 바꾸고 되돌림(지도 화면·이 기기 설정은 안 바뀜) */
+const loPlKey=()=>{const d=LO.doc||{};return d.plm&&+d.plw>0?d.plm+':'+(+d.plw):''};
+function loPlApply(pxmm){const d=LO.doc||{},k=loPlKey();if(!k)return null;const P=G('PIPE'),ps=G('pipeStyle');if(!P||!ps)return null;
+ const w=+d.plw,o=window.PIPE_WX;window.PIPE_WX=d.plm==='mm'?{fix:Math.max(.05,w*pxmm)}:{mul:w};const re=()=>[P.layer,P.layerS].forEach(l=>{if(l&&l.setStyle)l.setStyle(ps)});re();
+ return()=>{if(o)window.PIPE_WX=o;else delete window.PIPE_WX;re()}}
+const loStale=(it,ctx,dpm)=>{const S=(ctx.shots||LO.shot).get(loSK(it,ctx)),v=loView(it,ctx);return !S||(S.pl||'')!==loPlKey()||S.v.sc!==v.sc||S.v.w!==it.w||S.v.h!==it.h||Math.abs(S.v.c[0]-v.c[0])>1e-7||Math.abs(S.v.c[1]-v.c[1])>1e-7||(dpm&&S.dpm<dpm-.01)};
 const loSig=(it,ctx)=>JSON.stringify([loView(it,ctx),it.w,it.h,ctx.blk?ctx.blk.n:'']);
 function loQueue(ids){ids.forEach(i=>LO.q.add(i));clearTimeout(LO.qt);LO.qt=setTimeout(loRun,450)}
 async function loRun(){if(!LO.el||LO.el.hidden)return;if(LO.busy||LO.drag){clearTimeout(LO.qt);LO.qt=setTimeout(loRun,400);return}if(!LO.q.size)return;LO.busy=true;const m0=G('map'),vc=m0.getCenter(),vz=m0.getZoom(),pp=loInPop();loCover(1);
@@ -4844,11 +4850,11 @@ function loBuild(){const W=document.createElement('div');W.id='loW';W.className=
 #loW .lo-rl{position:absolute;cursor:copy;box-shadow:0 0 0 1px #cbd5e1}#loW .lo-rl.x{left:0;top:-18px}#loW .lo-rl.y{top:0;left:-18px}
 #loW .lo-pdv{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 #loW .lo-ab{display:flex;flex-wrap:wrap;gap:3px}#loW .lo-ab .lo-b{padding:3px 7px}
-#loW .lo-side{width:316px;flex:none;background:#fff;border-left:1px solid #cbd5e1;display:flex;flex-direction:column;min-height:0}
+#loW .lo-side{width:316px;flex:none;background:#fff;border-left:1px solid #cbd5e1;display:flex;flex-direction:column;min-height:0;overflow-x:hidden}
 #loW .lo-ph{background:#f3f4f6;border-bottom:2px solid #2563eb;padding:6px 10px;font-weight:700;display:flex;align-items:center;gap:6px}
 #loW .lo-list{max-height:34%;overflow:auto;flex:none}#loW .lo-li{display:flex;align-items:center;gap:4px;padding:3px 8px;border-bottom:1px solid #f1f5f9;font-size:12px;cursor:pointer}
 #loW .lo-li.on{background:#dbeafe}#loW .lo-li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#loW .lo-li button{border:0;background:none;cursor:pointer;padding:0 2px;font-size:12px;opacity:.75}
-#loW .lo-tabs{display:flex;flex:none}#loW .lo-tabs button{flex:1;text-align:center;padding:6px;border:0;border-bottom:1px solid #cbd5e1;background:#fff;cursor:pointer}
+#loW .lo-tabs{display:flex;flex:none;flex-wrap:wrap;min-width:0;max-width:100%}#loW .lo-tabs button{flex:1 1 auto;white-space:nowrap;text-align:center;padding:6px 4px;font-size:12.5px;line-height:1.3;color:#334155;border:0;border-bottom:1px solid #cbd5e1;background:#fff;cursor:pointer}
 #loW .lo-tabs .on{border-bottom:2px solid #2563eb;font-weight:700;color:#2563eb}#loW .lo-pr{flex:1;overflow:auto;padding-bottom:12px}
 #loW .lo-f{display:flex;align-items:center;padding:3px 10px;font-size:12px;gap:5px}#loW .lo-f>label{width:84px;flex:none;color:#475569}
 #loW .lo-f input,#loW .lo-f select,#loW .lo-f textarea{flex:1;border:1px solid #cbd5e1;border-radius:4px;padding:3px 5px;font:inherit;font-size:12px;min-width:0;background:#fff;color:#111827}
@@ -4982,6 +4988,7 @@ function loAct(a,btn){const d=LO.doc,it=loIt(LO.sel);
  if(a==='topen'){const s=LO.el.querySelector('[data-lo-tp]');const o=loLS(),t=o.tpl&&o.tpl[s&&s.value];if(!t)return;loPush();LO.doc=loFix(JSON.parse(JSON.stringify(t)));LO.sel=null;LO.shot.clear();loZoomFit();loCommit(true);loSt('📂 양식을 열었습니다: '+t.name);return}
  if(a==='tdel'){const s=LO.el.querySelector('[data-lo-tp]');const o=loLS();if(!o.tpl||!o.tpl[s&&s.value]||!LW().confirm(`양식 '${s.value}'을(를) 지울까요?`))return;delete o.tpl[s.value];loLSset(o);loRender();return}
  if(a.startsWith('al-')){loAlign(a.slice(3));return}if(a==='grp'||a==='ungrp'){loGroup(a==='grp');return}if(/^sty-/.test(a)){loStyAct(a);return}
+ if(a.startsWith('plw:')){loPush();d.plw=+a.slice(4);loCommit(true);return}
  if(a.startsWith('pp:')){const [w,h]=a.slice(3).split('x').map(Number),o=loPS(d);loPush();d.p='U';d.pw=w;d.ph=h;loFitPaper(d,o);loZoomFit();loCommit(true);return}
  if(a==='gdclr'){loPush();d.gd=[];loCommit();return}
  if(a==='rot-'||a==='rot+'){const S=loSelIts().filter(o=>LO_ROT[o.t]||o.t==='sym');if(!S.length)return;loPush();S.forEach(o=>o.rot=((((+o.rot||0)+(a==='rot+'?15:-15))%360)+360)%360);loCommit();return}
@@ -5019,7 +5026,7 @@ function loPropChg(e){const el=e.target,k=el.dataset.p,dk=el.dataset.dp,ak=el.da
  if(el.matches('[data-lo-ly]')){const it=loIt(LO.sel);if(!it)return;loPush();it.lay=it.lay||loLaySnap();it.lay[el.dataset.loLy]=el.checked?1:0;loMkRe(it);return}
  if(el.matches('[data-lo-mkg]')){const it=loIt(LO.sel);if(!it)return;loPush();const s0=new Set(it.mkl||[]);if(el.checked)s0.add(el.dataset.loMkg);else s0.delete(el.dataset.loMkg);it.mkl=[...s0];loMkRe(it);return}
  const val=el.type==='checkbox'?(el.checked?1:0):el.dataset.ty==='num'?(el.value===''?0:+el.value):el.value;
- if(dk){loPush();const o=loPS(d);d[dk]=dk==='dpi'||dk==='grid'?+val:val;if(dk==='p'&&val==='U'&&!d.pw){d.pw=170;d.ph=120}if(dk==='dpi'&&+val>=600&&loPS(d)[0]*loPS(d)[1]>297*210*1.05)loSt('⚠ 600dpi는 A4보다 큰 용지에서 느리고 메모리를 많이 씁니다. 삽도(작은 용지)에 쓰세요.');if(dk==='p'||dk==='ori'||dk==='pw'||dk==='ph'){loFitPaper(d,o);loZoomFit()}loCommit(dk==='dpi'||dk==='p'||dk==='ori'||dk==='pw'||dk==='ph');return}
+ if(dk){loPush();const o=loPS(d);d[dk]=dk==='dpi'||dk==='grid'?+val:val;if(dk==='p'&&val==='U'&&!d.pw){d.pw=170;d.ph=120}if(dk==='plm')d.plw=val==='mm'?.25:val==='x'?1:0;if(dk==='dpi'&&+val>=600&&loPS(d)[0]*loPS(d)[1]>297*210*1.05)loSt('⚠ 600dpi는 A4보다 큰 용지에서 느리고 메모리를 많이 씁니다. 삽도(작은 용지)에 쓰세요.');if(dk==='p'||dk==='ori'||dk==='pw'||dk==='ph'){loFitPaper(d,o);loZoomFit()}loCommit(dk==='dpi'||dk==='p'||dk==='ori'||dk==='pw'||dk==='ph'||dk==='plm'||dk==='plw');return}
  if(ak){loPush();d.atlas[ak]=ak==='pad'||ak==='fade'?+val:val;if(ak==='on'&&val&&!loIt(d.atlas.map)){const m0=loMaps()[0];if(m0)d.atlas.map=m0.id}d.atlas.cur=d.atlas.cur|0;loCommit(true);return}
  const it=loIt(LO.sel);if(!it||!k)return;loPush();
  if(k==='rows'){it.rows=String(val).replace(/\r/g,'').split('\n').map(r=>r.split('\t'));if(it.rows.length>1&&it.rows[it.rows.length-1].join('')==='')it.rows.pop()}
@@ -5064,6 +5071,11 @@ function loProps(){const d=LO.doc,el=LO.el.querySelector('.lo-pr');LO.tabK=LO.ta
      +`<div class="lo-n">보고서(한글)에 넣을 삽도 크기를 mm로 정합니다. PNG·SVG는 이 크기 그대로, 한글은 이 폭(170mm 넘으면 170mm)으로 들어갑니다.</div>`:'')
    +f('',`<label style="width:auto;color:#111827"><input type="checkbox" data-dp="fitP"${d.fitP?' checked':''}> 용지를 바꾸면 항목도 비율대로</label>`)
    +f('해상도',sel([[150,'150dpi (빠름)'],[200,'200dpi (보통)'],[300,'300dpi (인쇄용 선명)'],[600,'600dpi (고해상도 삽도 · 느림)']],d.dpi,'data-dp="dpi"'))
+   +`<div class="lo-ph" style="margin-top:8px">🖊 관로 선 굵기 (삽도용 검정 포함 · 모든 지도 칸)</div>`
+   +f('방식',sel([['','지도 화면대로'],['mm','종이에서 mm로 고정 (모든 관경 같게)'],['x','배율 (관경별 굵기 × 값)']],d.plm||'','data-dp="plm"'))
+   +(d.plm?f(d.plm==='mm'?'선 굵기':'배율',`<input data-dp="plw" data-ty="num" type="number" min="0.05" max="${d.plm==='mm'?5:10}" step="0.05" value="${+d.plw||''}"><span>${d.plm==='mm'?'mm':'×'}</span>`)
+     +f('바로 고르기',`<span class="lo-ab">${(d.plm==='mm'?[.1,.18,.25,.35,.5,.7,1]:[.25,.5,.75,1,1.5,2,3]).map(v=>`<button class="lo-b${+d.plw===v?' on':''}" data-lo="plw:${v}">${v}${d.plm==='mm'?'mm':'×'}</button>`).join('')}</span>`)
+     +`<div class="lo-n">${d.plm==='mm'?'종이에 찍혔을 때 관로 선이 이 굵기(mm)가 됩니다. 축척·용지 크기가 바뀌어도 같은 굵기입니다. 0.1mm는 아주 가는 선이라 300dpi 이상을 권합니다.':'지도 화면의 관경별 굵기에 이 값을 곱합니다. 굵은 관은 여전히 굵게 나옵니다.'} 지도 화면과 이 기기 설정은 바뀌지 않습니다.</div>`:'')
    +`<div class="lo-ph" style="margin-top:8px">📏 눈금자·안내선</div><div class="lo-n">종이 위·왼쪽 눈금자(mm)를 누르면 안내선이 생깁니다. 안내선은 끌어서 옮기고 종이 밖으로 끌면 지워집니다. 자석이 안내선에 붙고, 출력에는 나오지 않습니다. 지금 ${(d.gd||[]).length}개</div>`+((d.gd||[]).length?f('',`<button class="lo-b" data-lo="gdclr">📏 안내선 모두 지우기</button>`):'')+f('격자 간격',`<input data-dp="grid" data-ty="num" type="number" min="0" step="1" value="${d.grid}"><span>mm</span>`)
    +`<div class="lo-ph" style="margin-top:8px">📂 저장한 양식 (이 기기)</div>`+(tp.length?f('양식',sel(tp.map(n=>[n,n]),d.name,'data-lo-tp data-lo-bq')+`<button class="lo-b" data-lo="topen">열기</button><button class="lo-b" data-lo="tdel">지우기</button>`):'<div class="lo-n">저장한 양식이 없습니다. 위 💾 양식 저장을 누르세요.</div>')
    +`<div class="lo-n">직원과 같은 양식을 쓰려면 📤 양식 파일(.json)을 보내고, 받은 사람은 📥 양식 열기로 엽니다. 양식에는 배치·글자·그림만 들어가고 지도 자료·고객 정보는 들어가지 않습니다.</div>`
@@ -8406,7 +8418,10 @@ function pipeStyle(f){const a=attrOf(f),by=$('pBy').value;let col='#64748b';
  else if(by==='use')col=USE_COL[a.use]||catCol(a.use);
  else if(by==='vel'||by==='flow'){const b=pipeHydBand(a,by);col=b?b[2]:'#cbd5e1'}else if(by==='risk')col=a.rk==null?'#cbd5e1':band(RISK_BANDS,a.rk)[2];else if(by==='bw')col='#000';else col=MAT_COL[a.mat]||catCol(a.mat);
  /* 유속·유량 색일 때 굵기 = 유량 (결과 없는 관로는 가늘게) */
- const hq=(by==='vel'||by==='flow')?pipeHyd(a):null,w=(hq?band(FLOW_BANDS,Math.abs(hq.q))[3]:by==='vel'||by==='flow'?1.2:a.dia==null?1.8:band(DIA_BANDS,a.dia)[3])*(+UI.pw||1);if(f.properties&&f.properties._폐관)return by==='bw'?{color:'#000',weight:Math.max(w,1.5),opacity:.8,dashArray:'5 6'}:{color:'#dc2626',weight:Math.max(w,2),opacity:.6,dashArray:'5 6'};if(SHUT_PL)return{color:'#94a3b8',weight:w,opacity:.75};if(by==='bw')return{color:col,weight:w,opacity:1};{const g=tbAllG(a);if(g)return{color:g===3?'#7c2d12':'#ca8a04',weight:Math.max(w,2.6),opacity:.95}}return{color:col,weight:w,opacity:.9}}
+ const hq=(by==='vel'||by==='flow')?pipeHyd(a):null,w0=(hq?band(FLOW_BANDS,Math.abs(hq.q))[3]:by==='vel'||by==='flow'?1.2:a.dia==null?1.8:band(DIA_BANDS,a.dia)[3])*(+UI.pw||1);
+ /* 📐 조판 '관로 선 굵기'(2026-12-11): 조판 지도 칸을 찍는 동안만 window.PIPE_WX = {fix:px}(종이 mm 고정) 또는 {mul:배율} */
+ const PX=window.PIPE_WX;let w=w0;if(PX)w=PX.fix||w0*(PX.mul||1);const mx=a=>PX?w:Math.max(w,a);
+ if(f.properties&&f.properties._폐관)return by==='bw'?{color:'#000',weight:mx(1.5),opacity:.8,dashArray:'5 6'}:{color:'#dc2626',weight:mx(2),opacity:.6,dashArray:'5 6'};if(SHUT_PL)return{color:'#94a3b8',weight:w,opacity:.75};if(by==='bw')return{color:col,weight:w,opacity:1};{const g=tbAllG(a);if(g)return{color:g===3?'#7c2d12':'#ca8a04',weight:mx(2.6),opacity:.95}}return{color:col,weight:w,opacity:.9}}
 const catMap=new Map();function catCol(k){if(k==='미상')return '#94a3b8';if(!catMap.has(k))catMap.set(k,OTHER_COL[catMap.size%OTHER_COL.length]);return catMap.get(k)}
 function pipePopup(f){const a=attrOf(f),P=f.properties;
  const rows=[['레이어',a.layer||'-'],['관리번호',a.id||P._임시번호||''],['관경',a.dia!=null?a.dia+'mm':'-'],['재질',a.mat+(a.matRaw&&a.matRaw!==a.mat?` <small>(${esc(a.matRaw)})</small>`:'')],['용도',a.use],['설치연도',a.year??'-'],['경과연수',a.age!=null?a.age+'년'+(a.age>30?' ⚠️ 노후':''):'-'],['연장(계산)',(f._len||0).toFixed(1)+'m']];if(f._rk!=null)rows.push(['파손 위험',`<b>${f._rk}</b>점 · 누수 이력 ${f._rkn||0}건`]);
