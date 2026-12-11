@@ -24940,9 +24940,16 @@ html.dark #hqOv .hqMap{--hq-sea:#0b2440;--hq-land:#1e293b;--hq-ln:#475569;--hq-p
   if(!confirm(rg+'에 새 현장을 추가할까요?\n지역·지도 위치·이름을 미리 채웁니다. 현장 코드와 비밀번호는 직접 넣어 주세요.'))return;
   A.ed={isNew:true,s:{id:'',name:nm,short:nm.replace(/(시|군|구)$/,''),region:rg,gc:rg,on:true,off:FEATS.map(f=>f.k).filter(k=>!FEAT_BASIC.includes(k)),c:[+m.lat.toFixed(5),+m.lng.toFixed(5)],crs:'5179',col:'#0d9488'}};render();
   setTimeout(()=>{const e=document.getElementById('hqId');if(e)try{e.focus()}catch(_){}},350)}
+ function reqHtml(){if(A.reqErr==='old')return '<p class="hqMsg">📨 현장 만들기 신청함: 본부 서버가 옛 판입니다. Code_본부.gs 2026-12-11 판을 붙여 넣고 새 버전으로 배포하면 스마트 물길만들기의 신청이 여기 나옵니다.</p>';
+  if(!A.reqs)return A.reqErr?'<p class="hqMsg err">📨 신청 목록을 못 받았습니다: '+E(A.reqErr)+'</p>':'';const W=A.reqs.filter(r=>r.st==='wait');if(!A.reqs.length)return '';
+  const st={wait:'<span class="bd a">대기</span>',done:'<span class="bd g">만듦</span>',no:'<span class="bd r">거절</span>'},HN={bill:'수용가',blk:'경계',pipe:'관로',fac:'시설물',nrw:'유수율',hyd:'관망해석'},ft=t=>t?new Date(t).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+  return `<details class="hqCards"${W.length?' open':''} style="margin-bottom:8px"><summary>📨 현장 만들기 신청 ${W.length?'<span class="bd r">대기 '+W.length+'건</span>':''} <small>· 스마트 물길만들기에서 온 신청 · 현장은 여기서만 만듭니다(코드·이름·비밀번호는 관리자가 정함)</small></summary>`+
+   A.reqs.map(r=>`<div class="hqCard" style="--c:${r.st==='wait'?'#f59e0b':r.st==='done'?'#16a34a':'#94a3b8'}"><div style="min-width:130px"><span class="nm">${E(r.name)}</span> ${st[r.st]||''}<br><small>${E(r.id)} · ${E(ft(r.at))}${r.by?' · '+E(r.by):''}</small></div>
+    <div class="inf">${r.region?'지역 '+E(r.region)+' · ':''}${r.crs?'좌표계 EPSG:'+E(r.crs)+' · ':''}${r.wish?'희망 코드 '+E(r.wish)+' · ':''}${r.c?'위치 '+E(r.c.join(', '))+' · ':''}자료: ${Object.keys(r.have||{}).map(k=>E(HN[k]||k)).join('·')||'없음'}${r.alias?' · 별칭 '+r.alias.split('\n').length+'줄':''}${r.note?'<br>메모: '+E(r.note):''}${r.st==='done'?'<br>→ 만든 현장: '+E(r.site_name||'')+' ('+E(r.site||'')+')':''}${r.st==='no'&&r.msg?'<br>거절 사유: '+E(r.msg):''}</div>
+    <div style="display:flex;gap:4px;flex-wrap:wrap">${r.st==='wait'?`<button type="button" class="hqBtn pri" data-x="rqmk" data-id="${E(r.id)}">➕ 이 신청으로 만들기</button><button type="button" class="hqBtn" data-x="rqno" data-id="${E(r.id)}">거절</button>`:''}${r.st==='no'?`<button type="button" class="hqBtn" data-x="rqback" data-id="${E(r.id)}">대기로</button>`:''}<button type="button" class="hqBtn" data-x="rqdel" data-id="${E(r.id)}" title="신청 기록 지우기">🗑</button></div></div>`).join('')+'</details>'}
  function listHtml(){const R=rows(),N=FEATS.length;
   let mh='';try{mh=mapHtml(R)}catch(e){console.warn('현장 지도',e)}
-  return mh+(mh?`<details class="hqCards"${A.cOpen?' open':''}><summary>📋 현장 목록 ${R.length}곳 <small>· 지도에서 현장을 누르면 ✏ 고치기 · 펼치면 카드</small></summary>`:'')+R.map(s=>{const offN=(s.off||[]).length,col=s.col||(SITE_BI[s.id]||{}).col||'#0d9488';
+  return reqHtml()+mh+(mh?`<details class="hqCards"${A.cOpen?' open':''}><summary>📋 현장 목록 ${R.length}곳 <small>· 지도에서 현장을 누르면 ✏ 고치기 · 펼치면 카드</small></summary>`:'')+R.map(s=>{const offN=(s.off||[]).length,col=s.col||(SITE_BI[s.id]||{}).col||'#0d9488';
    return `<div class="hqCard" id="hqC_${E(s.id)}" style="--c:${E(col)}"><div style="min-width:120px"><span class="nm">${E(s.name||s.id)}</span><span class="cd">${E(s.id)}</span>${s.id===SITE.id?' <span class="bd b">지금 현장</span>':''}</div>
    <div class="inf">${s.reg?(s.on===false?'<span class="bd r">사용 중지</span>':'<span class="bd g">사용 중</span>'):'<span class="bd a">본부 미등록 · 앱 기본값</span>'}
    ${s.reg?(s.hasPw?'<span class="bd b">비밀번호 있음</span>':(s.bi?'<span class="bd a">앱 기본 비밀번호</span>':'<span class="bd r">비밀번호 없음</span>')):''}
@@ -24953,7 +24960,7 @@ html.dark #hqOv .hqMap{--hq-sea:#0b2440;--hq-land:#1e293b;--hq-ln:#475569;--hq-p
   `<div class="hqRow" style="margin-top:6px"><button type="button" class="hqBtn pri" data-x="new">➕ 새 현장 추가</button><button type="button" class="hqBtn" data-x="users">👥 사용자 현황</button><button type="button" class="hqBtn" data-x="qdev" id="hqQdev" title="용어 퀴즈 정답률·문제은행 새로 만들기">🛠 개발자 모드 (용어 퀴즈)${A.qa?' <span class="bd r">🔔 정답률 '+E(A.qa)+'</span>':''}</button></div>`+usersHtml()}
  function edHtml(s,isNew){const off=s.off||[],c=s.c||SITE.c,bi=!!SITE_BI[s.id];
   const ft=FEATS.map(f=>`<label><input type="checkbox" data-f="${f.k}"${off.includes(f.k)?'':' checked'}><span>${E(f.n)}<small>${E(f.d)}</small></span></label>`).join('');
-  return `<div class="hqEd"><h4>${isNew?'➕ 새 현장':'✏ '+E(s.name)+' ('+E(s.id)+')'}</h4>
+  return `<div class="hqEd"><h4>${isNew?'➕ 새 현장':'✏ '+E(s.name)+' ('+E(s.id)+')'}${A.ed&&A.ed.req?' <small>📨 신청 '+E(A.ed.req)+'으로 만들기 · 저장하면 신청이 승인되고 신청 기기에 현장 코드·이름이 갑니다(비밀번호는 직접 알려 주세요)</small>':''}</h4>
   <div class="hqRow"><label class="hqL">현장 코드 (영문 2~6자, 저장 이름 앞글자)<input id="hqId" value="${E(s.id||'')}" ${isNew?'':'readonly'} maxlength="6" placeholder="예: ycn" autocapitalize="off"></label>
    <label class="hqL">현장 이름<input id="hqNm" value="${E(s.name||'')}" maxlength="30" placeholder="예: 영천시"></label>
    <label class="hqL" style="max-width:120px;min-width:90px">짧은 이름<input id="hqSh" value="${E(s.short||'')}" maxlength="6" placeholder="예: 영천"></label>
@@ -25005,7 +25012,9 @@ html.dark #hqOv .hqMap{--hq-sea:#0b2440;--hq-land:#1e293b;--hq-ln:#475569;--hq-p
  async function load(){const u=document.getElementById('hqUrl').value.trim(),k=document.getElementById('hqKey').value.trim();if(!k){msg('관리자 키를 넣어 주세요. (본부 서버 setup 실행 로그에 나온 키)','err');return}
   msg('불러오는 중…');try{const j=await hqPost({op:'adm_list',akey:k},u);A.key=k;SSs('geo-hqadm',k);A.sites=j.sites||[];
    if(u!==window.HQ_URL){window.HQ_URL=u;if(u===window.HQ_URL0)LSr('geo-hq');else LSs('geo-hq',u)}
-   msg(`✓ 본부 서버 연결됨 (${j.ver||'?'} 판) · 등록된 현장 ${A.sites.length}곳`,'ok');render();
+   msg(`✓ 본부 서버 연결됨 (${j.ver||'?'} 판) · 등록된 현장 ${A.sites.length}곳`,'ok');
+   /* 2026-12-11 📨 현장 만들기 신청(스마트 물길만들기) — 옛 본부 판이면 안내만 */try{const rq=await hqPost({op:'adm_req',akey:k},u);A.reqs=rq.reqs||[];A.reqErr=''}catch(e){A.reqs=null;A.reqErr=/알 수 없는 요청/.test(e.message)?'old':e.message}
+   render();
    /* 🎓 퀴즈 정답률 70% 넘으면 🛠 단추에 알림 */if(window.qzDevBadge)window.qzDevBadge(k).then(r=>{A.qa=r;if(r)render()})}
   catch(e){A.key='';SSs('geo-hqadm','');msg(e.message,'err');render()}}
  function readEd(){const g=id=>{const e=document.getElementById(id);return e?e.value.trim():''};const s=A.ed.s;
@@ -25035,7 +25044,9 @@ html.dark #hqOv .hqMap{--hq-sea:#0b2440;--hq-land:#1e293b;--hq-ln:#475569;--hq-p
   if(!o.on&&s.on!==false&&!confirm(o.name+' 현장을 사용 중지하면 이 현장의 모든 기기가 다음에 열 때 잠깁니다. 계속할까요?'))return;
   if(h&&!isNew&&!confirm(o.name+' 현장 비밀번호를 바꾸면 이 현장 기기는 모두 새 비밀번호를 다시 넣어야 합니다. 계속할까요?'))return;
   btn.disabled=true;let by='';try{by=(SH&&SH.cfg&&SH.cfg.by)||''}catch(_){}
-  try{const j=await hqPost({op:'adm_save',akey:A.key,site:o,h,isNew,needPw:!bi,by,keys});const r=j.site;
+  const rq=A.ed.req||'';
+  try{const j=await hqPost({op:'adm_save',akey:A.key,site:o,h,isNew,needPw:!bi,by,keys,req:rq||undefined});const r=j.site;
+   if(rq&&A.reqs){const x=A.reqs.find(q=>q.id===rq);if(x){x.st='done';x.site=r.id;x.site_name=r.name}}
    const i=A.sites.findIndex(x=>x.id===r.id);if(i>=0)A.sites[i]=r;else A.sites.push(r);A.ed=null;
    if(r.id===SITE.id){if(h)LSs('geo-lock',h);const lk=LSg('geo-lock')||'';const c=Object.assign({},r,{h:r.hasPw?(h||((window.SITE_HQ[r.id]||{}).h)||lk):''});delete c.hasPw;delete c.keys;delete c.at;delete c.by;if((window.SITE_HQ[r.id]||{}).k)c.k=window.SITE_HQ[r.id].k;window.SITE_HQ[r.id]=c;saveCache();FEAT.set(r.off||[]);last=0;try{window.SITE.cust=window.siteMake(r.id).cust}catch(_){}setTimeout(hqSync,300)}
    msg('✓ '+r.name+' 현장을 본부에 저장했습니다.'+(r.id===SITE.id?' 이 기기에는 바로 반영했습니다.':' 그 현장 기기는 다음에 열 때(또는 30분 넘게 쉬었다 돌아올 때) 반영됩니다.')+(o.cust&&!r.cust?' ⚠ 본부 서버가 옛 판이라 📥 수용가 엑셀 양식은 저장되지 않았습니다. Code_본부.gs 새 판(2026-11-24)을 붙여 넣고 새 버전으로 배포해 주세요.':''),o.cust&&!r.cust?'err':'ok');render()}
@@ -25049,6 +25060,13 @@ html.dark #hqOv .hqMap{--hq-sea:#0b2440;--hq-land:#1e293b;--hq-ln:#475569;--hq-p
   if(x==='new'){A.ed={isNew:true,s:{id:'',name:'',on:true,off:FEATS.map(f=>f.k).filter(k=>!FEAT_BASIC.includes(k)),c:SITE.c.slice(),crs:'5179',col:'#0d9488'}};render();return}
   if(x==='ed'){const R=rows(),s=R.find(r=>r.id===b.dataset.id);if(!s)return;A.ed={isNew:false,s:Object.assign({},SITE_BI[s.id]||{},s)};render();return}
   if(x==='cancel'){A.ed=null;render();return}
+  if(x==='rqmk'){const r=(A.reqs||[]).find(q=>q.id===b.dataset.id);if(!r)return;const nm=r.name;
+   A.ed={isNew:true,req:r.id,s:{id:r.wish||'',name:nm,short:nm.replace(/(시|군|구)$/,'').slice(0,6),region:r.region||'',gc:r.region||'',on:true,off:FEATS.map(f=>f.k).filter(k=>!FEAT_BASIC.includes(k)),c:(r.c||SITE.c).slice(),crs:r.crs||'5179',col:'#0d9488',alias:r.alias||''}};render();
+   setTimeout(()=>{const e=document.getElementById(r.wish?'hqPw':'hqId');if(e)try{e.focus()}catch(_){}},350);return}
+  if(x==='rqno'||x==='rqback'||x==='rqdel'){const id=b.dataset.id,r=(A.reqs||[]).find(q=>q.id===id);if(!r)return;let m2='';
+   if(x==='rqno'){m2=prompt(r.name+' 신청을 거절합니다. 신청자에게 보일 사유(선택):','');if(m2===null)return}
+   if(x==='rqdel'&&!confirm(r.name+' 신청 기록을 지울까요? (신청 기기는 더 이상 상태를 못 봅니다)'))return;
+   hqPost({op:'adm_req_set',akey:A.key,id,st:x==='rqno'?'no':x==='rqback'?'wait':'del',msg:m2}).then(()=>{if(x==='rqdel')A.reqs=A.reqs.filter(q=>q.id!==id);else{r.st=x==='rqno'?'no':'wait';r.msg=m2}render()}).catch(e=>msg(e.message,'err'));return}
   if(x==='users')return users();if(x==='ucsv')return ucsv();
   if(x==='qdev'){if(window.qzDev)window.qzDev(A.key);return}
   if(x==='udel'){if(!confirm('이 기기 기록을 사용자 현황에서 지울까요? (그 기기가 다시 열면 새로 나옵니다)'))return;hqPost({op:'adm_user_del',akey:A.key,k:b.dataset.k}).then(()=>{A.users=(A.users||[]).filter(u=>u.k!==b.dataset.k);render()}).catch(e=>msg(e.message,'err'));return}

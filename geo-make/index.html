@@ -338,7 +338,7 @@ function render(){E=evalAll();cheer(E);save();if(SEL<0)SEL=defSel(E);const i=SEL
 const PANEL={
  site:()=>`<div class="g2"><label class="f">현장 이름<input type="text" data-s="name" value="${esc(S.site.name)}" placeholder="예: 안동시"></label><label class="f">영문 코드 (3~6자)<input type="text" data-s="code" value="${esc(S.site.code)}" placeholder="예: adg"></label>
   <label class="f">지역 (주소 검색 기본)<input type="text" data-s="region" value="${esc(S.site.region)}" placeholder="예: 경북 안동시"></label><label class="f">좌표계 (.prj 없을 때)<select data-s="crs">${Object.keys(PRJ).map(c=>`<option${c===S.site.crs?' selected':''}>${c}</option>`).join('')}</select></label>
-  <label class="f" style="grid-column:1/-1">지도 가운데 (위도, 경도 · 선택)<input type="text" data-s="center" value="${esc(S.site.center)}" placeholder="예: 36.5665, 128.7152"></label></div><p class="mute" style="font-size:12px;margin:6px 0 0">경북 동쪽(포항·안동·의성)은 보통 EPSG:5187입니다. 같은 값을 👑 현장 관리에도 넣으세요.</p>`,
+  <label class="f" style="grid-column:1/-1">지도 가운데 (위도, 경도 · 선택)<input type="text" data-s="center" value="${esc(S.site.center)}" placeholder="예: 36.5665, 128.7152"></label></div><p class="mute" style="font-size:12px;margin:6px 0 0">경북 동쪽(포항·안동·의성)은 보통 EPSG:5187입니다. 같은 값을 👑 현장 관리에도 넣으세요.</p>${reqBox()}`,
  ai:()=>{const r=S.rule,srv=srvList();return `<div class="box${S.sum?' ok':''}"><b>① 🔒 원본 살펴보기 → 자료요약</b><p>원본 엑셀·SHP zip을 고르면 이 기기 안에서 시트·열 이름·값 모양만 뽑아요(이름·전화 열은 값 없이 이름만).</p><div class="row"><button class="btn" data-a="sum">📂 원본 골라 요약 만들기</button>${S.sum?'<button class="btn ol" data-a="sumdl">⬇ 자료요약 받기</button>':''}</div>${S.sum?`<details><summary class="mute" style="font-size:12px">요약 보기 (${N(S.sum.length)}자)</summary><div class="pre">${esc(S.sum)}</div></details>`:''}</div>
   <div class="box${r?' ok':''}"><b>② AI가 FRD 변환 규칙 쓰기</b>${srv.length?`<p>물길주소에 설정된 직원 공유 서버의 AI로 바로 만들 수 있어요(서버 2026-12-10 판·AI_KEY 필요).</p><div class="row"><select id="srvSel" style="width:auto">${srv.map((x,j)=>`<option value="${j}">${esc(x.lb)}</option>`).join('')}</select><button class="btn" data-a="aisrv"${S.sum?'':' disabled'}>🤖 AI로 규칙 만들기</button></div>`:''}
    <p>${srv.length?'또는 ':''}claude.ai로: [요청문 복사] → claude.ai 새 대화에 붙여 넣기 → 받은 JSON을 아래 칸에 붙여 넣기.</p><div class="row"><button class="btn ol" data-a="cp"${S.sum?'':' disabled'}>📋 요청문+요약 복사</button><a class="btn ol" href="https://claude.ai/new" target="_blank" rel="noopener">↗ claude.ai</a></div>
@@ -393,6 +393,33 @@ async function summarize(files){const L=['# 자료요약 (스마트 물길만들
    else L.push('- 읽지 않는 파일','')}catch(err){L.push('- 읽기 실패: '+err.message,'')}}
  return L.join('\n')}
 /* ── 물길주소 직원 공유 서버(같은 브라우저 localStorage *-share) ── */
+/* 🏢 현장 만들기 신청 (2026-12-11) — 현장은 본부 관리자가 👑 현장 관리에서만 만듦. 여기서는 신청만 */
+const HQ0='https://script.google.com/macros/s/AKfycby05kTLdPdAwoLLyt7zKNKEIXqHBHGK-M-Z0MwrRy_13_A7SjyE-VpE7YKHdEwY0uPv_w/exec';
+function hqUrl(){let u='';try{u=(localStorage.getItem('geo-hq')||'').trim()}catch(_){}return /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(u)?u:HQ0}
+async function hqCall(o){let r;try{r=await fetch(hqUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o)})}catch(_){throw new Error('본부 서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.')}
+ let j;try{j=await r.json()}catch(_){throw new Error('본부 서버 응답을 읽지 못했습니다.')}if(j.error)throw new Error(/알 수 없는 요청/.test(j.error)?'본부 서버가 옛 판입니다. 관리자에게 Code_본부.gs 2026-12-11 판 배포를 부탁하세요.':j.error);return j}
+function reqHave(){const o={};for(const k of ['bill','blk','pipe','fac','nrw','hyd'])if(F[k])o[k]=String(F[k].src||F[k].name||'있음').slice(0,60);return o}
+function reqBox(){const q=S.req,ft=t=>t?new Date(t).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'';let nm='';try{nm=localStorage.getItem('geo-user')||''}catch(_){}
+ const hd='<b>🏢 현장 만들기 신청</b><p class="mute" style="font-size:12px;margin:2px 0 6px">새 현장은 본부 관리자 한 사람이 스마트 물길주소 👑 현장 관리에서 만듭니다. 여러 곳에서 동시에 만들면 꼬이니, 여기서는 <b>신청</b>만 보내요. 같은 이름·지역의 신청이나 이미 있는 현장이 있으면 본부가 막고 알려 줍니다.</p>';
+ if(q&&q.st==='done')return `<div class="box ok" style="margin-top:10px">${hd}<p>✅ 현장이 만들어졌어요: <b>${esc(q.site_name||S.site.name)}</b> (코드 <b>${esc(q.site||S.site.code)}</b>) · ${esc(ft(q.done_at))}</p><p class="mute" style="font-size:12px">비밀번호는 본부 관리자에게 받으세요. 묶음 zip을 만든 뒤 물길주소를 그 비밀번호로 열고 📥 파일 넣기에 넣으면 됩니다.</p><div class="row"><button class="btn ol" data-a="reqclr">신청 기록 지우기</button></div></div>`;
+ if(q&&q.st==='wait')return `<div class="box" style="margin-top:10px;border-color:#f59e0b">${hd}<p>⏳ 신청 대기 중 · 번호 <b>${esc(q.id)}</b> · ${esc(ft(q.at))} 신청${q.chk?' · '+esc(ft(q.chk))+' 확인':''}</p><p class="mute" style="font-size:12px">관리자가 현장 이름·코드를 정해 만들면 여기 바로 알려 드려요. 그동안 자료 모으기는 계속하세요.</p><div class="row"><button class="btn" data-a="reqst">🔄 상태 확인</button><button class="btn ol" data-a="reqcx">신청 취소</button></div><div id="reqMsg"></div></div>`;
+ return `<div class="box" style="margin-top:10px">${hd}${q&&q.st==='no'?`<p class="warn">❌ 지난 신청(${esc(q.id)})이 거절되었어요${q.msg?': '+esc(q.msg):''}. 고쳐서 다시 신청할 수 있어요.</p>`:''}
+  <div class="g2"><label class="f">신청자 이름<input type="text" id="reqBy" value="${esc(nm)}" onchange="try{localStorage.setItem('geo-user',this.value.trim())}catch(e){}" placeholder="예: 홍길동 (직원 이름만)"></label><label class="f">메모 (선택)<input type="text" id="reqNote" placeholder="예: 2027년 1월 착수, 공동도급 아님"></label></div>
+  <p class="mute" style="font-size:12px;margin:4px 0">보내는 것: 현장 이름 <b>${esc(S.site.name||'(없음)')}</b> · 지역 ${esc(S.site.region||'-')} · 좌표계 ${esc(S.site.crs)} · 희망 코드 ${esc(S.site.code||'-')} · 지도 가운데 · 별칭 ${S.alias.trim()?S.alias.trim().split('\n').length+'줄':'없음'} · 가진 자료 이름. 고객 정보는 보내지 않아요.</p>
+  <div class="row"><button class="btn" data-a="reqnew"${S.site.name?'':' disabled title="현장 이름을 먼저 넣으세요"'}>📨 본부에 신청</button></div><div id="reqMsg"></div></div>`}
+function reqDoneUi(j){S.req=Object.assign(S.req,{st:'done',site:j.site.id,site_name:j.site.name,done_at:j.done_at||Date.now()});S.site.code=j.site.id;S.site.name=j.site.name||S.site.name;save();render();
+ toast(['🏢 현장이 만들어졌어요!',`${j.site.name} · 코드 ${j.site.id}`,'비밀번호는 관리자에게 받으세요'])}
+async function reqCheck(quiet){const q=S.req;if(!q||q.st!=='wait')return;const m=$('reqMsg');if(!quiet&&m)m.innerHTML='⏳ 확인 중…';
+ try{const j=await hqCall({op:'req_st',id:q.id,t:q.t});q.chk=Date.now();if(j.st==='done'&&j.site)return reqDoneUi(j);if(j.st==='no'){q.st='no';q.msg=j.msg||'';save();render();toast(['❌ 현장 신청이 거절되었어요',...(j.msg?[j.msg]:[])]);return}
+  save();if(!quiet){render();toast(['⏳ 아직 관리자가 처리하지 않았어요'])}}
+ catch(err){if(/찾지 못했습니다/.test(err.message)){q.st='no';q.msg='본부에서 신청 기록이 지워졌어요';save();render();return}if(!quiet&&$('reqMsg'))$('reqMsg').innerHTML='<p class="warn">'+esc(err.message)+'</p>'}}
+async function reqSend(){const m=$('reqMsg'),by=(($('reqBy')||{}).value||'').trim();if(!S.site.name){m.innerHTML='<p class="warn">현장 이름을 먼저 넣어 주세요.</p>';return}if(!by){m.innerHTML='<p class="warn">신청자 이름을 넣어 주세요(관리자가 누구 신청인지 알아야 해요).</p>';return}
+ const c=String(S.site.center||'').split(/[,\s]+/).map(Number).filter(x=>!isNaN(x));m.innerHTML='⏳ 본부에 보내는 중…';
+ try{try{localStorage.setItem('geo-user',by)}catch(_){}
+  const j=await hqCall({op:'req_new',req:{name:S.site.name,region:S.site.region,crs:String(S.site.crs||'').replace(/^EPSG:/i,''),c:c.length===2?c:null,wish:S.site.code,by,note:(($('reqNote')||{}).value||'').trim(),alias:S.alias.trim(),have:reqHave()}});
+  S.req={id:j.id,t:j.t,at:Date.now(),st:'wait'};save();render();toast(['📨 본부에 신청했어요','번호 '+j.id,'관리자가 만들면 여기서 알려 드려요'])}
+ catch(err){m.innerHTML='<p class="warn">'+esc(err.message)+'</p>';SND.play('no')}}
+async function reqCancel(){const q=S.req;if(!q||!confirm('신청 '+q.id+'을 취소할까요?'))return;try{await hqCall({op:'req_cancel',id:q.id,t:q.t})}catch(err){if(!/찾지 못했습니다/.test(err.message)){$('reqMsg').innerHTML='<p class="warn">'+esc(err.message)+'</p>';return}}S.req=null;save();render();toast(['신청을 취소했어요'])}
 function srvList(){const L=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/-share$/.test(k))continue;const c=JSON.parse(localStorage.getItem(k)||'{}');if(c&&c.url&&c.key)L.push({k,url:c.url,key:c.key,by:c.by||'',lb:(k==='geo-share'?'포항(기본)':k.replace(/-share$/,''))+' 서버'})}}catch(_){}return L}
 async function aiSrv(){const L=srvList(),x=L[+(($('srvSel')||{}).value||0)];if(!x)return;const m=$('aiMsg');m.innerHTML='⏳ AI가 규칙을 쓰는 중… (30초 안팎)';
  try{const fr=$('frdRule').textContent;const res=await fetch(x.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op:'ai',task:'frd',key:x.key,by:x.by||'물길만들기',sum:S.sum.slice(0,30000),frd:fr.slice(0,16000),site:S.site.name})});
@@ -627,6 +654,10 @@ document.addEventListener('click',async e=>{const n=e.target.closest('[data-sel]
   case 'alfill':{const r=nameCheck();S.alias=[S.alias.trim(),...r.only.map(o=>o+'=')].filter(Boolean).join('\n');render();return}
   case 'alsave':S.alias=$('alias').value;render();return;
   case 'ck':S.ck=1;render();return;
+  case 'reqnew':reqSend();return;
+  case 'reqst':reqCheck(false);return;
+  case 'reqcx':reqCancel();return;
+  case 'reqclr':S.req=null;save();render();return;
   case 'pack':pack().catch(err=>alert('묶음을 만들지 못했습니다: '+err.message));return;
   case 'packu':pack('upd').catch(err=>alert('묶음을 만들지 못했습니다: '+err.message));return;
   case 'loadp':{const fs=await pickFiles('.zip',true);fs.sort((a,b)=>a.name<b.name?-1:1);for(const f of fs)await loadPack(f);return}}});
@@ -648,5 +679,5 @@ $('fixB').onclick=()=>dl(new Blob([fixMd()],{type:'text/markdown;charset=utf-8'}
 $('darkB').onclick=()=>{const on=document.documentElement.classList.toggle('dark');try{localStorage.setItem('mk-dark',on?'1':'0')}catch(_){}$('darkB').textContent=on?'☀️ 라이트':'🌙 다크'};
 try{if(localStorage.getItem('mk-dark')==='1'){document.documentElement.classList.add('dark');$('darkB').textContent='☀️ 라이트'}}catch(_){}
 $('resetB').onclick=async()=>{if(!confirm('이 기기에 저장된 물길만들기 진행·파일을 모두 지우고 처음부터 할까요? (물길주소 자료는 그대로)'))return;await DB.clear();location.reload()};
-(async()=>{try{const s=await DB.get('S');if(s)S=Object.assign(S,s);for(const k of ['bill','blk','pipe','fac','nrw','hyd']){const v=await DB.get('F:'+k);if(v){F[k]=v;if(v.fileBlob&&!v.file)F[k].file=v.fileBlob}}}catch(_){}render()})();
+(async()=>{try{const s=await DB.get('S');if(s)S=Object.assign(S,s);for(const k of ['bill','blk','pipe','fac','nrw','hyd']){const v=await DB.get('F:'+k);if(v){F[k]=v;if(v.fileBlob&&!v.file)F[k].file=v.fileBlob}}}catch(_){}render();if(S.req&&S.req.st==='wait')setTimeout(()=>reqCheck(true),1500)})();
 </script></body></html>
