@@ -2965,6 +2965,7 @@ $('gwLayB').addEventListener('click',e=>{const b=e.target.closest('button[data-m
 $('gwLayB').addEventListener('click',e=>{const b=e.target.closest('.gwl-bb button[data-ba]');if(!b)return;F('blkHidSet',F('blkNames')||[],b.dataset.ba==='1');layKey='';setTimeout(layRender,40)});
 $('gwLayB').addEventListener('click',e=>{if(e.target.closest('.gwl-fk button'))return laySync();const pk=e.target.closest('.gwl-pk');if(pk){const P=G('PH');if(pk.dataset.gyall!=null)F('phSetPer','year','*');else if(pk.dataset.gkd!=null)F('phSetKf',P&&P.kf===pk.dataset.gkd?'*':pk.dataset.gkd);else{const y=pk.dataset.gy,kk=y==='0'?'none':'Y'+y;F('phSetPer','year',(F('sel0')||'')===kk?'*':kk)}layKey='';setTimeout(layRender,50);return}});
 $('gwLayB').addEventListener('click',e=>{const b=e.target.closest('.gwl-x');if(!b)return;e.preventDefault();e.stopPropagation();const k=b.dataset.x;if(LX.has(k))LX.delete(k);else{LX.add(k);delete LXC[k]}LS.set('geo-gwLx',[...LX].join(','));layKey='';layRender()},true);
+window.GW_LAY=LAY;/* 📐 조판 지도 칸마다 레이어 따로(2026-12-11) */
 $('gwLayB').addEventListener('change',e=>{const k=e.target.dataset.l,r=LAY.find(x=>x.k===k);if(!r)return;if(k==='p2'&&!(F('p2Count')>0)){e.target.checked=false;LX.add('p2');LS.set('geo-gwLx',[...LX].join(','));F('p2Fetch',()=>{layKey='';layRender()});layKey='';layRender();return}try{r.set(e.target.checked)}catch(err){console.warn(err)}layKey='';setTimeout(sync,60)});
 $('gwLayB').addEventListener('click',e=>{const lb=e.target.closest('label');if(!lb||lb.closest('.gwl-lg'))return;e.preventDefault();const c=lb.closest('tr').querySelector('input');if(c&&!c.disabled){c.checked=!c.checked;c.dispatchEvent(new Event('change',{bubbles:true}))}});
 /* 레이어 창 폭: 오른쪽 가장자리 끌기 · ←→ 키 · 두 번 누르면 270px (기기별 geo-gwLW) */
@@ -4439,8 +4440,9 @@ window.bpPopAct=bpPopAct;window.bpPopBtns=bpPopBtns;window.bpReport=bpReport;
    아틀라스 = 같은 양식으로 소블록마다 한 장씩(지도 범위 자동·바깥 흐림·[@소블록] 글자 바꿈). 양식은 이 기기에 저장 + 파일(.json)로 직원과 주고받음.
    저장: PDF(인쇄 창) · PNG(여러 장이면 zip) · 한글(HWPX). 고객 이름·주소·연락처는 넣지 않는다(정보창은 빼고 찍음). 만든이: 구병순 */
 const LO_PAPER={A4:[297,210],A3:[420,297],A2:[594,420]};
-const LO_T={map:['🗺','지도'],img:['🖼','그림'],text:['T','글자'],leg:['▤','범례'],scale:['━','축척'],north:['⬆','방위'],tbl:['▦','표'],idx:['⌖','위치도'],rect:['▭','도형'],arrow:['↗','화살표'],sym:['◈','심볼']};
-const LO={bad:new Map(),doc:null,sel:null,el:null,z:2,tool:null,undo:[],redo:[],shot:new Map(),img:new Map(),busy:false,q:new Set(),qt:0,pan:false,drag:null,c0:null,z0:null,stop:false,guides:[],gridV:1,idxC:null};
+const LO_T={map:['🗺','지도'],img:['🖼','그림'],text:['T','글자'],leg:['▤','범례'],scale:['━','축척'],north:['⬆','방위'],tbl:['▦','표'],idx:['⌖','위치도'],rect:['▭','도형'],arrow:['↗','화살표'],sym:['◈','심볼'],line:['╱','선'],poly:['⬠','다각형'],circ:['◯','원'],call:['💬','지시선'],dim:['↔','치수선']};
+const LO_X={inset:['⧉','상세도']};
+const LO={bad:new Map(),doc:null,sel:null,el:null,z:2,tool:null,undo:[],redo:[],shot:new Map(),img:new Map(),busy:false,q:new Set(),qt:0,pan:false,drag:null,c0:null,z0:null,stop:false,guides:[],gridV:1,idxC:null,ms:new Set(),pd:null,mouse:null};
 /* 2026-11-30 '조판 새 창에서 열기': 조판 화면(#loW)을 새 창으로 옮겨(adoptNode) 지도 창과 따로 씀. 지도 칸은 원래 창 지도에서 찍고 끝나면 원래 보던 자리로 되돌림 */
 const loInPop=()=>!!(LO.el&&LO.pop&&!LO.pop.closed&&LO.el.ownerDocument===LO.pop.document);
 const LW=()=>loInPop()?LO.pop:window;
@@ -4458,7 +4460,8 @@ function loPopBack(){const w=LO.pop;LO.popBack=1;try{document.body.appendChild(d
 /* 새 창일 때 지도를 찍는 동안 원래 창에 가림막 */
 function loCover(on){if(on&&!loInPop())return;if(on){if(!LO.cov){LO.cov=document.createElement('div');LO.cov.className='vpcov';LO.cov.innerHTML='<div>📐 조판 지도 찍는 중… (끝나면 보던 자리로 돌아옵니다)</div>';document.body.appendChild(LO.cov)}}else if(LO.cov){LO.cov.remove();LO.cov=null}}
 const loId=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const loPS=d=>{const [a,b]=LO_PAPER[d.p]||LO_PAPER.A3;return d.ori==='p'?[b,a]:[a,b]};
+const loPS=d=>{if(d.p==='U')return[Math.max(20,+d.pw||170),Math.max(20,+d.ph||120)];const [a,b]=LO_PAPER[d.p]||LO_PAPER.A3;return d.ori==='p'?[b,a]:[a,b]};
+const loPaperNm=d=>d.p==='U'?`삽도 ${loPS(d).join('×')}mm`:`${d.p} ${d.ori==='p'?'세로':'가로'}`;
 const loEsc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const loIt=id=>LO.doc&&LO.doc.items.find(x=>x.id===id);
 const loMaps=()=>LO.doc.items.filter(x=>x.t==='map');
@@ -4469,16 +4472,25 @@ function loSaveCur(){clearTimeout(LO.svT);LO.svT=setTimeout(()=>{const o=loLS();
 /* 지금 지도 화면의 축척(지도 칸 폭 wmm에 넣을 때) → 100 단위 */
 function loScrSc(wmm){const m=G('map');if(!m)return 5000;const mc=m.getContainer(),c=m.getCenter(),g=mc.clientWidth*.8*vpMpp(m.getZoom(),c.lat);return Math.max(100,Math.round(g/(wmm/1000)/100)*100)}
 function loNew(t,x,y,w,h){const m=G('map'),c=m?m.getCenter():{lat:36.03,lng:129.36},mp=loMaps()[0],it={id:loId(),t,x,y,w,h,nm:''};
- const D={map:{c:[c.lat,c.lng],sc:loScrSc(w),bd:.35,sec:1},img:{src:'',fit:'c',bd:0},text:{s:'글자를 입력하세요',fs:12,fw:0,col:'#111827',al:'l',va:'m',bg:'',bar:0,bd:0},
+ const D={map:{c:[c.lat,c.lng],sc:loScrSc(w),bd:.35,sec:1},img:{src:'',fit:'c',bd:0},text:{s:'글자를 입력하세요',fs:12,fw:0,col:'#111827',al:'l',va:'m',bg:'',bar:0,bd:0,halo:0,rot:0},
   leg:{map:mp?mp.id:'',ttl:'범 례',fs:8,cols:0,bd:.25},scale:{map:mp?mp.id:'',fs:8,st:'b',txt:1},north:{map:mp?mp.id:'',st:'2'},
   tbl:{src:'man',rows:[['구분','내용','비고'],['','',''],['','','']],fs:8,hd:1,hc:'#e0e7ff',bd:.25},idx:{map:mp?mp.id:'',ttl:'INDEX (위치도)',fs:7,lbl:0,bd:.25},
-  rect:{fill:'',sc:'#334155',sw:.35,r:0},arrow:{col:'#dc2626',sw:.8,dir:'se'},sym:{ik:LO.symK||'mk:gate',rot:0,lb:'',lc:'#111827',lfs:8,pin:'',ll:null}}[t]||{};
+  rect:{fill:'',fop:100,sc:'#334155',sw:.35,r:0,dash:'',rot:0},arrow:{col:'#dc2626',sw:.8,dir:'se'},sym:{ik:LO.symK||'mk:gate',rot:0,lb:'',lc:'#111827',lfs:8,pin:'',ll:null},
+  line:{pts:[[0,.5],[1,.5]],sc:'#dc2626',sw:.5,dash:'',a0:'',a1:'arw',op:100,pin:'',lls:null},poly:{pts:[[0,0],[1,0],[.5,1]],sc:'#2563eb',sw:.4,dash:'',fill:'#3b82f6',fop:20,op:100,pin:'',lls:null},
+  circ:{sc:'#dc2626',sw:.5,dash:'',fill:'',fop:20,op:100,rot:0},call:{s:'설명 글자',fs:9,fw:1,col:'#111827',al:'l',va:'m',bg:'#ffffff',bd:.25,bc:'#334155',halo:0,lc:'#334155',lw:.3,a1:'dot',ax:0,ay:0,pin:'',ll:null},
+  dim:{pts:[[0,.5],[1,.5]],sc:'#111827',sw:.25,fs:8,fw:1,txt:'L = [@길이]',off:0,hd:'arw',pin:'',lls:null}}[t]||{};
  Object.assign(it,D);const n=LO.doc.items.filter(x=>x.t===t).length+1;it.nm=t==='sym'?loSymName(it.ik)+' '+n:LO_T[t][1]+' '+n;return it}
 /* 기본 양식: A3 가로 기준 자리(mm)를 용지 크기에 맞춰 늘이고 줄임 */
-function loDefDoc(kind){const d={v:1,p:'A3',ori:'l',dpi:200,grid:5,snap:1,fitP:1,name:kind==='atlas'?'소블록 현황도 (아틀라스)':'새 조판',items:[],
+function loDefDoc(kind){const d={v:1,p:kind==='fig'?'U':kind==='inset'?'A4':'A3',pw:170,ph:120,ori:'l',dpi:kind==='fig'?300:200,grid:kind==='fig'?2:5,snap:1,fitP:1,gd:[],name:kind==='atlas'?'소블록 현황도 (아틀라스)':kind==='fig'?'보고서 삽도':kind==='inset'?'상세도 현황도':'새 조판',items:[],
   atlas:{on:kind==='atlas'?1:0,map:'',list:[],fit:'fit',pad:6,fade:2,bnd:1,fn:'조판_[@소블록]_[@날짜]',cur:0}};
  if(kind==='blank')return d;const keep=LO.doc;LO.doc=d;
  const A=(t,x,y,w,h,o)=>{const it=loNew(t,x,y,w,h);Object.assign(it,o||{});d.items.push(it);return it};
+ /* 2026-12-11 양식 모음: 보고서 삽도(170×120mm, 한글 본문 폭) · 상세도 현황도(A4 가로, 확대 상세도 칸) */
+ if(kind==='fig'){const mp=A('map',0,0,170,111,{bd:.3});d.atlas.map=mp.id;A('north',156,2.5,11,11,{map:mp.id});A('scale',2.5,102,52,7,{map:mp.id});A('leg',128,74,40,35,{map:mp.id,fs:6,ttl:'범 례'});
+  A('text',0,112,170,8,{s:'[@소블록] 일대 위치도',fs:9,fw:1,al:'c',nm:'삽도 제목'});LO.doc=keep;return d}
+ if(kind==='inset'){const mp=A('map',8,22,200,180);d.atlas.map=mp.id;A('text',8,7,281,12,{s:'[@소블록] 일대 상수도 현황도',fs:18,fw:1,bar:1,nm:'제목'});
+  const ins=A('map',214,22,75,60,{nm:'상세도 1',src:mp.id,lnk:1,lc:'#dc2626',bd:.5});ins.c=mp.c.slice();ins.sc=Math.max(100,Math.round(mp.sc/4/10)*10);
+  A('north',190,25,14,14,{map:mp.id});A('scale',11,193,60,8,{map:mp.id});A('leg',214,88,75,114,{map:mp.id});LO.doc=keep;return d}
  const mp=A('map',10,32,305,205);d.atlas.map=mp.id;
  A('text',10,10,300,18,{s:kind==='atlas'?'[@소블록] 블록 현황도':'[@소블록] 일대 상수도 현황도',fs:22,fw:1,bar:1,nm:'제목'});
  A('text',315,10,95,18,{s:'[@현장] 상수도\n출력 [@날짜]',fs:8,al:'r',col:'#475569',nm:'출력 정보'});
@@ -4491,13 +4503,15 @@ function loDefDoc(kind){const d={v:1,p:'A3',ori:'l',dpi:200,grid:5,snap:1,fitP:1
 function loFitPaper(d,o){const [a,b]=o,[c,e]=loPS(d);if(!d.fitP||(a===c&&b===e))return;const fx=c/a,fy=e/b,ff=Math.min(fx,fy);
  d.items.forEach(it=>{it.x*=fx;it.w*=fx;it.y*=fy;it.h*=fy;if(it.fs)it.fs=Math.round(it.fs*ff*10)/10;['x','y','w','h'].forEach(k=>it[k]=Math.round(it[k]*10)/10)})}
 /* ---- 쪽 정보: 아틀라스 소블록·[@글자] ---- */
-function loBlocks(){const A=LO.doc.atlas,all=bpBlocks();if(!A.list||!A.list.length)return all;const s=new Set(A.list);return all.filter(b=>s.has(b.n))}
+function loBlocks(){const A=LO.doc.atlas,all=bpBlocks();if(!A.list||!A.list.length)return all;const s=new Set(A.list),L0=all.filter(b=>s.has(b.n));
+ /* 2026-12-11 🧩 '고른 블록 한 장에': 고른 블록을 묶어 한 장(지도는 묶음에 맞춤, 바깥 흐림) */
+ if(A.one&&L0.length>1)return[{n:L0.map(b=>b.n).join('·'),fs:[].concat(...L0.map(b=>b.fs)),mid:L0[0].mid,big:L0[0].big,multi:L0.map(b=>b.n)}];return L0}
 function loCtx(b,pi,pn,shots){const d=LO.doc,A=d.atlas,ctx={view:{},blk:null,pi:pi||0,pn:pn||1};if(shots)ctx.shots=shots;
- if(A.on){const L0=loBlocks();if(b===undefined){A.cur=Math.max(0,Math.min(L0.length-1,A.cur|0));b=L0[A.cur]||null;ctx.pi=A.cur;ctx.pn=L0.length}ctx.blk=b;const mp=loIt(A.map);if(b&&mp)ctx.view[mp.id]=loAtlasView(mp,b)}
+ if(A.on&&!LO.bpk){const L0=loBlocks();if(b===undefined){A.cur=Math.max(0,Math.min(L0.length-1,A.cur|0));b=L0[A.cur]||null;ctx.pi=A.cur;ctx.pn=L0.length}ctx.blk=b;const mp=loIt(A.map);if(b&&mp)ctx.view[mp.id]=loAtlasView(mp,b)}
  const m0=loMaps()[0],v0=m0?loView(m0,ctx):null;let bn=ctx.blk?ctx.blk.n:'';if(!bn&&v0)try{bn=bpBlkAt(v0.c[1],v0.c[0])||''}catch(_){}
  const bo=ctx.blk||(bn?bpBlocks().find(x=>x.n===bn):null),dt=new Date(),pd=v=>String(v).padStart(2,'0');
  ctx.bn=bn;ctx.bo=bo||null;ctx.tok={'소블록':bn||'(소블록 없음)','중블록':bo&&bo.mid||'','대블록':bo&&bo.big||'','쪽':String((ctx.pi||0)+1),'전체쪽':String(ctx.pn||1),
-  '날짜':`${dt.getFullYear()}-${pd(dt.getMonth()+1)}-${pd(dt.getDate())}`,'시각':`${pd(dt.getHours())}:${pd(dt.getMinutes())}`,'축척':v0?vpFmt(v0.sc):'','용지':`${d.p} ${d.ori==='p'?'세로':'가로'}`,
+  '날짜':`${dt.getFullYear()}-${pd(dt.getMonth()+1)}-${pd(dt.getDate())}`,'시각':`${pd(dt.getHours())}:${pd(dt.getMinutes())}`,'축척':v0?vpFmt(v0.sc):'','용지':`${loPaperNm(d)}`,
   '현장':((G('SITE')||{}).short||(G('SITE')||{}).name||''),'만든이':''/* 2026-12-02 사용자: 모든 보고서에 이름 안 나오게 */,'조판':d.name||'','대외비':loMaps().some(x=>{const s=(ctx.shots||LO.shot).get(loSK(x,ctx));return s&&s.secret})?'대외비 · 외부 반출 금지 (상수관로 포함)':''};
  return ctx}
 const loTok=(s,ctx)=>String(s??'').replace(/\[@([^\]]+)\]/g,(a,k)=>ctx&&ctx.tok&&ctx.tok[k]!=null?ctx.tok[k]:a);
@@ -4505,7 +4519,7 @@ const loView=(it,ctx)=>ctx&&ctx.view&&ctx.view[it.id]||{c:it.c,sc:it.sc};
 const loSK=(it,ctx)=>it.id+'|'+(ctx&&ctx.view&&ctx.view[it.id]&&ctx.blk?ctx.blk.n:'');
 const loCRS=()=>{const m=G('map');return m&&m.options.crs||L.CRS.EPSG3857};
 /* 아틀라스: 소블록이 지도 칸에 꽉 차게(여백 %) 또는 지도 칸 축척 그대로 가운데만 */
-function loAtlasView(it,b){const A=LO.doc.atlas,bb=L.geoJSON({type:'FeatureCollection',features:b.fs}).getBounds(),crs=loCRS(),Z=20,p1=crs.latLngToPoint(bb.getNorthWest(),Z),p2=crs.latLngToPoint(bb.getSouthEast(),Z),
+function loAtlasView(it,b,o){const A=o||LO.doc.atlas,bb=L.geoJSON({type:'FeatureCollection',features:b.fs}).getBounds(),crs=loCRS(),Z=20,p1=crs.latLngToPoint(bb.getNorthWest(),Z),p2=crs.latLngToPoint(bb.getSouthEast(),Z),
   cc=crs.pointToLatLng(L.point((p1.x+p2.x)/2,(p1.y+p2.y)/2),Z),mpp=vpMpp(Z,cc.lat),pad=1+2*(+A.pad||0)/100;
  if(A.fit==='fix')return{c:[cc.lat,cc.lng],sc:it.sc};
  const sc=Math.max((p2.x-p1.x)*mpp*pad/(it.w/1000),(p2.y-p1.y)*mpp*pad/(it.h/1000));return{c:[cc.lat,cc.lng],sc:Math.max(100,Math.ceil(sc/100)*100)}}
@@ -4513,19 +4527,20 @@ function loAtlasView(it,b){const A=LO.doc.atlas,bb=L.geoJSON({type:'FeatureColle
 function loExt(it,v){const crs=loCRS(),Z=16,pc=crs.latLngToPoint(L.latLng(v.c[0],v.c[1]),Z),gw=it.w/1000*v.sc/vpMpp(Z,v.c[0]),gh=gw*it.h/it.w,
   nw=crs.pointToLatLng(L.point(pc.x-gw/2,pc.y-gh/2),Z),se=crs.pointToLatLng(L.point(pc.x+gw/2,pc.y+gh/2),Z);return{w:nw.lng,e:se.lng,n:nw.lat,s:se.lat}}
 /* ---- 지도 칸 찍기: 지금 켜진 레이어 그대로, 칸 축척이 되는 확대 단계로 지도를 옮겨 mapShotBase ---- */
-async function loShot(it,ctx,dpm){const m=G('map'),mc=m.getContainer(),v=loView(it,ctx),st0=mc.getAttribute('style'),zs0=m.options.zoomSnap,a=it.w/it.h;let big=false,dpr0,mkRs=null;
- try{const R=mc.getBoundingClientRect(),fw0=Math.max(50,Math.min(R.width-16,(R.height-16)*a)),f=Math.min(3,Math.max(1,900/fw0));
+async function loShot(it,ctx,dpm){const m=G('map'),mc=m.getContainer(),v=loView(it,ctx),st0=mc.getAttribute('style'),zs0=m.options.zoomSnap,a=it.w/it.h;let big=false,dpr0,mkRs=null,lyRs=null;
+ try{const R=mc.getBoundingClientRect(),fw0=Math.max(50,Math.min(R.width-16,(R.height-16)*a)),isc=Math.max(.25,Math.min(4,(+it.ics||100)/100)),f=Math.min(3,Math.max(.3,Math.max(fw0,900)/fw0/isc));
+  /* 아이콘·글자 크기 배율(it.ics): 지도 칸을 잠깐 줄이거나 키워 찍음 → 같은 땅 범위에 아이콘 px가 상대적으로 커지거나 작아짐 */
   /* 폰·좁은 칸이면 아이콘이 종이에서 커지므로 지도 칸을 잠깐 키워서 찍음(소블록 현황도와 같은 방법) */
-  if(f>1.05){big=true;dpr0=window.SHOT_DPR;window.SHOT_DPR=1.5;mc.setAttribute('style',(st0||'')+`;position:fixed!important;left:0!important;top:0!important;width:${Math.round(R.width*f)}px!important;height:${Math.round(R.height*f)}px!important;z-index:880!important;max-width:none!important;max-height:none!important`);m.invalidateSize({pan:false})}
+  if(Math.abs(f-1)>.05){big=true;dpr0=window.SHOT_DPR;window.SHOT_DPR=1.5;mc.setAttribute('style',(st0||'')+`;position:fixed!important;left:0!important;top:0!important;width:${Math.round(R.width*f)}px!important;height:${Math.round(R.height*f)}px!important;z-index:880!important;max-width:none!important;max-height:none!important`);m.invalidateSize({pan:false})}
   const cw=mc.clientWidth,ch=mc.clientHeight,fw=Math.min(cw-16,(ch-16)*a),gwm=it.w/1000*v.sc;
   let z=Math.log2(156543.03392*Math.cos(v.c[0]*Math.PI/180)*fw/gwm);z=Math.max(m.getMinZoom(),Math.min(m.getMaxZoom()||19,z));
-  mkRs=loMkApply(it);m.options.zoomSnap=0;m.setView(v.c,z,{animate:false});m.fire('moveend');await vpWait(big?2000:1400);
-  const z1=m.getZoom(),crs=m.options.crs,gw=gwm/vpMpp(z1,v.c[0]),kk=Math.max(1,Math.min(3,it.w*dpm/gw));
+  mkRs=loMkApply(it);lyRs=loLayApply(it);m.options.zoomSnap=0;m.setView(v.c,z,{animate:false});m.fire('moveend');await vpWait(big?2000:1400);
+  const z1=m.getZoom(),crs=m.options.crs,gw=gwm/vpMpp(z1,v.c[0]),kk=Math.max(1,Math.min(dpm>12?4:3,it.w*dpm/gw));
   const B=await F('mapShotBase',[],0,null,kk,{dom:true});if(!B)throw new Error('지도 캡처 함수를 찾지 못했습니다');
   const o=crs.latLngToPoint(m.containerPointToLatLng([0,0]),z1),bb=loExt(it,v);let leg=[];try{leg=await vpLegend(bb)}catch(e){console.warn('조판 범례',e)}
   const P=G('PIPE'),secret=!!P&&[P.layer,P.layerS].some(l=>l&&m.hasLayer(l));
   return{cv:B.cv,k:B.k,z:z1,o,leg,secret,attr:B.attr||'',note:B.note||'',masked:B.masked||0,v:{c:v.c.slice(),sc:v.sc,w:it.w,h:it.h},dpm}}
- finally{if(mkRs)try{mkRs()}catch(_){}m.options.zoomSnap=zs0;if(big){window.SHOT_DPR=dpr0||0;if(st0==null)mc.removeAttribute('style');else mc.setAttribute('style',st0);m.invalidateSize({pan:false})}}}
+ finally{if(mkRs)try{mkRs()}catch(_){}if(lyRs)try{lyRs()}catch(_){}m.options.zoomSnap=zs0;if(big){window.SHOT_DPR=dpr0||0;if(st0==null)mc.removeAttribute('style');else mc.setAttribute('style',st0);m.invalidateSize({pan:false})}}}
 const loStale=(it,ctx,dpm)=>{const S=(ctx.shots||LO.shot).get(loSK(it,ctx)),v=loView(it,ctx);return !S||S.v.sc!==v.sc||S.v.w!==it.w||S.v.h!==it.h||Math.abs(S.v.c[0]-v.c[0])>1e-7||Math.abs(S.v.c[1]-v.c[1])>1e-7||(dpm&&S.dpm<dpm-.01)};
 const loSig=(it,ctx)=>JSON.stringify([loView(it,ctx),it.w,it.h,ctx.blk?ctx.blk.n:'']);
 function loQueue(ids){ids.forEach(i=>LO.q.add(i));clearTimeout(LO.qt);LO.qt=setTimeout(loRun,450)}
@@ -4553,7 +4568,7 @@ function loMapAt(x,y){const M=loMaps().filter(mp=>loInMap(mp,x,y));return M[M.le
 function loSymSet(it,ctx){if(!it||it.t!=='sym'||!it.pin)return;const mp=loIt(it.pin),cx=it.x+it.w/2,cy=it.y+it.h/2;
  if(!loInMap(mp,cx,cy)){it.pin='';it.ll=null;loSt('◈ 지도 칸 밖이라 종이에 고정했습니다(지도를 움직여도 그 자리).');return}it.ll=loSymLL(cx,cy,mp,ctx||loCtx())}
 function loSymPin(it,ctx){const cx=it.x+it.w/2,cy=it.y+it.h/2,mp=loMapAt(cx,cy);if(!mp){it.pin='';it.ll=null;return false}it.pin=mp.id;it.ll=loSymLL(cx,cy,mp,ctx||loCtx());return true}
-function loSymSync(ctx){const dg=LO.drag&&LO.drag.id;LO.doc.items.forEach(it=>{if(it.t!=='sym'||!it.pin||it.id===dg)return;const P=loSymXY(it,ctx);if(P){it.x=P.x-it.w/2;it.y=P.y-it.h/2}})}
+function loSymSync(ctx){const dg=loDragIds();LO.doc.items.forEach(it=>{if(it.t!=='sym'||!it.pin||dg.has(it.id))return;const P=loSymXY(it,ctx);if(P){it.x=P.x-it.w/2;it.y=P.y-it.h/2}})}
 const loLbNext=s=>String(s||'').replace(/\d+/,m=>String(+m+1).padStart(m.length,'0'));
 /* ---- C안 🖍️ 그리기 묶음 연동 ----
    ① 지도 칸마다 그리기 묶음 보기(it.mkg): all 지도 화면대로 · pick 고른 묶음만(it.mkl) · none 빼기. 찍는 동안만 MK.hide를 바꾸고 되돌림(이 기기 설정은 안 바뀜).
@@ -4578,11 +4593,120 @@ function loMkSend(){const MK=G('MK'),uid=G('mkUid'),me=G('chgMe'),sv=G('mkSave')
  g.u=now;MK.hide.delete(g.id);try{if(add.length){const pu=G('mkPushU');pu&&pu({k:'add',ids:add})}}catch(_){}
  Promise.resolve(sv()).catch(e=>console.warn('조판→그리기',e));loSaveCur();loRender();
  loSt(`🖍️ 그리기 묶음 '${g.nm}'으로 보냈습니다: 새로 ${nA}개${nU?` · 고침 ${nU}개`:''}. 지도·직원 화면에도 보입니다(조판 지도 칸에서는 종이 심볼과 겹치지 않게 뺍니다).`)}
+/* ===== 📐 삽도 고급 기능 (2026-12-11 사용자 '조판모드는 퀄리티 높은 삽도 작성용… 삽도 사이즈 변경 등 그리기·편집 고급기능' → C안 + '삽도스타일 저장기능') =====
+   편집: 사용자 용지(mm 삽도 크기)·여러 개 고르기(Shift+누르기·빈 곳 끌기)·정렬·간격·같은 크기·묶기(Ctrl+G)·회전·눈금자·안내선
+   그리기: 선·꺾은선(화살촉)·다각형·원·지시선 글자·치수선(땅 길이 자동 [@길이])·글자 흰 테두리 — 지도 칸 안에 그리면 땅 좌표에 붙어 따라감
+   상세도: 지도 칸 안에 네모를 끌면 확대 지도 칸 + 원래 지도에 범위 네모·연결선
+   지도 칸: 칸마다 레이어 켜고 끄기·아이콘·글자 크기 배율 / 600dpi·SVG 저장 / 🎨 삽도 스타일 저장(이 기기 + 양식 파일) */
+const LO_PT={line:1,poly:1,dim:1},LO_CLK={line:1,poly:1,dim:1,call:1},LO_ROT={text:1,rect:1,img:1,circ:1,arrow:1};
+const loR=v=>Math.round(v*100)/100;
+function loDragIds(){const D=LO.drag;return new Set(D?(D.ids||(D.id?[D.id]:[])):[])}
+function loSelIts(){const ids=LO.ms.size?[...LO.ms]:(LO.sel?[LO.sel]:[]);return ids.map(loIt).filter(Boolean)}
+function loAbs(it){return(it.pts||[]).map(([a,b])=>[it.x+a*it.w,it.y+b*it.h])}
+function loSetAbs(it,P){if(!P||!P.length)return;let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;P.forEach(([x,y])=>{if(x<x1)x1=x;if(x>x2)x2=x;if(y<y1)y1=y;if(y>y2)y2=y});
+ if(x2-x1<1){const c=(x1+x2)/2;x1=c-.5;x2=c+.5}if(y2-y1<1){const c=(y1+y2)/2;y1=c-.5;y2=c+.5}
+ it.x=loR(x1);it.y=loR(y1);it.w=loR(x2-x1);it.h=loR(y2-y1);it.pts=P.map(([x,y])=>[+((x-it.x)/it.w).toFixed(5),+((y-it.y)/it.h).toFixed(5)])}
+function loLL2P(mp,ctx,ll){const v=loView(mp,ctx),crs=loCRS(),Z=20,pc=crs.latLngToPoint(L.latLng(v.c[0],v.c[1]),Z),p=crs.latLngToPoint(L.latLng(ll[0],ll[1]),Z),f=1000*vpMpp(Z,v.c[0])/v.sc;return[mp.x+mp.w/2+(p.x-pc.x)*f,mp.y+mp.h/2+(p.y-pc.y)*f]}
+/* 땅 좌표에 붙은 선·다각형·치수선·지시선 끝: 지도 범위·축척·아틀라스 장이 바뀌면 종이 자리를 다시 계산 */
+function loPinSync(ctx){const dg=loDragIds();LO.doc.items.forEach(it=>{if(!it.pin||it.t==='sym'||dg.has(it.id))return;const mp=loIt(it.pin);if(!mp)return;
+ if(LO_PT[it.t]&&it.lls&&it.lls.length)loSetAbs(it,it.lls.map(ll=>loLL2P(mp,ctx,ll)));else if(it.t==='call'&&it.ll){const q=loLL2P(mp,ctx,it.ll);it.ax=loR(q[0]);it.ay=loR(q[1])}})}
+function loPinSet(it,ctx){if(!it)return;if(it.t==='sym'){loSymSet(it,ctx);return}if(!it.pin)return;const mp=loIt(it.pin);if(!mp){it.pin='';it.lls=null;it.ll=null;return}ctx=ctx||loCtx();
+ if(LO_PT[it.t])it.lls=loAbs(it).map(([x,y])=>loSymLL(x,y,mp,ctx));else if(it.t==='call')it.ll=loSymLL(it.ax,it.ay,mp,ctx)}
+function loPinOn(it,ctx){const P=LO_PT[it.t]?loAbs(it):it.t==='call'?[[it.ax,it.ay]]:[];const mp=P.length?loMapAt(P[0][0],P[0][1]):null;if(!mp){it.pin='';it.lls=null;it.ll=null;return false}it.pin=mp.id;loPinSet(it,ctx);return true}
+function loDash(g,it,k){const d=it.dash;g.setLineDash(d==='d'?[2.6*k,1.3*k]:d==='o'?[.01,Math.max(.9,(+it.sw||.4)*2.6)*k]:d==='dd'?[4*k,1*k,.5*k,1*k]:[])}
+function loHead(g,f,t,st,lw,col,k){if(!st||!f||!t)return;const an=Math.atan2(t[1]-f[1],t[0]-f[0]),hl=Math.max(lw*4.5,1.9*k);g.save();g.setLineDash([]);g.fillStyle=g.strokeStyle=col;
+ if(st==='arw'){g.beginPath();g.moveTo(t[0],t[1]);g.lineTo(t[0]-Math.cos(an-.4)*hl,t[1]-Math.sin(an-.4)*hl);g.lineTo(t[0]-Math.cos(an+.4)*hl,t[1]-Math.sin(an+.4)*hl);g.closePath();g.fill()}
+ else if(st==='dot'){g.beginPath();g.arc(t[0],t[1],Math.max(lw*1.8,.7*k),0,7);g.fill()}
+ else if(st==='bar'){const b=an+Math.PI/4,r=hl*.45;g.lineWidth=lw*1.3;g.beginPath();g.moveTo(t[0]-Math.cos(b)*r,t[1]-Math.sin(b)*r);g.lineTo(t[0]+Math.cos(b)*r,t[1]+Math.sin(b)*r);g.stroke()}g.restore()}
+function loDimLL(it,ctx){if(it.pin&&it.lls&&it.lls.length>1)return[it.lls[0],it.lls[it.lls.length-1]];const P=loAbs(it);if(P.length<2)return null;const a=P[0],b=P[P.length-1],ma=loMapAt(a[0],a[1]),mb=loMapAt(b[0],b[1]);if(!ma||ma!==mb)return null;return[loSymLL(a[0],a[1],ma,ctx),loSymLL(b[0],b[1],ma,ctx)]}
+function loDimTxt(it,ctx){const q=loDimLL(it,ctx);if(!q)return'(지도 밖)';const m=L.latLng(q[0][0],q[0][1]).distanceTo(L.latLng(q[1][0],q[1][1]));return m>=1000?(m/1000).toFixed(2)+' km':m>=100?Math.round(m).toLocaleString()+' m':m.toFixed(1)+' m'}
+/* 상세도 연결선: 원래 지도의 범위 네모 모서리 → 상세도 칸 모서리 (놓인 방향에 따라 두 줄) */
+function loInsLinks(g,k,ctx){const R=ctx.insR||{};loMaps().forEach(d=>{const r=R[d.id];if(!r||d.hide||d.lnk===0)return;const [a1,b1,a2,b2]=r,D=[d.x*k,d.y*k,(d.x+d.w)*k,(d.y+d.h)*k],dx=(D[0]+D[2]-a1-a2)/2,dy=(D[1]+D[3]-b1-b2)/2;
+ const L2=Math.abs(dx)>=Math.abs(dy)?(dx>0?[[a2,b1,D[0],D[1]],[a2,b2,D[0],D[3]]]:[[a1,b1,D[2],D[1]],[a1,b2,D[2],D[3]]]):(dy>0?[[a1,b2,D[0],D[1]],[a2,b2,D[2],D[1]]]:[[a1,b1,D[0],D[3]],[a2,b1,D[2],D[3]]]);
+ g.save();g.strokeStyle=d.lc||'#dc2626';g.lineWidth=Math.max(.5,.3*k);g.setLineDash([1.6*k,1*k]);L2.forEach(([x1,y1,x2,y2])=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()});g.restore()})}
+/* 상세도 만들기: 지도 칸 안에 끈 네모 → 그 범위를 확대한 지도 칸(원래 지도 오른쪽 위 안쪽) */
+function loInsetMake(x,y,w,h){const src=loMapAt(x+w/2,y+h/2);if(!src||w<3||h<3){LO.tool=null;loRender();loSt('⧉ 상세도: 지도 칸 안에서 확대할 범위를 네모로 끌어 주세요.');return}
+ const ctx=loCtx(),c=loSymLL(x+w/2,y+h/2,src,ctx),vs=loView(src,ctx);let dw=Math.min(100,Math.max(40,src.w*.38)),dh=dw*h/w;if(dh>src.h*.6){dh=src.h*.6;dw=dh*w/h}
+ LO.undo.push(JSON.stringify(LO.doc));LO.redo=[];const it=loNew('map',loR(src.x+src.w-dw-3),loR(src.y+3),loR(dw),loR(dh));it.c=c;it.sc=Math.max(100,Math.round(w*vs.sc/dw/10)*10);it.src=src.id;it.lnk=1;it.lc='#dc2626';it.lw=.5;it.bd=.5;it.nm='상세도 '+(loMaps().filter(m=>m.src).length+1);
+ LO.doc.items.push(it);LO.sel=it.id;LO.ms.clear();LO.tool=null;LO.tab='it';loCommit(true);loSt('⧉ 상세도 칸을 만들었습니다(1:'+vpFmt(it.sc)+'). 끌어서 옮기고 크기를 바꾸세요. ✋로 범위를 옮기면 원래 지도의 빨간 네모도 따라갑니다.')}
+/* 선·다각형·치수선·지시선: 종이를 눌러 점 찍기 */
+function loPdClick(p,e){const t=LO.tool;let q=[loR(p.x),loR(p.y)];const P=LO.pd&&LO.pd.t===t?LO.pd.pts:null;
+ if(P&&P.length&&e.shiftKey){const a=P[P.length-1],dx=q[0]-a[0],dy=q[1]-a[1],an=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*(Math.PI/4),r=Math.hypot(dx,dy);q=[loR(a[0]+r*Math.cos(an)),loR(a[1]+r*Math.sin(an))]}
+ if(!P){LO.pd={t,pts:[q]};LO.mouse=null;loPdShow();loSt({line:'╱ 선: 누를 때마다 꺾는 점 · 두 번 누르기나 Enter로 끝 · Shift = 45° · Esc 취소',poly:'⬠ 다각형: 꼭짓점을 차례로 누르고 두 번 누르기나 Enter로 끝 · Esc 취소',dim:'↔ 치수선: 끝점을 누르세요 (지도 칸 안이면 땅 길이가 자동으로 들어감)',call:'💬 지시선: 이제 글자 상자를 놓을 자리를 누르세요'}[t]);return}
+ const la=P[P.length-1];if(Math.hypot(q[0]-la[0],q[1]-la[1])<.4)return;P.push(q);if((t==='dim'||t==='call')&&P.length>=2){loPdEnd();return}loPdShow()}
+function loPdEnd(cancel){const D=LO.pd;LO.pd=null;LO.mouse=null;loPdShow();if(cancel||!D){loSt(cancel?'그리기를 취소했습니다.':'');return}const t=D.t;
+ const P=D.pts.filter((q,i,a)=>!i||Math.hypot(q[0]-a[i-1][0],q[1]-a[i-1][1])>=.4),need=t==='poly'?3:2;if(P.length<need){loSt(`${LO_T[t][1]}: 점이 모자랍니다 (${need}개 이상).`);return}
+ loPush();let it;if(t==='call'){const [a,b]=P;it=loNew('call',loR(b[0]),loR(b[1]-5),45,10);it.ax=a[0];it.ay=a[1]}else{it=loNew(t,0,0,1,1);loSetAbs(it,P)}
+ const pv=loIt(LO.pdLast);if(pv&&pv.t===t)['sc','sw','dash','a0','a1','fill','fop','op','fs','fw','hd','lc','lw','bg','bc','bd','col','halo'].forEach(k=>{if(pv[k]!==undefined)it[k]=pv[k]});
+ LO.doc.items.push(it);const pn=loPinOn(it);LO.sel=it.id;LO.pdLast=it.id;LO.ms.clear();LO.tab='it';loCommit();
+ loSt(`${LO_T[t][0]} ${LO_T[t][1]}을(를) 그렸습니다${pn?' · 📌 지도 자리에 붙음(범위·축척이 바뀌어도 따라감)':''} · 이어서 더 그리거나 Esc로 끝`)}
+function loPdShow(){const ov=LO.el&&LO.el.querySelector('.lo-ov');if(!ov)return;let s=ov.querySelector('.lo-pdv');const D=LO.pd;if(!D){if(s)s.remove();return}
+ if(!s){s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','lo-pdv');ov.appendChild(s)}const k=LO.z,P=D.pts.concat(LO.mouse?[[LO.mouse.x,LO.mouse.y]]:[]);
+ s.innerHTML=`<polyline points="${P.map(([x,y])=>(x*k).toFixed(1)+','+(y*k).toFixed(1)).join(' ')}" fill="${D.t==='poly'?'rgba(37,99,235,.12)':'none'}" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="5 3"/>`+D.pts.map(([x,y])=>`<circle cx="${(x*k).toFixed(1)}" cy="${(y*k).toFixed(1)}" r="3.5" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>`).join('')}
+/* 눈금자(mm): 종이 위·왼쪽, 누르면 안내선 */
+function loRulers(){const pg=LO.el.querySelector('.lo-pg'),[pw,ph]=loPS(LO.doc),k=LO.z,dpr=Math.min(2,window.devicePixelRatio||1);
+ [['x',pw],['y',ph]].forEach(([ax,len])=>{const c=pg.querySelector('.lo-rl.'+ax);if(!c)return;const W=ax==='x'?len*k:16,H=ax==='x'?16:len*k;c.width=Math.max(1,Math.round(W*dpr));c.height=Math.max(1,Math.round(H*dpr));c.style.width=W+'px';c.style.height=H+'px';
+  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#f1f5f9';g.fillRect(0,0,W,H);g.strokeStyle='#64748b';g.fillStyle='#334155';g.font='9px sans-serif';g.lineWidth=1;
+  const st=k>=4?1:k>=1.6?2:5,lb=k>=3?10:k>=1.2?20:50;g.beginPath();for(let v=0;v<=len+.01;v+=st){const q=Math.round(v*k)+.5,l0=v%lb===0?10:v%(st*5)===0?6:3;if(ax==='x'){g.moveTo(q,16);g.lineTo(q,16-l0)}else{g.moveTo(16,q);g.lineTo(16-l0,q)}
+   if(v%lb===0&&v>0){if(ax==='x')g.fillText(String(v),q+2,9);else{g.save();g.translate(9,q-2);g.rotate(-Math.PI/2);g.fillText(String(v),0,0);g.restore()}}}g.stroke()})}
+/* 정렬·간격·크기·묶기 (여러 개 고른 것) */
+function loAlign(a){const S=loSelIts().filter(o=>!o.lock);if(S.length<2)return;loPush();const x1=Math.min(...S.map(o=>o.x)),y1=Math.min(...S.map(o=>o.y)),x2=Math.max(...S.map(o=>o.x+o.w)),y2=Math.max(...S.map(o=>o.y+o.h)),pr=loIt(LO.sel)||S[0];
+ S.forEach(o=>{if(a==='l')o.x=x1;else if(a==='r')o.x=x2-o.w;else if(a==='c')o.x=(x1+x2)/2-o.w/2;else if(a==='t')o.y=y1;else if(a==='b')o.y=y2-o.h;else if(a==='m')o.y=(y1+y2)/2-o.h/2;else if(a==='w'&&o!==pr)o.w=pr.w;else if(a==='h'&&o!==pr)o.h=pr.h;o.x=loR(o.x);o.y=loR(o.y)});
+ if(a==='dh'||a==='dv'){const h=a==='dh',T=S.slice().sort((p,q)=>h?p.x-q.x:p.y-q.y);if(T.length>2){const tot=T.reduce((s,o)=>s+(h?o.w:o.h),0),gap=((h?x2-x1:y2-y1)-tot)/(T.length-1);let c=h?x1:y1;T.forEach(o=>{if(h)o.x=loR(c);else o.y=loR(c);c+=(h?o.w:o.h)+gap})}}
+ const c=loCtx();S.forEach(o=>loPinSet(o,c));loCommit(S.some(o=>o.t==='map'&&(a==='w'||a==='h')))}
+function loGroup(on){const S=loSelIts();if(!S.length)return;loPush();const g=on&&S.length>1?'g'+loId():'';S.forEach(o=>{if(g)o.grp=g;else delete o.grp});loCommit();loSt(g?`🔗 ${S.length}개를 묶었습니다 (하나를 누르면 같이 골라지고 같이 움직임 · Ctrl+Shift+G 풀기)`:'🔓 묶음을 풀었습니다')}
+/* 🎨 삽도 스타일: 선 색·두께·모양·채움·글꼴·흰 테두리·화살촉 등 꾸밈만 이름 붙여 저장 → 고른 항목에 한 번에 입히기 */
+const LO_STY=['sc','sw','dash','fill','fop','op','col','fs','fw','halo','bg','bd','bc','lc','lw','lfs','a0','a1','hd','al','va','r','bar','hc','ics','lnk'];
+function loStyGet(it){const o={};LO_STY.forEach(k=>{if(it[k]!==undefined)o[k]=it[k]});return o}
+function loStyPut(it,p){const D=loNew(it.t,0,0,1,1);Object.keys(p||{}).forEach(k=>{if(LO_STY.includes(k)&&(k in D||k in it))it[k]=p[k]})}
+function loStyRow(){const S=loLS().sty||{},n=Object.keys(S);return `<div class="lo-ph" style="margin-top:8px">🎨 삽도 스타일</div>`+(n.length?`<div class="lo-f"><select data-lo-styS data-lo-bq>${n.map(x=>`<option value="${loEsc(x)}"${x===LO.styN?' selected':''}>${loEsc(x)} (${loEsc((LO_T[S[x].t]||['',''])[1])})</option>`).join('')}</select><button class="lo-b p" data-lo="sty-apply" title="고른 항목에 이 스타일 입히기">입히기</button><button class="lo-b" data-lo="sty-del" title="이 스타일 지우기">🗑</button></div>`:'')
+ +`<div class="lo-f"><button class="lo-b" data-lo="sty-save">💾 지금 모양을 스타일로 저장</button></div><div class="lo-n">선 색·두께·모양, 채움·투명도, 글꼴·크기·흰 테두리, 화살촉 같은 꾸밈만 저장합니다(자리·내용은 그대로). 이 기기에 남고, 📤 양식 파일에도 같이 들어가 직원과 나눠 씁니다.</div>`}
+function loStyAct(a){const o=loLS();o.sty=o.sty||{};const S=loSelIts(),sl=LO.el.querySelector('[data-lo-styS]'),nm=sl&&sl.value;
+ if(a==='sty-save'){const it=loIt(LO.sel);if(!it){loSt('스타일로 저장할 항목을 먼저 고르세요.');return}const n=LW().prompt('이 모양을 스타일로 저장합니다. 스타일 이름:',(LO_T[it.t]||['',''])[1]+' 스타일');if(!n)return;o.sty[n.trim()]={t:it.t,p:loStyGet(it),at:Date.now()};LO.styN=n.trim();loLSset(o);loRender();loSt(`🎨 스타일 '${n.trim()}' 저장`);return}
+ if(a==='sty-apply'){if(!nm||!o.sty[nm]||!S.length)return;loPush();S.forEach(it=>loStyPut(it,o.sty[nm].p));LO.styN=nm;loCommit(S.some(x=>x.t==='map'));loSt(`🎨 '${nm}' 스타일을 ${S.length}개에 입혔습니다`);return}
+ if(a==='sty-del'){if(!nm||!o.sty[nm]||!LW().confirm(`스타일 '${nm}'을(를) 지울까요?`))return;delete o.sty[nm];loLSset(o);loRender()}}
+/* 🗂 지도 칸마다 레이어 따로: 찍는 동안만 레이어 창(GW_LAY)의 켜고 끄기를 바꾸고 되돌림 */
+function loLayApply(it){const LA=window.GW_LAY;if(it.layM!=='own'||!it.lay||!LA)return null;const rs=[];
+ LA.forEach(r=>{if(!r.k||!r.set||!(r.k in it.lay))return;let on;try{on=!!r.on()}catch(_){return}const want=!!it.lay[r.k];if(on!==want){try{r.set(want);rs.push([r,on])}catch(_){}}});
+ return rs.length?()=>rs.reverse().forEach(([r,on])=>{try{r.set(on)}catch(_){}}):null}
+function loLayRows(){const LA=window.GW_LAY||[];return LA.filter(r=>{if(!r.k||!r.set)return false;try{const c=r.c?r.c():null;if(r.ok&&!r.ok())return false;return c==null||c>0}catch(_){return false}})}
+function loLaySnap(){const o={};loLayRows().forEach(r=>{try{o[r.k]=r.on()?1:0}catch(_){}});return o}
+/* SVG 저장: 캔버스 그리기 명령을 SVG로 옮겨 적는 붓 → 화면·PNG·SVG가 같은 loDraw 그림 (지도 칸은 그림으로 들어가고 글자·선·도형은 벡터) */
+class LoSvg{constructor(W,H,wmm,hmm){this.W=W;this.H=H;this.wmm=wmm;this.hmm=hmm;this.o=[];this.stk=[];this.defs=[];this.n=0;this.d='';this.m=[1,0,0,1,0,0];this.s={fs:'#000',ss:'#000',lw:1,lc:'butt',lj:'miter',font:'10px sans-serif',ta:'start',tb:'alphabetic',ga:1,dash:[],g:0};this.mc=document.createElement('canvas').getContext('2d');this.st=!1}
+ set fillStyle(v){this.s.fs=v}get fillStyle(){return this.s.fs}set strokeStyle(v){this.s.ss=v}get strokeStyle(){return this.s.ss}set lineWidth(v){this.s.lw=v}get lineWidth(){return this.s.lw}
+ set lineCap(v){this.s.lc=v}set lineJoin(v){this.s.lj=v}set font(v){this.s.font=v}get font(){return this.s.font}set textAlign(v){this.s.ta=v}set textBaseline(v){this.s.tb=v}set globalAlpha(v){this.s.ga=v}get globalAlpha(){return this.s.ga}
+ setLineDash(a){this.s.dash=(a||[]).slice()}
+ save(){this.stk.push({s:this.s,m:this.m.slice()});this.s=Object.assign({},this.s,{dash:this.s.dash.slice(),g:0})}
+ restore(){for(let i=0;i<this.s.g;i++)this.o.push('</g>');const t=this.stk.pop();if(t){this.s=t.s;this.m=t.m}}
+ mul(n){const [a,b,c,d,e,f]=this.m;this.m=[a*n[0]+c*n[1],b*n[0]+d*n[1],a*n[2]+c*n[3],b*n[2]+d*n[3],a*n[4]+c*n[5]+e,b*n[4]+d*n[5]+f]}
+ translate(x,y){this.mul([1,0,0,1,x,y])}rotate(r){const c=Math.cos(r),s=Math.sin(r);this.mul([c,s,-s,c,0,0])}scale(x,y){this.mul([x,0,0,y,0,0])}setTransform(a,b,c,d,e,f){this.m=[a,b,c,d,e,f]}
+ tp(x,y){const m=this.m;return[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]]}
+ beginPath(){this.d=''}moveTo(x,y){const [X,Y]=this.tp(x,y);this.d+=`M${X.toFixed(2)} ${Y.toFixed(2)}`}lineTo(x,y){if(!this.d){this.moveTo(x,y);return}const [X,Y]=this.tp(x,y);this.d+=`L${X.toFixed(2)} ${Y.toFixed(2)}`}closePath(){this.d+='Z'}
+ rect(x,y,w,h){this.moveTo(x,y);this.lineTo(x+w,y);this.lineTo(x+w,y+h);this.lineTo(x,y+h);this.closePath()}
+ arc(cx,cy,r,a0,a1,ccw){let sw=a1-a0;if(ccw)sw=-(((a0-a1)%(2*Math.PI))+2*Math.PI)%(2*Math.PI)||-2*Math.PI;if(Math.abs(sw)>2*Math.PI)sw=Math.sign(sw)*2*Math.PI;const n=Math.max(8,Math.ceil(Math.abs(sw)/(Math.PI/24)));
+  for(let i=0;i<=n;i++){const a=a0+sw*i/n,x=cx+r*Math.cos(a),y=cy+r*Math.sin(a);if(i===0&&(!this.d||/Z$/.test(this.d)))this.moveTo(x,y);else this.lineTo(x,y)}}
+ col(v){v=String(v||'#000');const m=v.match(/^rgba?\(([^)]+)\)$/);if(m){const p=m[1].split(',').map(x=>x.trim());return[`rgb(${p[0]},${p[1]},${p[2]})`,p[3]!=null?+p[3]:1]}return[v,1]}
+ dash(){const d=this.s.dash.filter(x=>x>0);return d.length?` stroke-dasharray="${d.map(x=>x.toFixed(2)).join(' ')}"`:''}
+ fill(rule){if(!this.d)return;const [c,a]=this.col(this.s.fs),op=a*this.s.ga;this.o.push(`<path d="${this.d}" fill="${c}"${op<1?` fill-opacity="${op.toFixed(3)}"`:''}${rule==='evenodd'?' fill-rule="evenodd"':''}/>`)}
+ stroke(){if(!this.d)return;const [c,a]=this.col(this.s.ss),op=a*this.s.ga,sc=Math.hypot(this.m[0],this.m[1])||1;this.o.push(`<path d="${this.d}" fill="none" stroke="${c}" stroke-width="${(this.s.lw*sc).toFixed(2)}" stroke-linecap="${this.s.lc}" stroke-linejoin="${this.s.lj}"${op<1?` stroke-opacity="${op.toFixed(3)}"`:''}${this.dash()}/>`)}
+ fillRect(x,y,w,h){const d0=this.d;this.beginPath();this.rect(x,y,w,h);this.fill();this.d=d0}strokeRect(x,y,w,h){const d0=this.d;this.beginPath();this.rect(x,y,w,h);this.stroke();this.d=d0}
+ clip(){const id='lc'+(++this.n);this.defs.push(`<clipPath id="${id}"><path d="${this.d||'M0 0'}"/></clipPath>`);this.o.push(`<g clip-path="url(#${id})">`);this.s.g++}
+ measureText(t){this.mc.font=this.s.font;return this.mc.measureText(t)}
+ fillText(t,x,y,mw){this.txt(t,x,y,mw,0)}strokeText(t,x,y,mw){this.txt(t,x,y,mw,1)}
+ txt(t,x,y,mw,st){t=String(t??'');if(!t)return;const f=this.s.font.match(/^(\S+)\s+([\d.]+)px\s+(.*)$/)||[0,'400','10','sans-serif'],an={center:'middle',right:'end',end:'end'}[this.s.ta]||'start',bl={middle:'central',top:'text-before-edge',hanging:'text-before-edge',bottom:'text-after-edge'}[this.s.tb]||'auto';
+  let ad='';if(mw){const w=this.measureText(t).width;if(w>mw)ad=` textLength="${mw.toFixed(2)}" lengthAdjust="spacingAndGlyphs"`}const m=this.m,[c,a]=this.col(st?this.s.ss:this.s.fs),op=a*this.s.ga;
+  const pa=st?`fill="none" stroke="${c}" stroke-width="${this.s.lw.toFixed(2)}" stroke-linejoin="round"${op<1?` stroke-opacity="${op.toFixed(3)}"`:''}`:`fill="${c}"${op<1?` fill-opacity="${op.toFixed(3)}"`:''}`;
+  this.o.push(`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" transform="matrix(${m.map(v=>+v.toFixed(5)).join(' ')})" font-family='${f[3].replace(/'/g,'')}' font-size="${f[2]}" font-weight="${f[1]==='normal'?400:f[1]}" text-anchor="${an}" dominant-baseline="${bl}" xml:space="preserve"${ad} ${pa}>${t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</text>`)}
+ drawImage(im,...a){let sx=0,sy=0,iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,sw=iw,sh=ih,dx,dy,dw,dh;if(a.length===2){[dx,dy]=a;dw=iw;dh=ih}else if(a.length===4){[dx,dy,dw,dh]=a}else{[sx,sy,sw,sh,dx,dy,dw,dh]=a}
+  if(!(sw>0&&sh>0&&dw>0&&dh>0))return;let href='';try{const c=document.createElement('canvas'),sc=Math.min(1,6000/Math.max(sw,sh));c.width=Math.max(1,Math.round(sw*sc));c.height=Math.max(1,Math.round(sh*sc));c.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,c.width,c.height);href=im instanceof HTMLCanvasElement&&c.width*c.height>150000?c.toDataURL('image/jpeg',.92):c.toDataURL('image/png')}catch(_){href=im.src||''}
+  if(!href)return;const m=this.m;this.o.push(`<image x="${dx.toFixed(2)}" y="${dy.toFixed(2)}" width="${dw.toFixed(2)}" height="${dh.toFixed(2)}" preserveAspectRatio="none" transform="matrix(${m.map(v=>+v.toFixed(5)).join(' ')})"${this.s.ga<1?` opacity="${this.s.ga}"`:''} href="${href}" xlink:href="${href}"/>`)}
+ toString(){const close=[];let n=this.s.g;this.stk.forEach(t=>n+=t.s.g);for(let i=0;i<n;i++)close.push('</g>');return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${this.wmm}mm" height="${this.hmm}mm" viewBox="0 0 ${this.W} ${this.H}"><defs>${this.defs.join('')}</defs>${this.o.join('')}${close.join('')}</svg>`}}
 /* ---- 그리기 (화면 미리보기와 출력이 같은 함수) ---- */
 function loWrap(g,t,mw){const out=[];String(t).split('\n').forEach(p=>{if(!p){out.push('');return}let cur='';for(const ch of p){if(g.measureText(cur+ch).width>mw&&cur){out.push(cur);cur=ch.trim()?ch:''}else cur+=ch}out.push(cur)});return out}
 function loImg(src){if(!src)return null;let im=LO.img.get(src);if(!im){im=new Image();im.onload=()=>loRender(true);im.src=src;LO.img.set(src,im)}return im.complete&&im.naturalWidth?im:null}
-function loDraw(g,k,ctx){const d=LO.doc,[pw,ph]=loPS(d);try{loSymSync(ctx)}catch(e){console.warn('조판 심볼 자리',e)}g.fillStyle='#fff';g.fillRect(0,0,pw*k,ph*k);
- for(const it of d.items){if(it.hide)continue;g.save();try{loDrawIt(g,it,k,ctx)}catch(e){console.warn('조판 그리기',it.t,e)}g.restore()}}
+function loDraw(g,k,ctx){const d=LO.doc,[pw,ph]=loPS(d);try{loSymSync(ctx);loPinSync(ctx)}catch(e){console.warn('조판 심볼 자리',e)}g.fillStyle='#fff';g.fillRect(0,0,pw*k,ph*k);
+ ctx.insR={};for(const it of d.items){if(it.hide)continue;g.save();try{if(+it.rot&&LO_ROT[it.t]){const cx=(it.x+it.w/2)*k,cy=(it.y+it.h/2)*k;g.translate(cx,cy);g.rotate(it.rot*Math.PI/180);g.translate(-cx,-cy)}loDrawIt(g,it,k,ctx)}catch(e){console.warn('조판 그리기',it.t,e)}g.restore()}
+ try{loInsLinks(g,k,ctx)}catch(e){console.warn('조판 상세도 연결선',e)}}
 function loBox(g,it,k,bd,col){if(!(bd>0))return;g.strokeStyle=col||'#334155';g.lineWidth=Math.max(.5,bd*k);g.strokeRect(it.x*k,it.y*k,it.w*k,it.h*k)}
 function loDrawIt(g,it,k,ctx){const X=it.x*k,Y=it.y*k,W=it.w*k,H=it.h*k,ink='#111827',mute='#475569',ac='#2563eb',S0=mp=>mp?(ctx.shots||LO.shot).get(loSK(mp,ctx)):null;
  if(it.t==='map'){const v=loView(it,ctx),S=S0(it);g.save();g.beginPath();g.rect(X,Y,W,H);g.clip();g.fillStyle='#eef2f7';g.fillRect(X,Y,W,H);
@@ -4594,17 +4718,33 @@ function loDrawIt(g,it,k,ctx){const X=it.x*k,Y=it.y*k,W=it.w*k,H=it.h*k,ink='#11
     const ring=()=>{g.beginPath();rg.forEach(r=>{r.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()})};
     const fa=BP_FADE[+A.fade]||0;if(fa){g.beginPath();g.rect(X,Y,W,H);rg.forEach(r=>{r.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()});g.fillStyle=`rgba(${BP_FC},${fa})`;g.fill('evenodd')}
     if(A.bnd!==0){ring();g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=1.1*k;g.stroke();g.setLineDash([2.4*k,1.4*k]);g.strokeStyle=BP_BND;g.lineWidth=.6*k;g.stroke();g.setLineDash([])}}
+   if(LO.bpk&&ctx.prev&&LO.bpk.map===it.id)loBkPaint(g,k,X,Y,W,H,crs,z,x0,y0,f);
+   loMaps().forEach(dm=>{if(dm.src!==it.id||dm.hide||dm===it)return;const e=loExt(dm,loView(dm,ctx)),q=(la,ln)=>{const p=crs.latLngToPoint(L.latLng(la,ln),z);return[X+(p.x-x0)*f,Y+(p.y-y0)*f]},[a1,b1]=q(e.n,e.w),[a2,b2]=q(e.s,e.e);
+    g.setLineDash([]);g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=Math.max(1.4,((+dm.lw||.5)+.4)*k);g.strokeRect(a1,b1,a2-a1,b2-b1);g.strokeStyle=dm.lc||'#dc2626';g.lineWidth=Math.max(.8,(+dm.lw||.5)*k);g.strokeRect(a1,b1,a2-a1,b2-b1);ctx.insR[dm.id]=[a1,b1,a2,b2]});
    if(ctx.prev&&loStale(it,ctx))(g.fillStyle='rgba(37,99,235,.85)',g.font=loFT(700,7,k),g.textAlign='right',g.textBaseline='bottom',g.fillText('⟳ 다시 그리는 중',X+W-2*k,Y+H-2*k))}
   else{g.fillStyle=mute;g.font=loFT(600,10,k);g.textAlign='center';g.textBaseline='middle';g.fillText(ctx.prev?'🗺 지도 그리는 중…':'지도 없음',X+W/2,Y+H/2)}
   if(it.sec!==0&&S&&S.secret){g.font=loFT(800,8,k);g.textAlign='left';g.textBaseline='middle';const t='대외비 (상수관로 포함)',tw=g.measureText(t).width+4*k;g.fillStyle='rgba(255,255,255,.92)';g.fillRect(X+3*k,Y+3*k,tw,6*k);g.fillStyle='#dc2626';g.fillText(t,X+5*k,Y+6*k)}
-  g.restore();loBox(g,it,k,it.bd);return}
+  g.restore();loBox(g,it,k,it.bd,it.src?it.lc:undefined);return}
  if(it.t==='text'){if(it.bg){g.fillStyle=it.bg;g.fillRect(X,Y,W,H)}let px=X+2*k;if(it.bar){g.fillStyle=ac;g.fillRect(X,Y,1.6*k,H);px=X+4.5*k}
   g.font=loFT(it.fw?800:500,+it.fs||10,k);g.fillStyle=it.col||ink;g.textBaseline='middle';const pad=2*k,mw=Math.max(5,X+W-pad-px),L0=loWrap(g,loTok(it.s,ctx),mw),lh=(+it.fs||10)*.3528*k*1.35,th=L0.length*lh;
   const y0=it.va==='t'?Y+pad+lh/2:it.va==='b'?Y+H-pad-th+lh/2:Y+(H-th)/2+lh/2;g.textAlign=it.al==='c'?'center':it.al==='r'?'right':'left';const tx=it.al==='c'?(px+X+W-pad)/2:it.al==='r'?X+W-pad:px;
-  g.save();g.beginPath();g.rect(X,Y,W,H);g.clip();L0.forEach((s,i)=>g.fillText(s,tx,y0+i*lh,mw));g.restore();loBox(g,it,k,it.bd);return}
+  g.save();g.beginPath();g.rect(X,Y,W,H);g.clip();L0.forEach((s,i)=>{if(it.halo){g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=Math.max(1,(+it.fs||10)*.3528*k*.32);g.strokeText(s,tx,y0+i*lh,mw)}g.fillText(s,tx,y0+i*lh,mw)});g.restore();loBox(g,it,k,it.bd);return}
  if(it.t==='img'){const im=loImg(it.src);if(im){let w=W,h=H;if(it.fit!=='f'){const r=Math.min(W/im.naturalWidth,H/im.naturalHeight);w=im.naturalWidth*r;h=im.naturalHeight*r}g.drawImage(im,X+(W-w)/2,Y+(H-h)/2,w,h)}
   else if(ctx.prev){g.fillStyle='#f8fafc';g.fillRect(X,Y,W,H);g.fillStyle=mute;g.font=loFT(500,8,k);g.textAlign='center';g.textBaseline='middle';g.fillText('🖼 속성에서 그림 고르기',X+W/2,Y+H/2,W)}loBox(g,it,k,it.bd);return}
- if(it.t==='rect'){const r=Math.min(W,H)/2,rr=Math.min(r,(+it.r||0)*k);g.beginPath();g.roundRect?g.roundRect(X,Y,W,H,rr):g.rect(X,Y,W,H);if(it.fill){g.fillStyle=it.fill;g.fill()}if(+it.sw>0){g.strokeStyle=it.sc||ink;g.lineWidth=Math.max(.5,it.sw*k);g.stroke()}return}
+ if(it.t==='rect'){const r=Math.min(W,H)/2,rr=Math.min(r,(+it.r||0)*k);g.beginPath();g.roundRect?g.roundRect(X,Y,W,H,rr):g.rect(X,Y,W,H);if(it.fill){g.save();g.globalAlpha=(it.fop??100)/100;g.fillStyle=it.fill;g.fill();g.restore()}if(+it.sw>0){g.strokeStyle=it.sc||ink;g.lineWidth=Math.max(.5,it.sw*k);loDash(g,it,k);g.stroke();g.setLineDash([])}return}
+ if(it.t==='line'||it.t==='poly'||it.t==='circ'){if(it.pin){const m=loIt(it.pin);if(m){g.beginPath();g.rect(m.x*k,m.y*k,m.w*k,m.h*k);g.clip()}}
+  const P=it.t==='circ'?Array.from({length:73},(_,i)=>{const a=i/72*Math.PI*2;return[X+W/2+W/2*Math.cos(a),Y+H/2+H/2*Math.sin(a)]}):loAbs(it).map(([x,y])=>[x*k,y*k]);if(P.length<2)return;g.globalAlpha=(it.op??100)/100;
+  g.beginPath();P.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));if(it.t!=='line'){g.closePath();if(it.fill){g.save();g.globalAlpha=(it.op??100)/100*(it.fop??20)/100;g.fillStyle=it.fill;g.fill();g.restore()}}
+  const lw=Math.max(.5,(+it.sw||0)*k);if(+it.sw>0){g.strokeStyle=it.sc||ink;g.lineWidth=lw;g.lineJoin='round';g.lineCap=it.dash==='o'?'round':'butt';loDash(g,it,k);g.stroke();g.setLineDash([])}
+  if(it.t==='line'){const n=P.length;if(it.a1)loHead(g,P[n-2],P[n-1],it.a1,lw,it.sc||ink,k);if(it.a0)loHead(g,P[1],P[0],it.a0,lw,it.sc||ink,k)}return}
+ if(it.t==='call'){const ax=it.ax*k,ay=it.ay*k,inB=ax>=X&&ax<=X+W&&ay>=Y&&ay<=Y+H;if(!inB){const dx=ax<X?X-ax:ax>X+W?ax-X-W:0,dy=ay<Y?Y-ay:ay>Y+H?ay-Y-H:0;let sx,sy;if(dx>=dy){sx=ax<X?X:X+W;sy=Y+H/2}else{sx=X+W/2;sy=ay<Y?Y:Y+H}
+   const lw=Math.max(.5,(+it.lw||.3)*k);g.strokeStyle=it.lc||ink;g.lineWidth=lw;g.beginPath();g.moveTo(sx,sy);g.lineTo(ax,ay);g.stroke();if(it.a1)loHead(g,[sx,sy],[ax,ay],it.a1,lw,it.lc||ink,k)}
+  if(it.bg){g.fillStyle=it.bg;g.fillRect(X,Y,W,H)}loDrawIt(g,Object.assign({},it,{t:'text',bar:0,bd:0,bg:''}),k,ctx);if(+it.bd>0)loBox(g,it,k,it.bd,it.bc);return}
+ if(it.t==='dim'){const P=loAbs(it);if(P.length<2)return;const a=[P[0][0]*k,P[0][1]*k],b=[P[P.length-1][0]*k,P[P.length-1][1]*k],an=Math.atan2(b[1]-a[1],b[0]-a[0]),nx=Math.sin(an),ny=-Math.cos(an),o=(+it.off||0)*k,A=[a[0]+nx*o,a[1]+ny*o],B=[b[0]+nx*o,b[1]+ny*o],lw=Math.max(.5,(+it.sw||.25)*k),col=it.sc||ink;
+  g.strokeStyle=g.fillStyle=col;g.lineWidth=lw;g.lineCap='butt';if(o){const ex=Math.sign(o)*1.2*k;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(A[0]+nx*ex,A[1]+ny*ex);g.moveTo(b[0],b[1]);g.lineTo(B[0]+nx*ex,B[1]+ny*ex);g.stroke()}
+  g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke();loHead(g,B,A,it.hd||'arw',lw,col,k);loHead(g,A,B,it.hd||'arw',lw,col,k);
+  const t=loTok(it.txt||'[@길이]',{tok:Object.assign({},ctx.tok,{'길이':loDimTxt(it,ctx)})}),fs=+it.fs||8;let ra=an;if(ra>Math.PI/2)ra-=Math.PI;if(ra<-Math.PI/2)ra+=Math.PI;
+  g.save();g.translate((A[0]+B[0])/2,(A[1]+B[1])/2);g.rotate(ra);g.font=loFT(it.fw?700:500,fs,k);g.textAlign='center';g.textBaseline='bottom';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=Math.max(1,fs*.3528*k*.32);g.strokeText(t,0,-.6*k);g.fillStyle=col;g.fillText(t,0,-.6*k);g.restore();return}
  if(it.t==='arrow'){const D={se:[0,0,1,1],e:[0,.5,1,.5],ne:[0,1,1,0],n:[.5,1,.5,0],nw:[1,1,0,0],w:[1,.5,0,.5],sw:[1,0,0,1],s:[.5,0,.5,1]}[it.dir]||[0,0,1,1],x1=X+D[0]*W,y1=Y+D[1]*H,x2=X+D[2]*W,y2=Y+D[3]*H,an=Math.atan2(y2-y1,x2-x1),lw=Math.max(.6,(+it.sw||.8)*k),hl=Math.max(lw*4,3*k);
   g.strokeStyle=g.fillStyle=it.col||'#dc2626';g.lineWidth=lw;g.lineCap='round';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2-Math.cos(an)*hl*.8,y2-Math.sin(an)*hl*.8);g.stroke();
   g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-Math.cos(an-.42)*hl,y2-Math.sin(an-.42)*hl);g.lineTo(x2-Math.cos(an+.42)*hl,y2-Math.sin(an+.42)*hl);g.closePath();g.fill();return}
@@ -4639,9 +4779,9 @@ function loDrawIt(g,it,k,ctx){const X=it.x*k,Y=it.y*k,W=it.w*k,H=it.h*k,ink='#11
   if(it.ttl){g.fillStyle='#1e3a8a';g.font=loFT(800,fs*1.1,k);g.textAlign='left';g.textBaseline='top';g.fillText(it.ttl,X+pd,top,W-2*pd);top+=u*1.8}
   const C=loIdxC();if(!C){g.fillStyle=mute;g.font=loFT(400,fs,k);g.textBaseline='top';g.fillText('소블록 경계(② 소블록)가 없습니다',X+pd,top,W-2*pd);return}
   const bw=W-2*pd,bh=Y+H-pd-top,cs=C.cos,sx=(C.e-C.w)*cs,sy=C.n-C.s,f=Math.min(bw/sx,bh/sy),ox=X+pd+(bw-sx*f)/2,oy=top+(bh-sy*f)/2,P=(x,y)=>[ox+(x-C.w)*cs*f,oy+(C.n-y)*f];
-  const tg=ctx.bo?ctx.bo.n:ctx.bn;g.lineJoin='round';C.b.forEach(o=>{g.beginPath();o.r.forEach(r=>{r.forEach((c,i)=>{const [x,y]=P(c[0],c[1]);i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath()});
-   g.fillStyle=o.n===tg?'#1e3a8a':'#f1f5f9';g.fill('evenodd');g.strokeStyle=o.n===tg?'#1e3a8a':'#94a3b8';g.lineWidth=Math.max(.4,.12*k);g.stroke()});
-  if(it.lbl){g.font=loFT(600,fs*.75,k);g.textAlign='center';g.textBaseline='middle';C.b.forEach(o=>{const [x,y]=P(o.c[0],o.c[1]);g.fillStyle=o.n===tg?'#fff':'#334155';g.fillText(o.n,x,y)})}
+  const tg=ctx.bo?ctx.bo.n:ctx.bn,tS=new Set(LO.bpk&&ctx.prev?LO.bpk.sel:ctx.bo&&ctx.bo.multi?ctx.bo.multi:[tg]);g.lineJoin='round';C.b.forEach(o=>{g.beginPath();o.r.forEach(r=>{r.forEach((c,i)=>{const [x,y]=P(c[0],c[1]);i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath()});
+   g.fillStyle=tS.has(o.n)?'#1e3a8a':'#f1f5f9';g.fill('evenodd');g.strokeStyle=tS.has(o.n)?'#1e3a8a':'#94a3b8';g.lineWidth=Math.max(.4,.12*k);g.stroke()});
+  if(it.lbl){g.font=loFT(600,fs*.75,k);g.textAlign='center';g.textBaseline='middle';C.b.forEach(o=>{const [x,y]=P(o.c[0],o.c[1]);g.fillStyle=tS.has(o.n)?'#fff':'#334155';g.fillText(o.n,x,y)})}
   if(v){const e=loExt(mp,v),[x1,y1]=P(e.w,e.n),[x2,y2]=P(e.e,e.s);g.strokeStyle='#dc2626';g.lineWidth=Math.max(.8,.45*k);
    if(Math.max(x2-x1,y2-y1)<3*k){g.beginPath();g.arc((x1+x2)/2,(y1+y2)/2,3.2*k,0,7);g.stroke()}else{g.fillStyle='rgba(220,38,38,.12)';g.fillRect(x1,y1,x2-x1,y2-y1);g.strokeRect(x1,y1,x2-x1,y2-y1)}}return}
  if(it.t==='tbl'){const R=loTblRows(it,ctx),fs=+it.fs||8;if(!R.length)return;const nc=Math.max(...R.map(r=>r.length)),rh=Math.min(H/R.length,fs*.3528*k*2.3),fw=nc>2?1.7:1,uw=W/(fw+nc-1);
@@ -4672,7 +4812,7 @@ function loOpen(pop){const m=G('map');if(loInPop()){try{LO.pop.focus()}catch(_){
  if(!LO.doc){const o=loLS();LO.doc=o.cur&&o.cur.items?loFix(o.cur):loDefDoc('std')}
  LO.c0=m.getCenter();LO.z0=m.getZoom();if(!LO.el)loBuild();LO.el.hidden=false;if(!(pop===1&&loPop()))document.documentElement.classList.add('lo-on');
  bpRepPrep().then(()=>loRender(true)).catch(()=>{});loZoomFit();loRender();loQueue(loMaps().map(x=>x.id));msg('📐 조판 모드: 왼쪽 도구로 항목을 넣고, 끌어서 배치하세요.')}
-function loClose(){if(!LO.el)return;if(loInPop()){const w=LO.pop;LO.popBack=1;try{document.body.appendChild(document.adoptNode(LO.el))}catch(_){}LO.pop=null;try{w.close()}catch(_){}LO.popBack=0;loPopBtn()}LO.el.hidden=true;document.documentElement.classList.remove('lo-on');LO.q.clear();LO.shot.clear();LO.stop=true;loSaveCur();const m=G('map');if(m&&LO.c0)m.setView(LO.c0,LO.z0,{animate:false})}
+function loClose(){if(!LO.el)return;if(LO.bpk)try{loBkDone()}catch(_){}if(loInPop()){const w=LO.pop;LO.popBack=1;try{document.body.appendChild(document.adoptNode(LO.el))}catch(_){}LO.pop=null;try{w.close()}catch(_){}LO.popBack=0;loPopBtn()}LO.el.hidden=true;document.documentElement.classList.remove('lo-on');LO.q.clear();LO.shot.clear();LO.stop=true;loSaveCur();const m=G('map');if(m&&LO.c0)m.setView(LO.c0,LO.z0,{animate:false})}
 function loZoomFit(){const a=LO.el.querySelector('.lo-cv');const [pw,ph]=loPS(LO.doc);LO.z=Math.max(.5,Math.min((a.clientWidth-48)/pw,(a.clientHeight-48)/ph))}
 function loBuild(){const W=document.createElement('div');W.id='loW';W.className='np';W.hidden=true;W.setAttribute('role','dialog');W.setAttribute('aria-label','조판 모드');
  const st=document.createElement('style');st.textContent=`
@@ -4689,13 +4829,21 @@ function loBuild(){const W=document.createElement('div');W.id='loW';W.className=
 #loW .lo-tl{border:1px solid #cbd5e1;background:#fff;border-radius:6px;text-align:center;padding:4px 0;font-size:11px;line-height:1.25;cursor:pointer}#loW .lo-tl i{display:block;font-style:normal;font-size:17px}
 #loW .lo-tl.on{border-color:#2563eb;background:#dbeafe}
 #loW .lo-sy{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:0 10px}#loW .lo-sy .lo-b{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;margin:0;font-size:10.5px;line-height:1.15;min-width:0}#loW .lo-sy img{width:22px;height:22px;object-fit:contain}#loW .lo-sy span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#loW .lo-sy .lo-b.on{border-color:#2563eb;background:#dbeafe;font-weight:700}
-#loW .lo-cv{flex:1;overflow:auto;position:relative;background:#9ca3af}
-#loW .lo-pg{position:relative;margin:24px auto;box-shadow:0 4px 18px #0005;background:#fff}#loW .lo-pg canvas{position:absolute;left:0;top:0}
-#loW .lo-ov{position:absolute;inset:0;cursor:default}#loW .lo-ov.mk{cursor:crosshair}
+#loW .lo-cv{flex:1;overflow:auto;position:relative;background:#9ca3af;padding:0 24px}
+#loW .lo-pg{position:relative;margin:30px auto 24px;box-shadow:0 4px 18px #0005;background:#fff}#loW .lo-pg canvas{position:absolute;left:0;top:0}
+#loW .lo-ov{position:absolute;inset:0;cursor:default}#loW .lo-ov.mk{cursor:crosshair}#loW .lo-ov.bk .lo-bx.bkm{cursor:pointer;outline:2px solid #2563eb}
+#loW .lo-chip{display:inline-flex;gap:3px;align-items:center;background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;border-radius:10px;padding:1px 8px;margin:2px;font-size:12px;cursor:pointer}#loW .lo-chip:hover{background:#fee2e2;border-color:#fca5a5;color:#991b1b}#loW .lo-bkc{padding:3px 8px;min-height:24px}
 #loW .lo-bx{position:absolute;border:1px dashed rgba(100,116,139,.55)}#loW .lo-bx.lk{border-color:transparent}
 #loW .lo-bx.sel{border:1.5px solid #2563eb;cursor:move}#loW .lo-bx.sel.pn{cursor:grab;border-color:#f59e0b}
 #loW .lo-h{position:absolute;width:9px;height:9px;background:#fff;border:1.5px solid #2563eb;margin:-5px 0 0 -5px}
 #loW .lo-gd{position:absolute;background:#ef4444;pointer-events:none}
+#loW .lo-bx.sel2{border:1.5px dashed #2563eb;background:rgba(37,99,235,.06)}#loW .lo-bx.pt{border-color:rgba(100,116,139,.25)}
+#loW .lo-v{position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #dc2626;margin:-7px 0 0 -7px;cursor:crosshair;z-index:3}
+#loW .lo-band{position:absolute;border:1px dashed #2563eb;background:rgba(37,99,235,.08);pointer-events:none}
+#loW .lo-gl{position:absolute;z-index:2}#loW .lo-gl.x{top:0;height:100%;width:7px;margin-left:-3px;cursor:ew-resize;background:linear-gradient(90deg,transparent 3px,#06b6d4 3px,#06b6d4 4px,transparent 4px)}#loW .lo-gl.y{left:0;width:100%;height:7px;margin-top:-3px;cursor:ns-resize;background:linear-gradient(180deg,transparent 3px,#06b6d4 3px,#06b6d4 4px,transparent 4px)}
+#loW .lo-rl{position:absolute;cursor:copy;box-shadow:0 0 0 1px #cbd5e1}#loW .lo-rl.x{left:0;top:-18px}#loW .lo-rl.y{top:0;left:-18px}
+#loW .lo-pdv{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#loW .lo-ab{display:flex;flex-wrap:wrap;gap:3px}#loW .lo-ab .lo-b{padding:3px 7px}
 #loW .lo-side{width:316px;flex:none;background:#fff;border-left:1px solid #cbd5e1;display:flex;flex-direction:column;min-height:0}
 #loW .lo-ph{background:#f3f4f6;border-bottom:2px solid #2563eb;padding:6px 10px;font-weight:700;display:flex;align-items:center;gap:6px}
 #loW .lo-list{max-height:34%;overflow:auto;flex:none}#loW .lo-li{display:flex;align-items:center;gap:4px;padding:3px 8px;border-bottom:1px solid #f1f5f9;font-size:12px;cursor:pointer}
@@ -4709,42 +4857,59 @@ function loBuild(){const W=document.createElement('div');W.id='loW';W.className=
 #loW .lo-bl{max-height:220px;overflow:auto;border:1px solid #e2e8f0;margin:3px 10px;border-radius:4px}#loW .lo-bl label{display:flex;gap:5px;align-items:center;padding:1px 6px;font-size:12px}
 #loW .lo-at{flex:none;background:#1f2937;color:#fff;display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:12px}#loW .lo-at[hidden]{display:none}#loW .lo-at select{max-width:180px}
 `;document.head.appendChild(st);
- const tl=Object.entries(LO_T).map(([k,[i,n]])=>`<div class="lo-tl" data-lo-tool="${k}" title="${n} 넣기: 누르고 종이에 끌어 크기를 정하세요(그냥 누르면 기본 크기)"><i>${i}</i>${n}</div>`).join('');
+ const TT={line:'누를 때마다 꺾는 점, 두 번 누르기나 Enter로 끝 (Shift 45°)',poly:'꼭짓점을 차례로 누르고 두 번 누르기나 Enter로 끝',dim:'두 끝점을 누르면 땅 길이(m)가 자동으로 붙음',call:'가리킬 곳 → 글자 상자 자리 순서로 누름',inset:'지도 칸 안에서 확대할 범위를 네모로 끌면 확대 지도 칸 + 연결선'},
+  tl=Object.entries(Object.assign({},LO_T,LO_X)).map(([k,[i,n]])=>`<div class="lo-tl" data-lo-tool="${k}" title="${n} ${TT[k]?': '+TT[k]:'넣기: 누르고 종이에 끌어 크기를 정하세요(그냥 누르면 기본 크기)'}"><i>${i}</i>${n}</div>`).join('');
  W.innerHTML=`<div class="lo-hd"><b>📐 조판 모드</b><span class="lo-tag" data-lo-tag></span><span style="flex:1"></span><span style="font-size:12px" data-lo-nm></span><span style="font-size:12px;opacity:.85">만든이: 구병순</span><button class="lo-b" data-lo="pop">⧉ 새 창</button><button class="lo-b" data-lo="x">✕ 지도로 돌아가기</button></div>
 <div class="lo-tb"><button class="lo-b" data-lo="new">📄 새 조판</button><button class="lo-b" data-lo="tsave">💾 양식 저장</button><button class="lo-b" data-lo="fexp" title="양식 파일(.json)로 내보내 직원에게 보내기">📤 양식 파일</button><button class="lo-b" data-lo="fimp" title="직원에게 받은 양식 파일(.json) 열기">📥 양식 열기</button><span class="lo-sep"></span>
 <button class="lo-b" data-lo="undo" title="되돌리기 (Ctrl+Z)">↶</button><button class="lo-b" data-lo="redo" title="다시 하기 (Ctrl+Y)">↷</button><span class="lo-sep"></span>
 <button class="lo-b" data-lo="grid" title="격자 보기">▦ 격자</button><button class="lo-b" data-lo="snap" title="격자·다른 항목 가장자리에 붙이기">🧲 자석</button><button class="lo-b" data-lo="pan" title="지도 칸 안에서 끌면 지도만 움직이고, 휠로 축척을 바꿉니다">✋ 지도 칸 안 끌기·확대</button><button class="lo-b" data-lo="rd" title="켜진 레이어·자료가 바뀌었으면 지도 칸을 다시 찍습니다">🔄 지도 다시 그리기</button><span class="lo-sep"></span>
 <button class="lo-b" data-lo="zo">－</button><button class="lo-b" data-lo="zf">⤢ 종이 맞춤</button><button class="lo-b" data-lo="zi">＋</button><span data-lo-st></span>
-<select data-lo-rng title="아틀라스가 켜져 있을 때 출력 범위"><option value="all">전체 장</option><option value="cur">이 장만</option></select><button class="lo-b p" data-lo="pdf">🖨 PDF</button><button class="lo-b" data-lo="png">🖼 PNG</button><button class="lo-b" data-lo="hwpx">📝 한글</button><button class="lo-b" data-lo="stop" hidden>⏹ 멈춤</button></div>
-<div class="lo-wr"><div class="lo-tools">${tl}</div><div class="lo-cv"><div class="lo-pg"><canvas></canvas><div class="lo-ov"></div></div></div>
+<button class="lo-b" data-lo="bk" title="종이 지도 칸에서 소블록을 눌러 고르고, 고른 블록만 출력합니다(고른 블록 밖은 흐리게)">🧩 소블록 골라 출력</button><select data-lo-rng title="아틀라스가 켜져 있을 때 출력 범위"><option value="all">전체 장</option><option value="cur">이 장만</option></select><button class="lo-b p" data-lo="pdf">🖨 PDF</button><button class="lo-b" data-lo="png">🖼 PNG</button><button class="lo-b" data-lo="svg" title="SVG: 글자·선·도형은 벡터(확대해도 선명), 지도 칸은 그림 · 일러스트레이터·인크스케이프·한글에서 열기">✒ SVG</button><button class="lo-b" data-lo="hwpx">📝 한글</button><button class="lo-b" data-lo="stop" hidden>⏹ 멈춤</button></div>
+<div class="lo-wr"><div class="lo-tools">${tl}</div><div class="lo-cv"><div class="lo-pg"><canvas></canvas><canvas class="lo-rl x" title="누르면 세로 안내선"></canvas><canvas class="lo-rl y" title="누르면 가로 안내선"></canvas><div class="lo-ov"></div></div></div>
 <div class="lo-side"><div class="lo-ph">항목 목록 <span style="font-weight:400;font-size:11px;color:#64748b">(위가 앞)</span></div><div class="lo-list"></div>
-<div class="lo-tabs"><button data-lo-tab="doc">조판</button><button data-lo-tab="it" class="on">항목 속성</button><button data-lo-tab="at">📚 아틀라스</button></div><div class="lo-pr"></div></div></div>
-<div class="lo-at" hidden><b>📚 아틀라스</b><button class="lo-b" data-lo="ap">◀</button><select data-lo-asel></select><button class="lo-b" data-lo="an">▶</button><span data-lo-an></span><span style="opacity:.75">· 같은 양식으로 소블록마다 한 장씩 · [@소블록] 글자가 장마다 바뀜</span></div>
+<div class="lo-tabs"><button data-lo-tab="doc">조판</button><button data-lo-tab="it" class="on">항목 속성</button><button data-lo-tab="bk">🧩 소블록</button><button data-lo-tab="at">📚 아틀라스</button></div><div class="lo-pr"></div></div></div>
+<div class="lo-at" hidden><b>📚 아틀라스</b><button class="lo-b" data-lo="ap">◀</button><select data-lo-asel></select><button class="lo-b" data-lo="an">▶</button><span data-lo-an></span><button class="lo-b" data-lo="bk">🧩 다시 고르기</button><span style="opacity:.75">· 같은 양식으로 소블록마다 한 장씩 · [@소블록] 글자가 장마다 바뀜</span></div>
 <input type="file" accept=".json,application/json" data-lo-fi hidden><input type="file" accept="image/*" data-lo-ii hidden>`;
  document.body.appendChild(W);LO.el=W;LO.tab='it';
  const ov=W.querySelector('.lo-ov'),pg=W.querySelector('.lo-pg');
- W.addEventListener('click',e=>{const t=e.target.closest('[data-lo-tool]');if(t){LO.tool=LO.tool===t.dataset.loTool?null:t.dataset.loTool;if(LO.tool==='sym'){LO.sel=null;LO.tab='it'}loRender(LO.tool!=='sym');loSt(LO.tool==='sym'?'◈ 심볼: 오른쪽에서 심볼을 고르고 종이를 누를 때마다 하나씩 놓입니다. 지도 칸 안이면 그 땅 자리에 붙습니다 (Esc 끝)':LO.tool?`${LO_T[LO.tool][1]}: 종이에서 끌어 자리를 정하세요 (Esc 취소)`:'');return}
+ pg.querySelectorAll('.lo-rl').forEach(c=>c.addEventListener('pointerdown',e=>{const r=c.getBoundingClientRect(),ax=c.classList.contains('x')?'x':'y',v=loR(ax==='x'?(e.clientX-r.left)/LO.z:(e.clientY-r.top)/LO.z);loPush();(LO.doc.gd=LO.doc.gd||[]).push({ax,v});loCommit();loSt(`📏 ${ax==='x'?'세로':'가로'} 안내선 ${v}mm · 끌어서 옮기고, 종이 밖으로 끌면 지웁니다 · 자석이 안내선에 붙습니다 (출력에는 안 나옴)`)}));
+ W.addEventListener('click',e=>{const t=e.target.closest('[data-lo-tool]');if(t){LO.tool=LO.tool===t.dataset.loTool?null:t.dataset.loTool;if(LO.tool==='sym'){LO.sel=null;LO.tab='it'}if(LO.pd)loPdEnd(true);LO.ms.clear();loRender(LO.tool!=='sym');loSt(LO.tool==='sym'?'◈ 심볼: 오른쪽에서 심볼을 고르고 종이를 누를 때마다 하나씩 놓입니다. 지도 칸 안이면 그 땅 자리에 붙습니다 (Esc 끝)':LO.tool==='inset'?'⧉ 상세도: 지도 칸 안에서 확대할 범위를 네모로 끄세요 (Esc 취소)':LO.tool&&LO_CLK[LO.tool]?`${LO_T[LO.tool][0]} ${LO_T[LO.tool][1]}: 종이를 눌러 점을 찍으세요 (Esc 끝)`:LO.tool?`${LO_T[LO.tool][1]}: 종이에서 끌어 자리를 정하세요 (Esc 취소)`:'');return}
   const sy=e.target.closest('[data-lo-sym]');if(sy){LO.symK=sy.dataset.loSym;const it=loIt(LO.sel);if(LO.tool!=='sym'&&it&&it.t==='sym'){loPush();const o=it.nm;it.ik=LO.symK;if(/^.+ \d+$/.test(o||''))it.nm=loSymName(it.ik)+' '+o.split(' ').pop();loCommit()}else loRender();return}
-  const rt=e.target.closest('[data-lo-rot]');if(rt){const it=loIt(LO.sel);if(it&&it.t==='sym'){loPush();it.rot=(((+it.rot||0)+(+rt.dataset.loRot))%360+360)%360;loCommit()}return}
-  const tb=e.target.closest('[data-lo-tab]');if(tb){LO.tab=tb.dataset.loTab;loRender();return}
+  const rt=e.target.closest('[data-lo-rot]');if(rt){const it=loIt(LO.sel);if(it&&(it.t==='sym'||LO_ROT[it.t])){loPush();it.rot=(((+it.rot||0)+(+rt.dataset.loRot))%360+360)%360;loCommit()}return}
+  const tb=e.target.closest('[data-lo-tab]');if(tb){const nt=tb.dataset.loTab;if(nt==='bk'){if(!LO.bpk)loBkStart();return}LO.tab=nt;loRender();return}
+  const ck=e.target.closest('[data-bk]');if(ck){loBkToggle(ck.dataset.bk);return}
   const b=e.target.closest('[data-lo]');if(b){loAct(b.dataset.lo,b);return}
   const li=e.target.closest('.lo-li');if(li){const id=li.dataset.id,a=e.target.closest('[data-la]');const it=loIt(id);if(!it)return;
    if(a){loPush();const k=a.dataset.la,I=LO.doc.items,i=I.indexOf(it);if(k==='h')it.hide=it.hide?0:1;else if(k==='l')it.lock=it.lock?0:1;else if(k==='u'&&i<I.length-1){I.splice(i,1);I.splice(i+1,0,it)}else if(k==='d'&&i>0){I.splice(i,1);I.splice(i-1,0,it)}loCommit();return}
-   LO.sel=id;LO.tab='it';loRender();return}
+   if(e.shiftKey){if(!LO.ms.size&&LO.sel)LO.ms.add(LO.sel);LO.ms.has(id)?LO.ms.delete(id):LO.ms.add(id)}else LO.ms.clear();LO.sel=id;LO.tab='it';loRender();return}
   const tk=e.target.closest('code[data-tk]');if(tk){const ta=LO.el.querySelector('[data-p="s"]');if(ta){const p=ta.selectionStart??ta.value.length;ta.value=ta.value.slice(0,p)+tk.dataset.tk+ta.value.slice(p);ta.dispatchEvent(new Event('change',{bubbles:true}))}}});
  W.querySelector('.lo-pr').addEventListener('change',loPropChg);
  W.querySelector('[data-lo-asel]').addEventListener('change',e=>{LO.doc.atlas.cur=+e.target.value;loRender();loQueue([LO.doc.atlas.map])});
- W.querySelector('[data-lo-fi]').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text()),d=o.doc||o;if(!d||!Array.isArray(d.items))throw new Error('조판 양식 파일이 아닙니다');loPush();LO.doc=loFix(d);LO.sel=null;LO.shot.clear();loZoomFit();loCommit(true);loSt('📥 양식을 열었습니다: '+(d.name||f.name))}catch(err){LW().alert('양식 파일을 읽지 못했습니다: '+(err.message||err))}});
+ W.querySelector('[data-lo-fi]').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text()),d=o.doc||o;if(!d||!Array.isArray(d.items))throw new Error('조판 양식 파일이 아닙니다');if(o.sty&&typeof o.sty==='object'){const L0=loLS();L0.sty=Object.assign(L0.sty||{},o.sty);loLSset(L0)}loPush();LO.doc=loFix(d);LO.sel=null;LO.shot.clear();loZoomFit();loCommit(true);loSt('📥 양식을 열었습니다: '+(d.name||f.name))}catch(err){LW().alert('양식 파일을 읽지 못했습니다: '+(err.message||err))}});
  W.querySelector('[data-lo-ii]').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const it=loIt(LO.sel);if(!f||!it||it.t!=='img')return;try{loPush();it.src=await loImgData(f);if(!it.nm||/^그림 \d+$/.test(it.nm))it.nm=f.name.replace(/\.[^.]+$/,'').slice(0,20);loCommit()}catch(err){LW().alert('그림을 읽지 못했습니다')}});
  /* 종이에서 고르기·옮기기·크기·새 항목 끌기·지도 칸 안 끌기 */
  const pt=e=>{const r=pg.getBoundingClientRect();return{x:(e.clientX-r.left)/LO.z,y:(e.clientY-r.top)/LO.z}};
  ov.addEventListener('pointerdown',e=>{if(e.button!==0)return;const p=pt(e);const h=e.target.closest('[data-h]'),bx=e.target.closest('.lo-bx');
-  if(LO.tool){LO.drag={m:'new',p0:p,p,t:LO.tool}}
+  if(LO.bpk&&!LO.tool&&!h&&bx&&bx.dataset.id===LO.bpk.map){const it=loIt(bx.dataset.id),v=loView(it,loCtx());LO.drag={m:'pan',p0:p,c0:v.c.slice(),id:it.id,at:false,bk:1}}
+  else if(LO.tool&&LO_CLK[LO.tool]){loPdClick(p,e);return}
+  else if(LO.tool){LO.drag={m:'new',p0:p,p,t:LO.tool}}
+  else if(e.target.closest('[data-gl]')){LO.drag={m:'gd',i:+e.target.closest('[data-gl]').dataset.gl,p0:p}}
+  else if(e.target.closest('[data-v]')){const it=loIt(LO.sel);if(!it||it.lock)return;LO.drag={m:'vx',v:e.target.closest('[data-v]').dataset.v,id:it.id,p0:p}}
   else if(h){const it=loIt(LO.sel);if(!it||it.lock)return;LO.drag={m:'rs',h:h.dataset.h,o:{x:it.x,y:it.y,w:it.w,h:it.h},p0:p,id:it.id}}
-  else if(bx){const it=loIt(bx.dataset.id);LO.sel=it.id;if(LO.pan&&it.t==='map'){const v=loView(it,loCtx());LO.drag={m:'pan',p0:p,c0:v.c.slice(),id:it.id,at:!!(LO.doc.atlas.on&&LO.doc.atlas.map===it.id)}}else if(!it.lock)LO.drag={m:'mv',o:{x:it.x,y:it.y},p0:p,id:it.id}}
-  else{LO.sel=null}
+  else if(bx){const it=loIt(bx.dataset.id);
+   if(e.shiftKey){if(!LO.ms.size&&LO.sel)LO.ms.add(LO.sel);if(LO.ms.has(it.id)){LO.ms.delete(it.id);if(LO.sel===it.id)LO.sel=[...LO.ms][0]||null}else{LO.ms.add(it.id);LO.sel=it.id}if(LO.ms.size<2)LO.ms.clear();LO.tab='it';loRender();return}
+   if(!LO.ms.has(it.id)){LO.ms.clear();if(it.grp)LO.doc.items.forEach(o=>{if(o.grp===it.grp&&!o.hide)LO.ms.add(o.id)});if(LO.ms.size<2)LO.ms.clear()}LO.sel=it.id;
+   if(LO.pan&&it.t==='map'&&!LO.ms.size){const v=loView(it,loCtx());LO.drag={m:'pan',p0:p,c0:v.c.slice(),id:it.id,at:!!(LO.doc.atlas.on&&LO.doc.atlas.map===it.id)}}
+   else if(LO.ms.size>1){const M=loSelIts().filter(o=>!o.lock);LO.drag={m:'mvm',p0:p,id:it.id,ids:M.map(o=>o.id),o:M.map(o=>({id:o.id,x:o.x,y:o.y,ax:o.ax,ay:o.ay}))}}
+   else if(!it.lock)LO.drag={m:'mv',o:{x:it.x,y:it.y},p0:p,id:it.id}}
+  else{LO.drag={m:'band',p0:p,p,sh:e.shiftKey};if(!e.shiftKey){LO.sel=null;LO.ms.clear()}}
   if(LO.drag){LO.drag.pre=JSON.stringify(LO.doc);try{ov.setPointerCapture(e.pointerId)}catch(_){}}loRender()});
- ov.addEventListener('pointermove',e=>{const D=LO.drag;if(!D)return;const p=pt(e);D.p=p;D.mv=D.mv||Math.hypot(p.x-D.p0.x,p.y-D.p0.y)>.4;if(!D.mv)return;const it=loIt(D.id);LO.guides=[];
+ ov.addEventListener('pointermove',e=>{if(!LO.drag&&LO.pd){LO.mouse=pt(e);loPdShow();return}const D=LO.drag;if(!D)return;const p=pt(e);D.p=p;D.mv=D.mv||Math.hypot(p.x-D.p0.x,p.y-D.p0.y)>.4;if(!D.mv)return;const it=loIt(D.id);LO.guides=[];
+  if(D.m==='band'){loRender(true);return}
+  if(D.m==='gd'){const g0=LO.doc.gd&&LO.doc.gd[D.i];if(g0)g0.v=loR(g0.ax==='x'?p.x:p.y);loRender(true);return}
+  if(D.m==='vx'){if(D.v==='a'){it.ax=loR(p.x);it.ay=loR(p.y)}else{const P=loAbs(it),j=+D.v;let q=[p.x,p.y];if(e.shiftKey&&P.length>1){const r0=P[j>0?j-1:1],dx=q[0]-r0[0],dy=q[1]-r0[1],an=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*(Math.PI/4),r=Math.hypot(dx,dy);q=[r0[0]+r*Math.cos(an),r0[1]+r*Math.sin(an)]}P[j]=q;loSetAbs(it,P)}loRender(true);return}
+  if(D.m==='mvm'){let dx=p.x-D.p0.x,dy=p.y-D.p0.y;const o0=D.o.find(o=>o.id===D.id)||D.o[0],pi=o0&&loIt(o0.id);if(pi&&!e.altKey&&LO.doc.snap){dx=loSnap(o0.x+dx,pi.w,'x',D.ids)-o0.x;dy=loSnap(o0.y+dy,pi.h,'y',D.ids)-o0.y}
+   D.o.forEach(o=>{const q=loIt(o.id);if(!q)return;q.x=loR(o.x+dx);q.y=loR(o.y+dy);if(q.t==='call'&&!q.pin&&o.ax!=null){q.ax=loR(o.ax+dx);q.ay=loR(o.ay+dy)}});loRender(true);return}
   if(D.m==='mv'){let x=D.o.x+p.x-D.p0.x,y=D.o.y+p.y-D.p0.y;if(!e.altKey&&LO.doc.snap){x=loSnap(x,it.w,'x',it.id);y=loSnap(y,it.h,'y',it.id)}it.x=Math.round(x*10)/10;it.y=Math.round(y*10)/10}
   else if(D.m==='rs'){const o=D.o,dx=p.x-D.p0.x,dy=p.y-D.p0.y,hh=D.h;let x1=o.x,y1=o.y,x2=o.x+o.w,y2=o.y+o.h;if(/w/.test(hh))x1+=dx;if(/e/.test(hh))x2+=dx;if(/n/.test(hh))y1+=dy;if(/s/.test(hh))y2+=dy;
    if(e.shiftKey&&hh.length===2){const r=o.w/o.h;if(Math.abs(x2-x1)/r>Math.abs(y2-y1)){const nh=Math.abs(x2-x1)/r;if(/n/.test(hh))y1=y2-nh;else y2=y1+nh}else{const nw=Math.abs(y2-y1)*r;if(/w/.test(hh))x1=x2-nw;else x2=x1+nw}}
@@ -4754,30 +4919,37 @@ function loBuild(){const W=document.createElement('div');W.id='loW';W.className=
    if(D.at){loSt('📚 아틀라스 지도는 장마다 소블록 가운데로 맞춰집니다. 축척은 휠로 바꿀 수 있습니다.');return}it.c=[c.lat,c.lng]}
   loRender(true)});
  const up=()=>{const D=LO.drag;if(!D)return;LO.drag=null;LO.guides=[];
-  if(D.m==='new'){const t=D.t,a=D.p0,b=D.p||a;let x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y);
-   if(w<4&&h<4){const S={map:[150,100],img:[40,30],text:[80,12],leg:[70,80],scale:[70,9],north:[16,16],tbl:[150,40],idx:[70,55],rect:[60,40],arrow:[30,20],sym:[LO.symSz||7,LO.symSz||7]}[t];w=S[0];h=S[1];if(t==='sym'){x=a.x-w/2;y=a.y-h/2}}
+  if(D.m==='band'){const a=D.p0,b=D.p||a,x1=Math.min(a.x,b.x),x2=Math.max(a.x,b.x),y1=Math.min(a.y,b.y),y2=Math.max(a.y,b.y);if(x2-x1>1||y2-y1>1){if(D.sh&&LO.sel)LO.ms.add(LO.sel);LO.doc.items.forEach(o=>{if(!o.hide&&o.x<x2&&o.x+o.w>x1&&o.y<y2&&o.y+o.h>y1)LO.ms.add(o.id)});LO.sel=[...LO.ms][0]||null;if(LO.ms.size<2)LO.ms.clear();LO.tab='it';if(LO.sel)loSt(LO.ms.size>1?`☑ ${LO.ms.size}개를 골랐습니다 · 오른쪽에서 정렬·간격·묶기·스타일`:'')}loRender();return}
+  if(D.m==='gd'){const g0=LO.doc.gd&&LO.doc.gd[D.i],[pw,ph]=loPS(LO.doc);if(g0&&(g0.v<0||g0.v>(g0.ax==='x'?pw:ph))){LO.doc.gd.splice(D.i,1);loSt('📏 안내선을 지웠습니다')}if(D.mv){LO.undo.push(D.pre);LO.redo=[]}loCommit();return}
+  if(D.m==='mvm'){if(!D.mv){const it=loIt(D.id);if(!(it&&it.grp)){LO.ms.clear()}loRender();return}LO.undo.push(D.pre);LO.redo=[];const c=loCtx();D.ids.forEach(i=>loPinSet(loIt(i),c));loCommit();return}
+  if(D.bk&&!D.mv){const mp=loIt(D.id);let n='';try{const ll=loSymLL(D.p0.x,D.p0.y,mp,loCtx());n=bpBlkAt(ll[1],ll[0])}catch(_){}if(n)loBkToggle(n);else{loRender();loSt('🧩 누른 자리에는 소블록이 없습니다.')}return}
+  if(D.m==='new'){const t=D.t,a=D.p0,b=D.p||a;let x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y);if(t==='inset'){loInsetMake(x,y,w,h);return}
+   if(w<4&&h<4){const S={map:[150,100],img:[40,30],text:[80,12],leg:[70,80],scale:[70,9],north:[16,16],tbl:[150,40],idx:[70,55],rect:[60,40],circ:[30,30],arrow:[30,20],sym:[LO.symSz||7,LO.symSz||7]}[t];w=S[0];h=S[1];if(t==='sym'){x=a.x-w/2;y=a.y-h/2}}
    LO.undo.push(D.pre);LO.redo=[];const it=loNew(t,Math.round(x*10)/10,Math.round(y*10)/10,Math.round(w*10)/10,Math.round(h*10)/10);if(t==='map')it.sc=loScrSc(it.w);if(t==='sym'){const pv=loIt(LO.symLast);if(pv&&pv.t==='sym'){it.lc=pv.lc;it.lfs=pv.lfs;if(pv.ik===it.ik){it.rot=pv.rot;it.w=pv.w;it.h=pv.h;it.x=a.x-it.w/2;it.y=a.y-it.h/2;if(/\d/.test(pv.lb||''))it.lb=loLbNext(pv.lb)}}const pn=loSymPin(it);LO.symLast=it.id;LO.symSz=Math.round(Math.min(it.w,it.h)*10)/10;loSt(pn?'◈ 지도 자리에 붙였습니다 · 계속 누르면 더 놓습니다(같은 심볼은 글씨 번호 +1) · Esc 끝':'◈ 종이에 고정했습니다(지도 칸 밖) · Esc 끝')}
    LO.doc.items.push(it);LO.sel=it.id;if(t!=='sym'){LO.tool=null;loSt('')}LO.tab='it';loCommit(t==='map');
    if(t==='img')setTimeout(()=>LO.el.querySelector('[data-lo-ii]').click(),50);return}
-  if(D.mv){LO.undo.push(D.pre);if(LO.undo.length>60)LO.undo.shift();LO.redo=[];const it=loIt(D.id);if(it&&it.t==='sym'){if(it.pin)loSymSet(it);else if(D.m==='mv'&&loMapAt(it.x+it.w/2,it.y+it.h/2))loSt('◈ 종이 고정 심볼입니다. 지도 자리에 붙이려면 속성에서 \'지도 자리에 붙임\'을 켜세요.')}loCommit(it&&it.t==='map'&&(D.m!=='mv'))}else loRender()};
+  if(D.mv){LO.undo.push(D.pre);if(LO.undo.length>60)LO.undo.shift();LO.redo=[];const it=loIt(D.id);if(it&&it.t==='sym'){if(it.pin)loSymSet(it);else if(D.m==='mv'&&loMapAt(it.x+it.w/2,it.y+it.h/2))loSt('◈ 종이 고정 심볼입니다. 지도 자리에 붙이려면 속성에서 \'지도 자리에 붙임\'을 켜세요.')}else if(it&&it.pin)loPinSet(it);loCommit(it&&it.t==='map'&&(D.m!=='mv'))}else loRender()};
  ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
- ov.addEventListener('dblclick',e=>{const bx=e.target.closest('.lo-bx');const it=bx&&loIt(bx.dataset.id);if(!it)return;if(it.t==='map')loPick(it);else if(it.t==='img')LO.el.querySelector('[data-lo-ii]').click();else if(it.t==='text'){LO.tab='it';loRender();const ta=LO.el.querySelector('[data-p="s"]');if(ta)ta.focus()}});
+ ov.addEventListener('dblclick',e=>{if(LO.pd){loPdEnd();return}const bx=e.target.closest('.lo-bx');const it=bx&&loIt(bx.dataset.id);if(!it)return;if(it.t==='map')loPick(it);else if(it.t==='img')LO.el.querySelector('[data-lo-ii]').click();else if(it.t==='text'){LO.tab='it';loRender();const ta=LO.el.querySelector('[data-p="s"]');if(ta)ta.focus()}});
  /* 휠: 지도 칸 안 끌기 모드면 축척, Ctrl+휠은 종이 확대 */
  W.querySelector('.lo-cv').addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();LO.z=Math.max(.3,Math.min(12,LO.z*(e.deltaY>0?.9:1.1)));loRender(true);return}
-  if(!LO.pan)return;const bx=e.target.closest('.lo-bx'),it=bx&&loIt(bx.dataset.id);if(!it||it.t!=='map')return;e.preventDefault();const A=LO.doc.atlas;if(A.on&&A.map===it.id){it.sc=loView(it,loCtx()).sc;A.fit='fix'}
+  const bx=e.target.closest('.lo-bx'),it=bx&&loIt(bx.dataset.id),bkW=!!(LO.bpk&&it&&it.id===LO.bpk.map);if(!LO.pan&&!bkW)return;if(!it||it.t!=='map')return;e.preventDefault();const A=LO.doc.atlas;if(A.on&&A.map===it.id&&!LO.bpk){it.sc=loView(it,loCtx()).sc;A.fit='fix'}
   if(!LO.wpre)LO.wpre=JSON.stringify(LO.doc);it.sc=Math.max(100,Math.round(it.sc*(e.deltaY>0?1.2:1/1.2)/10)*10);loRender(true);clearTimeout(LO.wT);LO.wT=setTimeout(()=>{LO.undo.push(LO.wpre);LO.wpre=null;LO.redo=[];loCommit(true)},500)},{passive:false});
  addEventListener('keydown',loKey,true);
  addEventListener('resize',()=>{if(LO.el&&!LO.el.hidden&&!loInPop()){loZoomFit();loRender(true)}})}
 function loKey(e){if(!LO.el||LO.el.hidden)return;const od=(e.target&&(e.target.ownerDocument||e.target.document))||null;if(od&&od!==LO.el.ownerDocument)return;e.stopPropagation();const tg=e.target,typing=tg&&(/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)||tg.isContentEditable);
-  if(e.key==='Escape'&&!typing){if(LO.tool){LO.tool=null;loSt('');loRender()}else if(LO.sel){LO.sel=null;loRender()}e.preventDefault();e.stopPropagation();return}
+  if(e.key==='Escape'&&!typing){if(LO.pd){loPdEnd(true)}else if(LO.tool){LO.tool=null;loSt('');loRender()}else if(LO.sel||LO.ms.size){LO.sel=null;LO.ms.clear();loRender()}e.preventDefault();e.stopPropagation();return}
   if(typing)return;const it=loIt(LO.sel),c=e.ctrlKey||e.metaKey,K=e.key.toLowerCase();
+  if(LO.pd&&e.key==='Enter'){e.preventDefault();loPdEnd();return}if(LO.pd&&e.key==='Backspace'){e.preventDefault();LO.pd.pts.pop();if(!LO.pd.pts.length)loPdEnd(true);else loPdShow();return}
+  if(c&&K==='a'){e.preventDefault();LO.ms=new Set(LO.doc.items.filter(o=>!o.hide).map(o=>o.id));LO.sel=[...LO.ms][0]||null;LO.tab='it';loRender();return}
+  if(c&&K==='g'){e.preventDefault();loGroup(!e.shiftKey);return}
   if(c&&K==='z'){e.preventDefault();loAct(e.shiftKey?'redo':'undo');return}if(c&&K==='y'){e.preventDefault();loAct('redo');return}
   if(c&&K==='d'&&it){e.preventDefault();loAct('dup');return}
   if((e.key==='Delete'||e.key==='Backspace')&&it){e.preventDefault();loAct('del');return}
-  if(it&&!it.lock&&/^Arrow/.test(e.key)){e.preventDefault();loPush();const s=e.shiftKey?10:1;if(e.key==='ArrowLeft')it.x-=s;if(e.key==='ArrowRight')it.x+=s;if(e.key==='ArrowUp')it.y-=s;if(e.key==='ArrowDown')it.y+=s;loSymSet(it);loCommit()}}
+  if(it&&/^Arrow/.test(e.key)){e.preventDefault();loPush();const s=e.shiftKey?10:1,cx=loCtx();loSelIts().filter(o=>!o.lock).forEach(o=>{if(e.key==='ArrowLeft')o.x-=s;if(e.key==='ArrowRight')o.x+=s;if(e.key==='ArrowUp')o.y-=s;if(e.key==='ArrowDown')o.y+=s;loPinSet(o,cx)});loCommit()}}
 /* 자석: 격자·종이 가장자리·가운데·다른 항목 가장자리/가운데 */
-function loSnap(v,w,ax,id){const d=LO.doc,[pw,ph]=loPS(d),th=6/LO.z,C=[0,ax==='x'?pw/2:ph/2,ax==='x'?pw:ph,10,(ax==='x'?pw:ph)-10];
- d.items.forEach(o=>{if(o.id===id||o.hide)return;const a=ax==='x'?o.x:o.y,b=ax==='x'?o.w:o.h;C.push(a,a+b/2,a+b)});
+function loSnap(v,w,ax,id){const d=LO.doc,[pw,ph]=loPS(d),th=6/LO.z,C=[0,ax==='x'?pw/2:ph/2,ax==='x'?pw:ph,10,(ax==='x'?pw:ph)-10],ex=new Set(Array.isArray(id)?id:[id]);(d.gd||[]).forEach(g=>{if(g.ax===ax)C.push(g.v)});
+ d.items.forEach(o=>{if(ex.has(o.id)||o.hide)return;const a=ax==='x'?o.x:o.y,b=ax==='x'?o.w:o.h;C.push(a,a+b/2,a+b)});
  let best=null;[0,w/2,w].forEach(off=>{C.forEach(c=>{const dd=Math.abs(v+off-c);if(dd<th&&(!best||dd<best.d))best={d:dd,v:c-off,c}})});
  if(best){LO.guides.push({ax,c:best.c});return best.v}const g=+d.grid||0;if(g>0){const r=Math.round(v/g)*g;if(Math.abs(r-v)<th)return r}return v}
 async function loImgData(f){const u=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});if(/svg/.test(f.type))return u;
@@ -4803,70 +4975,100 @@ function loAct(a,btn){const d=LO.doc,it=loIt(LO.sel);
  if(a==='pan'){LO.pan=!LO.pan;loSt(LO.pan?'✋ 지도 칸을 끌면 지도만 움직이고, 휠로 축척을 바꿉니다. 칸 자체를 옮기려면 이 단추를 끄세요.':'');loRender();return}
  if(a==='rd'){LO.shot.clear();LO.bad.clear();loRender(true);loQueue(loMaps().map(x=>x.id));return}
  if(a==='zi'||a==='zo'){LO.z=Math.max(.3,Math.min(12,LO.z*(a==='zi'?1.2:1/1.2)));loRender(true);return}if(a==='zf'){loZoomFit();loRender(true);return}
- if(a==='new'){const k=LW().prompt('새 조판을 만듭니다. 번호를 고르세요.\n1 = 기본 현황도 (지도·제목·범례·위치도·표)\n2 = 소블록 아틀라스 (소블록마다 한 장)\n3 = 빈 종이','1');if(!k)return;loPush();LO.doc=loDefDoc(k.trim()==='2'?'atlas':k.trim()==='3'?'blank':'std');LO.sel=null;LO.shot.clear();loZoomFit();loCommit(true);return}
+ if(a==='new'){const k=LW().prompt('새 조판을 만듭니다. 번호를 고르세요.\n1 = 기본 현황도 (지도·제목·범례·위치도·표)\n2 = 소블록 아틀라스 (소블록마다 한 장)\n3 = 빈 종이\n4 = 보고서 삽도 (170×120mm, 한글 본문 폭)\n5 = 상세도 현황도 (A4 가로, 확대 상세도 칸)','1');if(!k)return;loPush();LO.doc=loDefDoc({'2':'atlas','3':'blank','4':'fig','5':'inset'}[k.trim()]||'std');LO.ms.clear();LO.sel=null;LO.shot.clear();loZoomFit();loCommit(true);return}
  if(a==='tsave'){const n=LW().prompt('이 조판을 양식으로 저장합니다. 양식 이름:',d.name||'내 양식');if(!n)return;d.name=n.trim();const o=loLS();o.tpl=o.tpl||{};o.tpl[d.name]=JSON.parse(JSON.stringify(d));o.cur=d;loLSset(o)?loSt('💾 양식 저장: '+d.name+' (조판 탭에서 다시 열 수 있음)'):LW().alert('저장 공간이 모자랍니다. 📤 양식 파일로 내보내 주세요.');loRender();return}
- if(a==='fexp'){const b=new Blob([JSON.stringify({kind:'smart-water-layout',v:1,saved:new Date().toISOString(),by:'스마트 물길주소 · 만든이: 구병순',doc:d},null,1)],{type:'application/json'});loDl(b,`조판양식_${(d.name||'양식').replace(/[\\/:*?"<>|]/g,'_')}.json`);loSt('📤 양식 파일을 저장했습니다. 직원에게 보내면 📥 양식 열기로 같은 배치를 씁니다(지도 자료는 들어 있지 않음).');return}
+ if(a==='fexp'){const b=new Blob([JSON.stringify({kind:'smart-water-layout',v:1,saved:new Date().toISOString(),by:'스마트 물길주소 · 만든이: 구병순',doc:d,sty:loLS().sty||{}},null,1)],{type:'application/json'});loDl(b,`조판양식_${(d.name||'양식').replace(/[\\/:*?"<>|]/g,'_')}.json`);loSt('📤 양식 파일을 저장했습니다. 직원에게 보내면 📥 양식 열기로 같은 배치를 씁니다(지도 자료는 들어 있지 않음).');return}
  if(a==='fimp'){LO.el.querySelector('[data-lo-fi]').click();return}
  if(a==='topen'){const s=LO.el.querySelector('[data-lo-tp]');const o=loLS(),t=o.tpl&&o.tpl[s&&s.value];if(!t)return;loPush();LO.doc=loFix(JSON.parse(JSON.stringify(t)));LO.sel=null;LO.shot.clear();loZoomFit();loCommit(true);loSt('📂 양식을 열었습니다: '+t.name);return}
  if(a==='tdel'){const s=LO.el.querySelector('[data-lo-tp]');const o=loLS();if(!o.tpl||!o.tpl[s&&s.value]||!LW().confirm(`양식 '${s.value}'을(를) 지울까요?`))return;delete o.tpl[s.value];loLSset(o);loRender();return}
- if(a==='dup'&&it){loPush();const c=JSON.parse(JSON.stringify(it));c.id=loId();c.x+=5;c.y+=5;c.nm=(c.nm||'')+' 복사';loSymSet(c);d.items.push(c);LO.sel=c.id;loCommit(c.t==='map');return}
- if(a==='del'&&it){loPush();d.items=d.items.filter(x=>x!==it);if(d.atlas.map===it.id)d.atlas.map='';d.items.forEach(o=>{if(o.t==='sym'&&o.pin===it.id){o.pin='';o.ll=null}});LO.sel=null;loCommit();return}
+ if(a.startsWith('al-')){loAlign(a.slice(3));return}if(a==='grp'||a==='ungrp'){loGroup(a==='grp');return}if(/^sty-/.test(a)){loStyAct(a);return}
+ if(a.startsWith('pp:')){const [w,h]=a.slice(3).split('x').map(Number),o=loPS(d);loPush();d.p='U';d.pw=w;d.ph=h;loFitPaper(d,o);loZoomFit();loCommit(true);return}
+ if(a==='gdclr'){loPush();d.gd=[];loCommit();return}
+ if(a==='rot-'||a==='rot+'){const S=loSelIts().filter(o=>LO_ROT[o.t]||o.t==='sym');if(!S.length)return;loPush();S.forEach(o=>o.rot=((((+o.rot||0)+(a==='rot+'?15:-15))%360)+360)%360);loCommit();return}
+ if(a==='del'&&LO.ms.size>1){loPush();const S=new Set(LO.ms);d.items=d.items.filter(x=>!S.has(x.id));if(S.has(d.atlas.map))d.atlas.map='';d.items.forEach(o=>{if(o.pin&&S.has(o.pin)){o.pin='';o.ll=null;o.lls=null}if(o.src&&S.has(o.src))delete o.src});LO.ms.clear();LO.sel=null;loCommit();return}
+ if(a==='dup'&&LO.ms.size>1){loPush();const gm={},nw=[];loSelIts().forEach(o=>{const c=JSON.parse(JSON.stringify(o));c.id=loId();c.x+=5;c.y+=5;if(c.t==='call'&&!c.pin){c.ax+=5;c.ay+=5}if(c.grp)c.grp=gm[c.grp]||(gm[c.grp]='g'+loId());d.items.push(c);loPinSet(c);nw.push(c.id)});LO.ms=new Set(nw);LO.sel=nw[0];loCommit(true);return}
+ if(a==='dup'&&it){loPush();const c=JSON.parse(JSON.stringify(it));c.id=loId();c.x+=5;c.y+=5;c.nm=(c.nm||'')+' 복사';if(c.t==='call'&&!c.pin){c.ax+=5;c.ay+=5}delete c.grp;loPinSet(c);d.items.push(c);LO.sel=c.id;loCommit(c.t==='map');return}
+ if(a==='del'&&it){loPush();d.items=d.items.filter(x=>x!==it);if(d.atlas.map===it.id)d.atlas.map='';d.items.forEach(o=>{if(o.pin===it.id){o.pin='';o.ll=null;o.lls=null}if(o.src===it.id)delete o.src});LO.sel=null;loCommit();return}
  if(a==='pick'&&it){loPick(it);return}if(a==='img'&&it){LO.el.querySelector('[data-lo-ii]').click();return}
  if(a==='redraw'&&it){LO.bad.delete(it.id);[...LO.shot.keys()].forEach(k=>{if(k.split('|')[0]===it.id)LO.shot.delete(k)});loRender(true);loQueue([it.id]);return}
  if(a==='front'&&it){loPush();d.items=d.items.filter(x=>x!==it).concat([it]);loCommit();return}if(a==='back'&&it){loPush();d.items=[it].concat(d.items.filter(x=>x!==it));loCommit();return}
  if(a==='ap'||a==='an'){const n=loBlocks().length;if(!n)return;d.atlas.cur=((d.atlas.cur|0)+(a==='an'?1:-1)+n)%n;loRender();loQueue([d.atlas.map]);return}
  if(a==='aall'||a==='anone'){loPush();d.atlas.list=a==='aall'?[]:['(없음)'];loCommit(true);return}
+ if(a==='bk'){if(LO.bpk)loBkDone();else loBkStart();return}
+ if(a==='bkdone'){loBkDone();return}if(a==='bkx'){loBkCancel();return}
+ if(a==='bkclr'&&LO.bpk){LO.bpk.sel=[];loRender();return}
+ if(a==='bkfit'&&LO.bpk){const mp=loIt(LO.bpk.map),v=mp&&loBkFit(mp,LO.bpk.sel.length?LO.bpk.sel:bpBlocks().map(b=>b.n),15);if(v){loPush();mp.c=v.c;mp.sc=v.sc;loCommit(true)}return}
+ if(/^bk(pdf|png|hwpx)$/.test(a)){if(LO.bpk&&!LO.bpk.sel.length){LW().alert('출력할 소블록을 먼저 골라 주세요.');return}loBkDone();const rg=LO.el.querySelector('[data-lo-rng]');if(rg)rg.value='all';setTimeout(()=>loOut(a.slice(2)),60);return}
  if(a==='stop'){LO.stop=true;return}
  if(a==='mksend'){loMkSend();return}
- if(a==='pdf'||a==='png'||a==='hwpx'){loOut(a);return}}
+ if(a==='pdf'||a==='png'||a==='hwpx'||a==='svg'){loOut(a);return}}
 /* 그리기 묶음 보기를 바꾸면 그 지도 칸만 다시 찍음 */
 function loMkRe(it){LO.bad.delete(it.id);[...LO.shot.keys()].forEach(k=>{if(k.split('|')[0]===it.id)LO.shot.delete(k)});loCommit(true)}
 /* 속성 바꾸기 */
 function loPropChg(e){const el=e.target,k=el.dataset.p,dk=el.dataset.dp,ak=el.dataset.ap;const d=LO.doc;
  if(el.matches('[data-lo-bq]'))return;
+ if(el.matches('[data-bkc]')){loBkToggle(el.dataset.bkc);return}
+ if(el.matches('[data-bkg]')&&LO.bpk){const g=el.dataset.bkg,s0=new Set(LO.bpk.sel);bpBlocks().filter(b=>bpGrp(b)===g).forEach(b=>el.checked?s0.add(b.n):s0.delete(b.n));LO.bpk.sel=bpBlocks().map(b=>b.n).filter(n=>s0.has(n));loRender();return}
+ if(el.matches('[data-bkq]')){const q=el.value.trim().toUpperCase(),b=q&&bpBlocks().find(x=>x.n.toUpperCase()===q);if(b){if(!LO.bpk.sel.includes(b.n))loBkToggle(b.n);LO.bkq='';}return}
+ if(el.matches('[data-bko]')){loPush();LO.doc.atlas.one=el.value==='1'?1:0;loSaveCur();loRender();return}
+ if(el.matches('[data-bkf]')){loPush();LO.doc.atlas.fade=+el.value;loSaveCur();loRender();return}
  if(el.matches('[data-ab]')){loPush();const all=bpBlocks().map(b=>b.n);let s=new Set(d.atlas.list&&d.atlas.list.length&&d.atlas.list[0]!=='(없음)'?d.atlas.list:(d.atlas.list[0]==='(없음)'?[]:all));
   if(el.checked)s.add(el.dataset.ab);else s.delete(el.dataset.ab);d.atlas.list=s.size===all.length?[]:s.size?[...s]:['(없음)'];d.atlas.cur=0;loCommit(true);return}
  if(el.matches('[data-ag]')){loPush();const g=el.dataset.ag,all=bpBlocks(),cur=new Set(d.atlas.list.length&&d.atlas.list[0]!=='(없음)'?d.atlas.list:d.atlas.list[0]==='(없음)'?[]:all.map(b=>b.n));
   all.filter(b=>bpGrp(b)===g).forEach(b=>el.checked?cur.add(b.n):cur.delete(b.n));d.atlas.list=cur.size===all.length?[]:cur.size?[...cur]:['(없음)'];d.atlas.cur=0;loCommit(true);return}
+ if(el.matches('[data-lo-ly]')){const it=loIt(LO.sel);if(!it)return;loPush();it.lay=it.lay||loLaySnap();it.lay[el.dataset.loLy]=el.checked?1:0;loMkRe(it);return}
  if(el.matches('[data-lo-mkg]')){const it=loIt(LO.sel);if(!it)return;loPush();const s0=new Set(it.mkl||[]);if(el.checked)s0.add(el.dataset.loMkg);else s0.delete(el.dataset.loMkg);it.mkl=[...s0];loMkRe(it);return}
  const val=el.type==='checkbox'?(el.checked?1:0):el.dataset.ty==='num'?(el.value===''?0:+el.value):el.value;
- if(dk){loPush();const o=loPS(d);d[dk]=dk==='dpi'||dk==='grid'?+val:val;if(dk==='p'||dk==='ori'){loFitPaper(d,o);loZoomFit()}loCommit(dk==='dpi'||dk==='p'||dk==='ori');return}
+ if(dk){loPush();const o=loPS(d);d[dk]=dk==='dpi'||dk==='grid'?+val:val;if(dk==='p'&&val==='U'&&!d.pw){d.pw=170;d.ph=120}if(dk==='dpi'&&+val>=600&&loPS(d)[0]*loPS(d)[1]>297*210*1.05)loSt('⚠ 600dpi는 A4보다 큰 용지에서 느리고 메모리를 많이 씁니다. 삽도(작은 용지)에 쓰세요.');if(dk==='p'||dk==='ori'||dk==='pw'||dk==='ph'){loFitPaper(d,o);loZoomFit()}loCommit(dk==='dpi'||dk==='p'||dk==='ori'||dk==='pw'||dk==='ph');return}
  if(ak){loPush();d.atlas[ak]=ak==='pad'||ak==='fade'?+val:val;if(ak==='on'&&val&&!loIt(d.atlas.map)){const m0=loMaps()[0];if(m0)d.atlas.map=m0.id}d.atlas.cur=d.atlas.cur|0;loCommit(true);return}
  const it=loIt(LO.sel);if(!it||!k)return;loPush();
  if(k==='rows'){it.rows=String(val).replace(/\r/g,'').split('\n').map(r=>r.split('\t'));if(it.rows.length>1&&it.rows[it.rows.length-1].join('')==='')it.rows.pop()}
  else if(el.dataset.clr==='1')it[k]='';else it[k]=val;
  if(k==='bgN'){it.bg=val?'':'#ffffff';delete it.bgN}if(k==='fillN'){it.fill=val?'':'#ffffff';delete it.fillN}
+ if(it.t==='map'&&k==='layM'){if(val==='own'&&!it.lay)it.lay=loLaySnap();loMkRe(it);return}
+ if(it.t==='map'&&(k==='ics'||k==='lnk'||k==='lc'||k==='lw')){if(k==='ics')loMkRe(it);else loCommit();return}
+ if((LO_PT[it.t]||it.t==='call')&&k==='pinC'){delete it.pinC;if(val){if(!loPinOn(it))loSt('지도 칸 밖이라 붙일 수 없습니다. 지도 칸 안으로 옮긴 뒤 켜세요.')}else{it.pin='';it.lls=null;it.ll=null}loCommit();return}
+ if((LO_PT[it.t]||it.t==='call')&&it.pin&&/^(x|y|w|h|ax|ay)$/.test(k))loPinSet(it);
  if(it.t==='map'&&k==='mkg'){if(val==='pick'&&!it.mkl)it.mkl=loMkInfo().filter(g=>!g.hd&&g.id!==LO.doc.mkG).map(g=>g.id);loMkRe(it);return}
  if(it.t==='sym'){if(k==='pinC'){delete it.pinC;if(val){if(!loSymPin(it))loSt('◈ 심볼 가운데가 지도 칸 밖이라 붙일 수 없습니다. 지도 칸 안으로 옮긴 뒤 켜세요.')}else{it.pin='';it.ll=null}}else if(/^(x|y|w|h)$/.test(k))loSymSet(it)}
  loCommit(it.t==='map'&&/^(sc|x|y|w|h)$/.test(k))}
 /* 다시 그리기: 종이 캔버스 + 고르기 칸 + 목록 + 속성 */
-function loRender(soft){if(!LO.el||LO.el.hidden)return;const d=LO.doc,[pw,ph]=loPS(d),k=LO.z,dpr=Math.min(2,window.devicePixelRatio||1),pg=LO.el.querySelector('.lo-pg'),cv=pg.querySelector('canvas'),ov=pg.querySelector('.lo-ov');
+function loRender(soft){if(!LO.el||LO.el.hidden)return;if(LO.bpk&&LO.tab!=='bk'){loBkDone(LO.tab);return}[...LO.ms].forEach(i=>{if(!loIt(i))LO.ms.delete(i)});if(LO.sel&&!loIt(LO.sel))LO.sel=null;const d=LO.doc,[pw,ph]=loPS(d),k=LO.z,dpr=Math.min(2,window.devicePixelRatio||1),pg=LO.el.querySelector('.lo-pg'),cv=pg.querySelector('canvas'),ov=pg.querySelector('.lo-ov');
  pg.style.width=pw*k+'px';pg.style.height=ph*k+'px';cv.width=Math.round(pw*k*dpr);cv.height=Math.round(ph*k*dpr);cv.style.width=pw*k+'px';cv.style.height=ph*k+'px';
  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);const ctx=loCtx();ctx.prev=1;loDraw(g,k,ctx);
  if(LO.gridV&&+d.grid>0){g.fillStyle='rgba(100,116,139,.35)';const s=+d.grid;for(let x=s;x<pw;x+=s)for(let y=s;y<ph;y+=s)g.fillRect(x*k-.6,y*k-.6,1.2,1.2)}
- LO.el.querySelector('[data-lo-tag]').textContent=`${d.p} ${d.ori==='p'?'세로':'가로'} · ${d.dpi}dpi`+(d.atlas.on?` · 아틀라스 ${loBlocks().length}장`:'');LO.el.querySelector('[data-lo-nm]').textContent='조판: '+(d.name||'');
- ov.classList.toggle('mk',!!LO.tool);
- let h='';d.items.forEach(it=>{if(it.hide)return;const s=it.id===LO.sel;h+=`<div class="lo-bx${s?' sel':''}${it.lock?' lk':''}${s&&LO.pan&&it.t==='map'?' pn':''}" data-id="${it.id}" style="left:${it.x*k}px;top:${it.y*k}px;width:${it.w*k}px;height:${it.h*k}px">`;
-  if(s&&!it.lock&&!(LO.pan&&it.t==='map'))['nw','n','ne','e','se','s','sw','w'].forEach(q=>{const x=/w/.test(q)?0:/e/.test(q)?100:50,y=/n/.test(q)?0:/s/.test(q)?100:50;h+=`<i class="lo-h" data-h="${q}" style="left:${x}%;top:${y}%;cursor:${q}-resize"></i>`});h+='</div>'});
+ LO.el.querySelector('[data-lo-tag]').textContent=`${loPaperNm(d)} · ${d.dpi}dpi`+(d.atlas.on?` · 아틀라스 ${loBlocks().length}장`:'');LO.el.querySelector('[data-lo-nm]').textContent='조판: '+(d.name||'');
+ ov.classList.toggle('mk',!!LO.tool);ov.classList.toggle('bk',!!LO.bpk);
+ let h='';d.items.forEach(it=>{if(it.hide)return;const s=it.id===LO.sel;h+=`<div class="lo-bx${s?' sel':''}${!s&&LO.ms.has(it.id)?' sel2':''}${LO.bpk&&LO.bpk.map===it.id?' bkm':''}${it.lock?' lk':''}${s&&LO.pan&&it.t==='map'?' pn':''}${LO_PT[it.t]?' pt':''}" data-id="${it.id}" style="left:${it.x*k}px;top:${it.y*k}px;width:${it.w*k}px;height:${it.h*k}px${+it.rot&&LO_ROT[it.t]?`;transform:rotate(${+it.rot}deg)`:''}">`;
+  if(s&&LO.ms.size<2&&!it.lock&&!(LO.pan&&it.t==='map')&&!LO_PT[it.t])['nw','n','ne','e','se','s','sw','w'].forEach(q=>{const x=/w/.test(q)?0:/e/.test(q)?100:50,y=/n/.test(q)?0:/s/.test(q)?100:50;h+=`<i class="lo-h" data-h="${q}" style="left:${x}%;top:${y}%;cursor:${q}-resize"></i>`});h+='</div>'});
  const D=LO.drag;if(D&&D.m==='new'&&D.p){const x=Math.min(D.p0.x,D.p.x),y=Math.min(D.p0.y,D.p.y);h+=`<div class="lo-bx sel" style="left:${x*k}px;top:${y*k}px;width:${Math.abs(D.p.x-D.p0.x)*k}px;height:${Math.abs(D.p.y-D.p0.y)*k}px"></div>`}
+ {const it=loIt(LO.sel);if(it&&!it.hide&&!it.lock&&LO.ms.size<2){const V=LO_PT[it.t]?loAbs(it).map((q,i)=>[q,i]):it.t==='call'?[[[it.ax,it.ay],'a']]:[];V.forEach(([q,i])=>{h+=`<i class="lo-v" data-v="${i}" title="끌어서 점 옮기기 (Shift 45°)" style="left:${q[0]*k}px;top:${q[1]*k}px"></i>`})}}
+ if(D&&D.m==='band'&&D.p){h+=`<div class="lo-band" style="left:${Math.min(D.p0.x,D.p.x)*k}px;top:${Math.min(D.p0.y,D.p.y)*k}px;width:${Math.abs(D.p.x-D.p0.x)*k}px;height:${Math.abs(D.p.y-D.p0.y)*k}px"></div>`}
+ (d.gd||[]).forEach((g0,i)=>{h+=`<div class="lo-gl ${g0.ax}" data-gl="${i}" title="안내선 ${g0.v}mm · 끌어서 옮기기 · 종이 밖으로 끌면 지움" style="${g0.ax==='x'?'left':'top'}:${g0.v*k}px"></div>`});
  LO.guides.forEach(o=>{h+=o.ax==='x'?`<div class="lo-gd" style="left:${o.c*k}px;top:0;width:1px;height:100%"></div>`:`<div class="lo-gd" style="top:${o.c*k}px;left:0;height:1px;width:100%"></div>`});ov.innerHTML=h;
+ loPdShow();try{loRulers()}catch(e){console.warn('조판 눈금자',e)}
  LO.el.querySelectorAll('[data-lo-tool]').forEach(b=>b.classList.toggle('on',b.dataset.loTool===LO.tool));
- LO.el.querySelector('[data-lo="grid"]').classList.toggle('on',!!LO.gridV);LO.el.querySelector('[data-lo="snap"]').classList.toggle('on',!!d.snap);LO.el.querySelector('[data-lo="pan"]').classList.toggle('on',!!LO.pan);
+ LO.el.querySelector('[data-lo="grid"]').classList.toggle('on',!!LO.gridV);LO.el.querySelector('[data-lo="snap"]').classList.toggle('on',!!d.snap);LO.el.querySelector('[data-lo="pan"]').classList.toggle('on',!!LO.pan);LO.el.querySelectorAll('[data-lo="bk"]').forEach(b=>b.classList.toggle('on',!!LO.bpk));
  /* 아틀라스 줄 */const at=LO.el.querySelector('.lo-at'),A=d.atlas;at.hidden=!A.on;LO.el.querySelector('[data-lo-rng]').style.display=A.on?'':'none';
  if(A.on){const L0=loBlocks(),s=at.querySelector('[data-lo-asel]');const key=L0.map(b=>b.n).join('|');if(s.dataset.k!==key){s.innerHTML=L0.map((b,i)=>`<option value="${i}">${loEsc(b.n)}</option>`).join('');s.dataset.k=key}s.value=String(A.cur|0);at.querySelector('[data-lo-an]').textContent=L0.length?`${(A.cur|0)+1} / ${L0.length}장`:'고른 소블록 없음'}
- if(!soft||LO.tabK!==LO.tab+'|'+LO.sel){loList();loProps()}else loList();
+ if(!soft||LO.tabK!==LO.tab+'|'+LO.sel+'|'+LO.ms.size){loList();loProps()}else loList();
  if(!LO.drag)loMaps().forEach(it=>{if(!it.hide&&loStale(it,ctx,d.dpi/25.4)&&!LO.q.has(it.id)&&LO.bad.get(it.id)!==loSig(it,ctx))loQueue([it.id])})}
-function loList(){const d=LO.doc,el=LO.el.querySelector('.lo-list');el.innerHTML=d.items.slice().reverse().map(it=>`<div class="lo-li${it.id===LO.sel?' on':''}" data-id="${it.id}"><button data-la="h" title="보이기/숨기기">${it.hide?'🚫':'👁'}</button><button data-la="l" title="잠금">${it.lock?'🔒':'🔓'}</button><span>${LO_T[it.t][0]} ${loEsc(it.nm||LO_T[it.t][1])}${(it.t==='leg'||it.t==='scale'||it.t==='north'||it.t==='idx')&&loIt(it.map)?' → '+loEsc(loIt(it.map).nm):''}${d.atlas.on&&d.atlas.map===it.id?' ← 📚':''}</span><button data-la="u" title="앞으로">▲</button><button data-la="d" title="뒤로">▼</button></div>`).join('')||'<div class="lo-n">왼쪽 도구로 항목을 넣으세요.</div>'}
-function loProps(){const d=LO.doc,el=LO.el.querySelector('.lo-pr');LO.tabK=LO.tab+'|'+LO.sel;LO.el.querySelectorAll('[data-lo-tab]').forEach(b=>b.classList.toggle('on',b.dataset.loTab===LO.tab));
+function loList(){const d=LO.doc,el=LO.el.querySelector('.lo-list');el.innerHTML=d.items.slice().reverse().map(it=>`<div class="lo-li${it.id===LO.sel||LO.ms.has(it.id)?' on':''}" data-id="${it.id}"><button data-la="h" title="보이기/숨기기">${it.hide?'🚫':'👁'}</button><button data-la="l" title="잠금">${it.lock?'🔒':'🔓'}</button><span>${LO_T[it.t][0]} ${loEsc(it.nm||LO_T[it.t][1])}${(it.t==='leg'||it.t==='scale'||it.t==='north'||it.t==='idx')&&loIt(it.map)?' → '+loEsc(loIt(it.map).nm):''}${d.atlas.on&&d.atlas.map===it.id?' ← 📚':''}</span><button data-la="u" title="앞으로">▲</button><button data-la="d" title="뒤로">▼</button></div>`).join('')||'<div class="lo-n">왼쪽 도구로 항목을 넣으세요.</div>'}
+function loProps(){const d=LO.doc,el=LO.el.querySelector('.lo-pr');LO.tabK=LO.tab+'|'+LO.sel+'|'+LO.ms.size;LO.el.querySelectorAll('[data-lo-tab]').forEach(b=>b.classList.toggle('on',b.dataset.loTab===LO.tab));
  const sel=(a,v,dat)=>`<select ${dat}>${a.map(([x,t])=>`<option value="${x}"${String(x)===String(v)?' selected':''}>${t}</option>`).join('')}</select>`;
  const f=(lab,inner)=>`<div class="lo-f">${lab?`<label>${lab}</label>`:''}${inner}</div>`;
  if(LO.tab==='doc'){const o=loLS(),tp=Object.keys(o.tpl||{});
-  el.innerHTML=f('조판 이름',`<input data-dp="name" value="${loEsc(d.name)}">`)+f('용지',sel([['A4','A4'],['A3','A3'],['A2','A2']],d.p,'data-dp="p"')+sel([['l','가로'],['p','세로']],d.ori,'data-dp="ori"'))
+  el.innerHTML=f('조판 이름',`<input data-dp="name" value="${loEsc(d.name)}">`)+f('용지',sel([['A4','A4'],['A3','A3'],['A2','A2'],['U','📐 삽도 크기 (mm 직접)']],d.p,'data-dp="p"')+(d.p==='U'?'':sel([['l','가로'],['p','세로']],d.ori,'data-dp="ori"')))
+   +(d.p==='U'?f('삽도 폭 · 높이',`<input data-dp="pw" data-ty="num" type="number" min="20" max="1200" step="1" value="${loPS(d)[0]}"><input data-dp="ph" data-ty="num" type="number" min="20" max="1200" step="1" value="${loPS(d)[1]}"><span>mm</span>`)
+     +f('자주 쓰는 크기',`<span class="lo-ab">${[['170x120','한글 본문 폭 170×120'],['170x240','한글 한 쪽 170×240'],['160x100','160×100'],['80x60','작은 칸 80×60'],['250x160','A4 가로 본문 250×160']].map(([v,t])=>`<button class="lo-b" data-lo="pp:${v}">${t}</button>`).join('')}</span>`)
+     +`<div class="lo-n">보고서(한글)에 넣을 삽도 크기를 mm로 정합니다. PNG·SVG는 이 크기 그대로, 한글은 이 폭(170mm 넘으면 170mm)으로 들어갑니다.</div>`:'')
    +f('',`<label style="width:auto;color:#111827"><input type="checkbox" data-dp="fitP"${d.fitP?' checked':''}> 용지를 바꾸면 항목도 비율대로</label>`)
-   +f('해상도',sel([[150,'150dpi (빠름)'],[200,'200dpi (보통)'],[300,'300dpi (인쇄용 선명)']],d.dpi,'data-dp="dpi"'))+f('격자 간격',`<input data-dp="grid" data-ty="num" type="number" min="0" step="1" value="${d.grid}"><span>mm</span>`)
+   +f('해상도',sel([[150,'150dpi (빠름)'],[200,'200dpi (보통)'],[300,'300dpi (인쇄용 선명)'],[600,'600dpi (고해상도 삽도 · 느림)']],d.dpi,'data-dp="dpi"'))
+   +`<div class="lo-ph" style="margin-top:8px">📏 눈금자·안내선</div><div class="lo-n">종이 위·왼쪽 눈금자(mm)를 누르면 안내선이 생깁니다. 안내선은 끌어서 옮기고 종이 밖으로 끌면 지워집니다. 자석이 안내선에 붙고, 출력에는 나오지 않습니다. 지금 ${(d.gd||[]).length}개</div>`+((d.gd||[]).length?f('',`<button class="lo-b" data-lo="gdclr">📏 안내선 모두 지우기</button>`):'')+f('격자 간격',`<input data-dp="grid" data-ty="num" type="number" min="0" step="1" value="${d.grid}"><span>mm</span>`)
    +`<div class="lo-ph" style="margin-top:8px">📂 저장한 양식 (이 기기)</div>`+(tp.length?f('양식',sel(tp.map(n=>[n,n]),d.name,'data-lo-tp data-lo-bq')+`<button class="lo-b" data-lo="topen">열기</button><button class="lo-b" data-lo="tdel">지우기</button>`):'<div class="lo-n">저장한 양식이 없습니다. 위 💾 양식 저장을 누르세요.</div>')
    +`<div class="lo-n">직원과 같은 양식을 쓰려면 📤 양식 파일(.json)을 보내고, 받은 사람은 📥 양식 열기로 엽니다. 양식에는 배치·글자·그림만 들어가고 지도 자료·고객 정보는 들어가지 않습니다.</div>`
    +`<div class="lo-ph" style="margin-top:8px">⌨ 단축키</div><div class="lo-n">Delete 지우기 · Ctrl+D 복사 · Ctrl+Z/Y 되돌리기 · 화살표 1mm(Shift 10mm) · Shift+모서리 끌기 = 비율 유지 · Alt 누르고 끌기 = 자석 끔 · Ctrl+휠 종이 확대 · 지도 칸 두 번 누르기 = 지도에서 범위 고르기</div>`;return}
+ if(LO.tab==='bk'&&LO.bpk){loBkPanel(el,f,sel);return}
  if(LO.tab==='at'){const A=d.atlas,all=bpBlocks(),on=new Set(A.list&&A.list.length?A.list:all.map(b=>b.n)),grp=new Map();all.forEach(b=>{const g=bpGrp(b);grp.set(g,(grp.get(g)||[]).concat([b]))});const q=(LO.aq||'').trim().toUpperCase();
   el.innerHTML=f('',`<label style="width:auto;color:#111827;font-weight:700"><input type="checkbox" data-ap="on"${A.on?' checked':''}> 📚 아틀라스 켜기 (소블록마다 한 장)</label>`)
    +(all.length?'':'<div class="lo-n" style="color:#b45309">소블록 경계(② 소블록)가 없어 아틀라스를 쓸 수 없습니다.</div>')
@@ -4877,6 +5079,7 @@ function loProps(){const d=LO.doc,el=LO.el.querySelector('.lo-pr');LO.tabK=LO.ta
    +`<div class="lo-ph" style="margin-top:6px">출력할 소블록 <span style="font-weight:400;font-size:11px">${A.list&&A.list[0]==='(없음)'?0:on.size}/${all.length}</span><span style="flex:1"></span><button class="lo-b" data-lo="aall">전체</button><button class="lo-b" data-lo="anone">해제</button></div>`
    +`<div class="lo-bl">${[...grp.entries()].map(([g,bs])=>{const n=A.list&&A.list[0]==='(없음)'?0:bs.filter(b=>on.has(b.n)).length;return `<label style="background:#f8fafc;font-weight:700"><input type="checkbox" data-ag="${loEsc(g)}"${n===bs.length?' checked':''}> ${loEsc(g)} (${n}/${bs.length})</label>`+bs.filter(b=>!q||b.n.toUpperCase().includes(q)).map(b=>`<label style="padding-left:20px"><input type="checkbox" data-ab="${loEsc(b.n)}"${A.list&&A.list[0]==='(없음)'?'':on.has(b.n)?' checked':''}> ${loEsc(b.n)}</label>`).join('')}).join('')}</div>`
    +`<div class="lo-n">글자 칸에 <code data-tk="[@소블록]">[@소블록]</code> <code data-tk="[@중블록]">[@중블록]</code> <code data-tk="[@쪽]">[@쪽]</code>/<code data-tk="[@전체쪽]">[@전체쪽]</code> 를 넣으면 장마다 바뀝니다. 표 칸 자료를 '월별 유수율'·'관로 현황'으로 고르면 장마다 그 소블록 숫자가 들어갑니다(자료 없으면 '확인 필요'). 아래 검은 줄 ◀ ▶ 로 장을 넘겨 미리 봅니다.</div>`;return}
+ {const SI=loSelIts();if(SI.length>1){loMultiPanel(el,f,SI);return}}
  const it=loIt(LO.sel),symTop=LO.tool==='sym'?`<div class="lo-ph">◈ 다음에 놓을 심볼</div>`+loSymPick(LO.symK||'mk:gate'):'';if(!it&&LO.tool==='sym'){el.innerHTML=`<div class="lo-ph">◈ 놓을 심볼 고르기</div>`+loSymPick(LO.symK||'mk:gate')+`<div class="lo-n">고른 뒤 종이를 누르면 하나씩 놓입니다. 지도 칸 안이면 그 땅 자리(좌표)에 붙어 축척·범위·아틀라스 장이 바뀌어도 따라가고, 밖이면 종이에 고정됩니다. Esc로 끝냅니다.</div>`;return}
  if(!it){el.innerHTML='<div class="lo-n" style="padding-top:10px">종이에서 항목을 누르면 여기서 위치·크기·내용을 고칩니다.<br><br>왼쪽 도구(지도·그림·글자·범례·축척·방위·표·위치도·도형·화살표·심볼)를 누르고 종이에서 끌면 새 항목이 생깁니다.</div>';return}
  const num=(k,lab,u,st)=>f(lab,`<input data-p="${k}" data-ty="num" type="number" step="${st||.5}" value="${it[k]??0}">${u?`<span>${u}</span>`:''}`),chk=(k,lab)=>f('',`<label style="width:auto;color:#111827"><input type="checkbox" data-p="${k}"${it[k]?' checked':''}> ${lab}</label>`);
@@ -4894,6 +5097,9 @@ function loProps(){const d=LO.doc,el=LO.el.querySelector('.lo-pr');LO.tabK=LO.ta
    +((it.mkg==='pick')?(()=>{const I=loMkInfo(),on=new Set(it.mkl||[]);return I.length?`<div class="lo-bl">${I.map(g=>`<label><input type="checkbox" data-lo-mkg="${loEsc(g.id)}"${on.has(g.id)?' checked':''}> ${g.pv?'🔒':'👥'} ${loEsc(g.nm||'(이름 없음)')} <span style="color:#64748b">(${g.n})${g.hd?' · 지도에선 숨김':''}${g.id===d.mkG?' · 이 조판에서 보냄':''}</span></label>`).join('')}</div>`:'<div class="lo-n">그리기 묶음이 없습니다.</div>'})():'')
    +`<div class="lo-n">이 지도 칸에만 적용됩니다(지도 화면의 묶음 켜기·끄기는 그대로). 고른 묶음은 지도에서 숨겨 둔 것도 넣을 수 있습니다.</div>`
    +f('',`<button class="lo-b" data-lo="mksend">🖍️ 📌 붙인 심볼 → 그리기 묶음으로 보내기</button>`)
+   +`<div class="lo-ph" style="margin-top:8px">🗂 이 지도 칸 레이어·크기</div>`+f('레이어',sel([['','지도 화면대로 (켜진 레이어)'],['own','이 칸만 따로 고르기']],it.layM||'','data-p="layM"'))+(it.layM==='own'?loLayList(it)+`<div class="lo-n">이 칸을 찍을 때만 바꾸고 지도 화면은 그대로 둡니다. 라벨(소블록 이름·관로 라벨·수용가 라벨)도 여기서 켜고 끕니다.</div>`:'')
+   +f('아이콘·글자 크기',`<input data-p="ics" data-ty="num" type="number" min="25" max="400" step="10" value="${it.ics||100}"><span>%</span>`)+`<div class="lo-n">종이에서 아이콘·라벨이 너무 크거나 작을 때 바꿉니다(축척은 그대로, 100% = 지금). 바꾸면 이 칸을 다시 찍습니다.</div>`
+   +(it.src?`<div class="lo-ph" style="margin-top:8px">⧉ 상세도</div>`+f('원래 지도',sel(loMaps().filter(x=>x.id!==it.id).map(x=>[x.id,x.nm]),it.src,'data-p="src"'))+col('lc','범위 네모·연결선 색')+num('lw','범위 네모 굵기','mm',.05)+chk('lnk','연결선 그리기')+`<div class="lo-n">원래 지도에 이 칸의 범위가 네모로 그려지고 연결선이 붙습니다. ✋ 단추로 이 칸 안을 끌면 범위가 옮겨집니다.</div>`:'')
    +`<div class="lo-n">지도 칸에는 지금 켜진 레이어(배경·관로·시설물·사진 등)가 그대로 나옵니다. 레이어를 바꿨으면 🔄 다시 그리기. ✋ 단추를 켜면 칸 안에서 끌어 범위를 옮기고 휠로 축척을 바꿉니다.</div>`}
  else if(t==='text')h+=f('글자',`<textarea data-p="s">${loEsc(it.s)}</textarea>`)+`<div class="lo-n">자동 글자: ${['소블록','중블록','대블록','날짜','시각','축척','용지','현장','쪽','전체쪽','대외비'].map(x=>`<code data-tk="[@${x}]">[@${x}]</code>`).join(' ')} (누르면 넣어짐)</div>`
    +num('fs','글자 크기','pt',.5)+chk('fw','굵게')+col('col','글자 색')+f('가로 정렬',sel([['l','왼쪽'],['c','가운데'],['r','오른쪽']],it.al,'data-p="al"'))+f('세로 정렬',sel([['t','위'],['m','가운데'],['b','아래']],it.va,'data-p="va"'))
@@ -4916,39 +5122,107 @@ function loProps(){const d=LO.doc,el=LO.el.querySelector('.lo-pr');LO.tabK=LO.ta
    +(LO.tool==='sym'?'':`<div class="lo-ph" style="margin-top:8px">심볼 바꾸기</div>`+loSymPick(it.ik))
    +`<div class="lo-n">크기는 모서리를 끌거나 폭·높이로 바꿉니다(작은 쪽 기준 정사각형). 같은 심볼을 이어 놓으면 글씨의 첫 숫자가 1씩 늘어납니다. 범례에는 '표시 심볼'로 들어갑니다.</div>`}
  else if(t==='arrow')h+=f('방향',sel([['se','↘'],['e','→'],['ne','↗'],['n','↑'],['nw','↖'],['w','←'],['sw','↙'],['s','↓']],it.dir,'data-p="dir"'))+col('col','색')+num('sw','굵기','mm',.1);
+ const dashS=()=>f('선 모양',sel([['','━ 실선'],['d','╍ 파선'],['o','┈ 점선'],['dd','─ · ─ 1점쇄선']],it.dash||'','data-p="dash"')),headS=(k0,lab)=>f(lab,sel([['','없음'],['arw','▶ 화살촉'],['dot','● 점'],['bar','╱ 막대']],it[k0]||'',`data-p="${k0}"`)),opS=(k0,lab)=>f(lab,`<input data-p="${k0}" data-ty="num" type="number" min="0" max="100" step="5" value="${it[k0]??100}"><span>%</span>`);
+ const pinS=()=>{const mp=it.pin&&loIt(it.pin);return f('',`<label style="width:auto;color:#111827;font-weight:700"><input type="checkbox" data-p="pinC"${mp?' checked':''}> 📌 지도 자리에 붙임${mp?' ('+loEsc(mp.nm)+')':''}</label>`)+`<div class="lo-n">${mp?'땅 좌표에 붙어 지도 범위·축척·아틀라스 장이 바뀌어도 같은 자리를 따라갑니다.':'종이 고정: 지도를 움직여도 종이의 이 자리에 그대로 있습니다.'}</div>`};
+ if(t==='line'||t==='poly')h+=col('sc','선 색')+num('sw','선 굵기','mm',.05)+dashS()+(t==='poly'?col('fill','채움 색',1)+opS('fop','채움 불투명'):headS('a1','끝 모양')+headS('a0','시작 모양'))+opS('op','전체 불투명')+pinS()+`<div class="lo-n">꼭짓점(빨간 점)을 끌어 모양을 고칩니다(Shift 45°). 상자를 끌면 통째로 옮기고 모서리를 끌면 늘이고 줄입니다.</div>`;
+ else if(t==='circ')h+=col('sc','선 색')+num('sw','선 굵기','mm',.05)+dashS()+col('fill','채움 색',1)+opS('fop','채움 불투명')+opS('op','전체 불투명');
+ else if(t==='rect')h+=dashS()+opS('fop','채움 불투명');
+ else if(t==='call')h+=f('글자',`<textarea data-p="s">${loEsc(it.s)}</textarea>`)+num('fs','글자 크기','pt',.5)+chk('fw','굵게')+col('col','글자 색')+chk('halo','글자 흰 테두리')+f('가로 정렬',sel([['l','왼쪽'],['c','가운데'],['r','오른쪽']],it.al,'data-p="al"'))
+   +col('bg','상자 바탕',1)+col('bc','상자 테두리 색')+num('bd','상자 테두리','mm',.05)+col('lc','지시선 색')+num('lw','지시선 굵기','mm',.05)+headS('a1','지시선 끝')+pinS()+`<div class="lo-n">빨간 점(가리키는 곳)을 끌어 옮깁니다. 상자를 옮기면 지시선이 따라 붙습니다.</div>`;
+ else if(t==='dim')h+=f('글자',`<input data-p="txt" value="${loEsc(it.txt||'')}">`)+`<div class="lo-n">[@길이] = 지도 칸 위 두 점 사이 땅 길이 (지금 ${loEsc(loDimTxt(it,loCtx()))}) · 지도 칸 밖이면 '(지도 밖)'</div>`
+   +col('sc','색')+num('sw','선 굵기','mm',.05)+num('fs','글자 크기','pt',.5)+chk('fw','굵게')+f('끝 모양',sel([['arw','▶ 화살촉'],['bar','╱ 막대 (건축식)'],['dot','● 점']],it.hd||'arw','data-p="hd"'))+num('off','띄움 (보조선)','mm',.5)+pinS();
+ if(LO_ROT[t])h+=f('회전',`<input data-p="rot" data-ty="num" type="number" step="5" value="${it.rot||0}"><span>°</span><button class="lo-b" data-lo-rot="-15" title="왼쪽으로 15°">⟲</button><button class="lo-b" data-lo-rot="15" title="오른쪽으로 15°">⟳</button><button class="lo-b" data-lo-rot="90" title="90°">↻90</button>`);
+ if(t==='text')h+=chk('halo','글자 흰 테두리 (지도 위 글자 잘 보이게)');
+ h+=loStyRow();
  el.innerHTML=(it.t==='sym'?symTop:'')+h}
+function loMultiPanel(el,f,S){const g=S.every(o=>o.grp&&o.grp===S[0].grp);
+ el.innerHTML=`<div class="lo-ph">☑ ${S.length}개 골랐음<span style="flex:1"></span><button class="lo-b" data-lo="dup" title="복사 (Ctrl+D)">⧉</button><button class="lo-b" data-lo="del" title="지우기 (Delete)">🗑</button></div>`
+  +f('정렬',`<span class="lo-ab"><button class="lo-b" data-lo="al-l" title="왼쪽 맞춤">⇤ 왼쪽</button><button class="lo-b" data-lo="al-c" title="가로 가운데">↔ 가운데</button><button class="lo-b" data-lo="al-r" title="오른쪽 맞춤">오른쪽 ⇥</button><button class="lo-b" data-lo="al-t" title="위 맞춤">⤒ 위</button><button class="lo-b" data-lo="al-m" title="세로 가운데">↕ 중간</button><button class="lo-b" data-lo="al-b" title="아래 맞춤">⤓ 아래</button></span>`)
+  +f('간격 같게',`<span class="lo-ab"><button class="lo-b" data-lo="al-dh"${S.length<3?' disabled':''}>⇹ 가로</button><button class="lo-b" data-lo="al-dv"${S.length<3?' disabled':''}>⇳ 세로</button></span>`)
+  +f('크기 맞춤',`<span class="lo-ab"><button class="lo-b" data-lo="al-w">폭 같게</button><button class="lo-b" data-lo="al-h">높이 같게</button></span>`)
+  +f('묶기',`<span class="lo-ab"><button class="lo-b${g?' on':''}" data-lo="grp">🔗 묶기 (Ctrl+G)</button><button class="lo-b" data-lo="ungrp">🔓 풀기</button></span>`)
+  +(S.some(o=>LO_ROT[o.t]||o.t==='sym')?f('회전',`<span class="lo-ab"><button class="lo-b" data-lo="rot-">⟲ 15°</button><button class="lo-b" data-lo="rot+">⟳ 15°</button></span>`):'')
+  +loStyRow()
+  +`<div class="lo-n">크기 맞춤은 마지막에 누른 항목(${loEsc((loIt(LO.sel)||S[0]).nm||'')}) 기준입니다. 고르기: Shift+누르기 · 빈 곳에서 끌어 네모로 · Ctrl+A 모두. 끌면 같이 움직이고, 화살표 키로 1mm(Shift 10mm)씩 옮깁니다.</div>`}
+function loLayList(it){const R=loLayRows(),on=it.lay||{};return R.length?`<div class="lo-bl" style="max-height:240px">${R.map(r=>{let c=null;try{c=r.c?r.c():null}catch(_){}const v=r.k in on?!!on[r.k]:(()=>{try{return !!r.on()}catch(_){return false}})();return `<label><input type="checkbox" data-lo-ly="${r.k}"${v?' checked':''}> ${loEsc(r.n)}${c!=null?` <span style="color:#64748b">(${(+c).toLocaleString()})</span>`:''}</label>`}).join('')}</div>`:'<div class="lo-n">레이어 목록을 찾지 못했습니다(작업 화면 레이어 창).</div>'}
 function loSymPick(cur){const C=loSymCat();if(!C.length)return'<div class="lo-n" style="color:#b45309">심볼 목록을 아직 못 읽었습니다(앱을 다 불러온 뒤 다시 열어 주세요).</div>';const gs=[...new Set(C.map(x=>x.g))];
  return gs.map(g=>`<div class="lo-n" style="font-weight:700;color:#1e3a8a;margin:6px 0 2px">${g}</div><div class="lo-sy">${C.filter(x=>x.g===g).map(x=>`<button class="lo-b${x.k===cur?' on':''}" data-lo-sym="${loEsc(x.k)}" title="${loEsc(x.n)}"><img src="${x.u}" alt=""><span>${loEsc(x.n)}</span></button>`).join('')}</div>`).join('')}
 /* ---- 내보내기: 장마다 지도 칸을 출력 해상도로 다시 찍고 같은 함수로 그림 ---- */
-async function loOut(kind){if(LO.busy){loSt('지도를 그리는 중입니다. 잠시 뒤 다시 눌러 주세요.');return}const d=LO.doc,A=d.atlas,all=A.on&&LO.el.querySelector('[data-lo-rng]').value==='all',BL=A.on?loBlocks():[];
+/* ===== 🧩 소블록 골라 출력 (2026-12-11 사용자 '조판 모드에서 소블록 선택하여 출력' → B안 + '선택된 외 블록은 흐리게') =====
+   위쪽 🧩 단추(또는 🧩 소블록 탭)를 누르면 고르기 시작: 종이의 지도 칸에서 소블록을 누르면 넣고 다시 누르면 뺌(끌면 지도 이동·휠 축척).
+   오른쪽에서 찾기·목록으로도 고름. 고르는 동안 지도 칸은 아틀라스 맞춤을 멈추고, 고른 블록 밖은 흐리게·고른 블록은 파란 테두리·이름.
+   ✔ 다 골랐음 = 아틀라스 켜고 고른 블록만(블록마다 한 장 또는 고른 블록 한 장에), 지도는 장마다 블록에 맞춤·바깥 흐림·제목 [@소블록]·위치도 강조. */
+function loBkFit(it,names,pad){const s=new Set(names),fs=[];bpBlocks().forEach(b=>{if(s.has(b.n))fs.push(...b.fs)});if(!fs.length)return null;return loAtlasView(it,{fs},{fit:'fit',pad:pad==null?12:pad})}
+function loBkStart(){const d=LO.doc,A=d.atlas;if(!bpBlocks().length){LW().alert('소블록 경계(② 소블록)가 없어 고를 수 없습니다.');return}
+ let mp=loIt(A.map);if(!mp||mp.hide)mp=loMaps().find(x=>!x.hide);if(!mp){LW().alert('지도 칸이 없습니다. 왼쪽 🗺 지도로 지도 칸을 먼저 넣어 주세요.');return}
+ const was=JSON.stringify(d),cur=A.on&&A.list&&A.list.length&&A.list[0]!=='(없음)'?A.list.slice():[];loPush();
+ /* 지금 보이던 장(아틀라스)의 범위를 지도 칸에 옮겨, 고르는 동안 같은 자리에서 시작 */
+ if(A.on&&A.map===mp.id){const v=loCtx().view[mp.id];if(v){mp.c=v.c.slice();mp.sc=v.sc}}
+ if(cur.length){const v=loBkFit(mp,cur,15);if(v){mp.c=v.c;mp.sc=v.sc}}
+ LO.bpk={map:mp.id,sel:cur,was};LO.pan=false;LO.tool=null;LO.sel=null;LO.tab='bk';LO.bkq='';loCommit(true);
+ loSt('🧩 지도 칸에서 소블록을 누르면 넣고, 다시 누르면 뺍니다 · 끌면 지도 이동 · 휠로 축척 · 고른 블록 밖은 흐리게 보입니다')}
+function loBkToggle(n){const K=LO.bpk;if(!K||!n)return;const i=K.sel.indexOf(n);if(i>=0)K.sel.splice(i,1);else{const o=bpBlocks().map(b=>b.n);K.sel.push(n);K.sel.sort((a,b)=>o.indexOf(a)-o.indexOf(b))}
+ loRender();loSt(`🧩 ${n} ${i>=0?'뺌':'넣음'} · 고른 소블록 ${K.sel.length}개`)}
+function loBkDone(nt){const K=LO.bpk;if(!K)return;LO.bpk=null;const d=LO.doc,A=d.atlas;loPush();
+ if(!K.sel.length){A.on=0;A.list=[];LO.tab=nt||'it';loCommit(true);loSt('🧩 고른 소블록이 없어 아틀라스를 껐습니다(지도 칸 범위 그대로 한 장).');return}
+ A.on=1;A.map=K.map;A.list=K.sel.slice();A.cur=0;A.fit='fit';if(!(+A.fade))A.fade=2;LO.tab=nt||'at';
+ const rg=LO.el&&LO.el.querySelector('[data-lo-rng]');if(rg)rg.value='all';loCommit(true);
+ const n=loBlocks().length;loSt(`🧩 ${K.sel.length}개 소블록 → ${n}장 · 장마다 지도를 블록에 맞추고 바깥은 흐리게 · 아래 ◀ ▶ 로 미리 보고 🖨 PDF·🖼 PNG·📝 한글로 출력`)}
+function loBkCancel(){const K=LO.bpk;if(!K)return;LO.bpk=null;try{LO.doc=JSON.parse(K.was)}catch(_){}LO.tab='it';loCommit(true);loSt('🧩 고르기를 취소했습니다.')}
+/* 고르는 동안 지도 칸 위: 고른 블록 밖 흐림(아틀라스 흐림 세기) + 파란 테두리 + 이름 */
+function loBkPaint(g,k,X,Y,W,H,crs,z,x0,y0,f){const K=LO.bpk,s=new Set(K.sel),P=c=>{const p=crs.latLngToPoint(L.latLng(c[1],c[0]),z);return[X+(p.x-x0)*f,Y+(p.y-y0)*f]},R=[];
+ bpBlocks().forEach(b=>{if(!s.has(b.n))return;const rg=[];b.fs.forEach(ft=>{const q=ft.geometry;if(!q)return;(q.type==='Polygon'?[q.coordinates]:q.type==='MultiPolygon'?q.coordinates:[]).forEach(pl=>pl.forEach(r=>rg.push(r.map(P))))});if(rg.length)R.push({n:b.n,rg})});
+ const fa=BP_FADE[+LO.doc.atlas.fade||2]||.55;g.beginPath();g.rect(X,Y,W,H);R.forEach(o=>o.rg.forEach(r=>{r.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()}));g.fillStyle=`rgba(${BP_FC},${fa})`;g.fill('evenodd');
+ g.lineJoin='round';R.forEach(o=>{g.beginPath();o.rg.forEach(r=>{r.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()});g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=1.4*k;g.stroke();g.strokeStyle='#1d4ed8';g.lineWidth=.7*k;g.stroke();
+  let a=1e9,b=-1e9,c=1e9,e=-1e9;o.rg.forEach(r=>r.forEach(([x,y])=>{if(x<a)a=x;if(x>b)b=x;if(y<c)c=y;if(y>e)e=y}));const cx=Math.min(X+W-4*k,Math.max(X+4*k,(a+b)/2)),cy=Math.min(Y+H-3*k,Math.max(Y+3*k,(c+e)/2));
+  g.font=loFT(800,9,k);g.textAlign='center';g.textBaseline='middle';g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=.9*k;g.strokeText(o.n,cx,cy);g.fillStyle='#1d4ed8';g.fillText(o.n,cx,cy)})}
+function loBkPanel(el,f,sel){const K=LO.bpk,A=LO.doc.atlas,all=bpBlocks(),on=new Set(K.sel),grp=new Map();all.forEach(b=>{const g=bpGrp(b);grp.set(g,(grp.get(g)||[]).concat([b]))});
+ const sc=el.querySelector('.lo-bl'),st=sc?sc.scrollTop:0,np=K.sel.length?(A.one&&K.sel.length>1?1:K.sel.length):0;
+ el.innerHTML=`<div class="lo-ph">🧩 소블록 골라 출력</div>`
+  +`<div class="lo-n">① 종이의 <b>지도 칸(파란 테두리)</b>에서 소블록을 누르면 넣고, 다시 누르면 뺍니다. 끌면 지도 이동, 휠로 축척.<br>② 아래 찾기 칸·목록으로도 고릅니다. 고른 블록 밖은 흐리게 보입니다.<br>③ <b>✔ 다 골랐음</b> → 장마다 지도가 블록에 맞춰지고 제목·위치도가 그 블록으로 바뀝니다.</div>`
+  +f('찾기',`<input data-bkq list="loBkDl" placeholder="블록 이름 (예: YD06) 쓰고 Enter" autocomplete="off"><datalist id="loBkDl">${all.map(b=>`<option value="${loEsc(b.n)}">`).join('')}</datalist>`)
+  +`<div class="lo-ph" style="margin-top:4px">고른 소블록 <span style="font-weight:400;font-size:11px">${K.sel.length}개 · 누르면 뺌</span><span style="flex:1"></span><button class="lo-b" data-lo="bkclr">모두 빼기</button></div>`
+  +`<div class="lo-bkc">${K.sel.map(n=>`<span class="lo-chip" data-bk="${loEsc(n)}" title="빼기">${loEsc(n)} ✕</span>`).join('')||'<span class="lo-n" style="padding:0">아직 없습니다. 지도 칸에서 블록을 눌러 보세요.</span>'}</div>`
+  +f('출력 방식',`<select data-bko><option value="0"${A.one?'':' selected'}>블록마다 한 장씩</option><option value="1"${A.one?' selected':''}>고른 블록을 한 장에 (묶어서)</option></select>`)
+  +f('바깥 흐림',`<select data-bkf>${[[1,'약하게'],[2,'보통'],[3,'진하게']].map(([v,t])=>`<option value="${v}"${(+A.fade||2)===v?' selected':''}>${t}</option>`).join('')}</select>`)
+  +`<div class="lo-f" style="flex-wrap:wrap"><button class="lo-b p" data-lo="bkdone">✔ 다 골랐음 (${np}장 미리 보기)</button><button class="lo-b" data-lo="bkfit" title="고른 블록이 다 보이게 지도 칸 범위를 맞춥니다">⤢ 고른 블록 보기</button><button class="lo-b" data-lo="bkx">취소</button></div>`
+  +`<div class="lo-f" style="flex-wrap:wrap"><span style="font-size:11.5px;color:#475569">바로 출력</span><button class="lo-b" data-lo="bkpdf">🖨 PDF</button><button class="lo-b" data-lo="bkpng">🖼 PNG</button><button class="lo-b" data-lo="bkhwpx">📝 한글</button></div>`
+  +`<div class="lo-ph" style="margin-top:4px">목록에서 고르기</div><div class="lo-bl">${[...grp.entries()].map(([g,bs])=>{const n=bs.filter(b=>on.has(b.n)).length;return `<label style="background:#f8fafc;font-weight:700"><input type="checkbox" data-bkg="${loEsc(g)}"${n===bs.length?' checked':''}> ${loEsc(g)} (${n}/${bs.length})</label>`+bs.map(b=>`<label style="padding-left:20px"><input type="checkbox" data-bkc="${loEsc(b.n)}"${on.has(b.n)?' checked':''}> ${loEsc(b.n)}</label>`).join('')}).join('')}</div>`
+  +`<div class="lo-n">'한 장에'로 묶으면 표의 월별 유수율·관로 현황은 블록 하나 기준이라 '확인 필요'로 나옵니다. 블록별 숫자가 필요하면 '블록마다 한 장씩'을 쓰세요.</div>`;
+ const s2=el.querySelector('.lo-bl');if(s2)s2.scrollTop=st}
+async function loOut(kind){if(LO.bpk)loBkDone();if(LO.busy){loSt('지도를 그리는 중입니다. 잠시 뒤 다시 눌러 주세요.');return}const d=LO.doc,A=d.atlas,all=A.on&&LO.el.querySelector('[data-lo-rng]').value==='all',BL=A.on?loBlocks():[];
  if(A.on&&!BL.length){LW().alert('아틀라스에서 출력할 소블록을 골라 주세요.');return}
  const pages=A.on?(all?BL.map((b,i)=>({b,i})):[{b:BL[A.cur|0],i:A.cur|0}]):[{b:undefined,i:0}],n=pages.length,[pw,ph]=loPS(d),dpm=d.dpi/25.4;
+ if(pw*ph*dpm*dpm>2.4e8){LW().alert(`${loPaperNm(d)} ${d.dpi}dpi는 그림이 너무 커서(${Math.round(pw*dpm)}×${Math.round(ph*dpm)}) 만들 수 없습니다. 해상도를 낮추거나 용지를 줄여 주세요.`);return}
  if(n>30&&!LW().confirm(`${n}장을 만듭니다. 한 장에 2~4초씩 약 ${Math.ceil(n*3/60)}분 걸립니다. 계속할까요?`))return;
  const dt=new Date(),pd=v=>String(v).padStart(2,'0'),ds=`${dt.getFullYear()}${pd(dt.getMonth()+1)}${pd(dt.getDate())}`,safe=s=>String(s).replace(/[\\/:*?"<>|]/g,'_').slice(0,80);
  let w=null;if(kind==='pdf'){w=LW().open('','loPrint','width=1000,height=800');if(!w){LW().alert('팝업이 막혀 인쇄 창을 못 열었습니다. 팝업을 허용해 주세요.');return}w.document.open();w.document.write('<!doctype html><meta charset="utf-8"><title>조판 출력</title><p style="font-family:sans-serif;padding:20px">⏳ 조판 출력 만드는 중… 창을 닫지 마세요.</p>');w.document.close()}
- const m0=G('map'),vc=m0.getCenter(),vz=m0.getZoom(),pp=loInPop();loCover(1);LO.busy=true;LO.stop=false;const sb=LO.el.querySelector('[data-lo="stop"]');sb.hidden=false;const urls=[],zip=kind==='png'&&n>1?new JSZip():null,D=kind==='hwpx'?F('hwpxNew',d.name||'조판'):null,fail=[];let done=0,masked=0,note='',one=null,base='';
+ const m0=G('map'),vc=m0.getCenter(),vz=m0.getZoom(),pp=loInPop();loCover(1);LO.busy=true;LO.stop=false;const sb=LO.el.querySelector('[data-lo="stop"]');sb.hidden=false;const urls=[],zip=(kind==='png'||kind==='svg')&&n>1?new JSZip():null,D=kind==='hwpx'?F('hwpxNew',d.name||'조판'):null,fail=[];let done=0,masked=0,note='',one=null,base='';
  try{for(const pg of pages){if(LO.stop)break;try{const shots=new Map(),ctx=A.on?loCtx(pg.b,pg.i,BL.length,shots):loCtx(undefined,0,1,shots);
     for(const it of loMaps()){if(LO.stop)break;if(it.hide)continue;loSt(`🖨 ${A.on?`${pg.b.n} (${done+fail.length+1}/${n}) `:''}${it.nm} 그리는 중…`);const pre=LO.shot.get(loSK(it,ctx));
      if(pre&&!loStale(it,Object.assign({},ctx,{shots:LO.shot}),dpm))shots.set(loSK(it,ctx),pre);else shots.set(loSK(it,ctx),await loShot(it,ctx,dpm))}
     if(LO.stop)break;const c2=A.on?loCtx(pg.b,pg.i,BL.length,shots):loCtx(undefined,0,1,shots);
+    if(kind==='svg'){const K=10,SV=new LoSvg(pw*K,ph*K,pw,ph);loDraw(SV,K,c2);shots.forEach(s=>{masked+=s.masked||0;if(s.note)note=s.note});const fn=safe(loTok(A.on?A.fn||'조판_[@소블록]':(d.name||'조판')+'_[@날짜]',c2)).replace(/\s+/g,'_');if(!base)base=A.on&&all?safe(`조판_${d.name||''}_${n}장_${ds}`).replace(/\s+/g,'_'):fn;
+     const bl=new Blob([SV.toString()],{type:'image/svg+xml'});if(zip)zip.file(`${String(pg.i+1).padStart(3,'0')}_${fn}.svg`,bl);else one=bl;done++;continue}
     const cv=document.createElement('canvas');cv.width=Math.round(pw*dpm);cv.height=Math.round(ph*dpm);loDraw(cv.getContext('2d'),dpm,c2);shots.forEach(s=>{masked+=s.masked||0;if(s.note)note=s.note});
     const fn=safe(loTok(A.on?A.fn||'조판_[@소블록]':(d.name||'조판')+'_[@날짜]',c2)).replace(/\s+/g,'_');if(!base)base=A.on&&all?safe(`조판_${d.name||''}_${n}장_${ds}`).replace(/\s+/g,'_'):fn;
     if(kind==='pdf'){const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92));urls.push(URL.createObjectURL(bl))}
     else if(kind==='png'){const bl=await new Promise(r=>cv.toBlob(r,'image/png'));if(zip)zip.file(`${String(pg.i+1).padStart(3,'0')}_${fn}.png`,bl);else one=bl}
     else if(kind==='hwpx'){const bb=F('hwpxB64',cv.toDataURL('image/jpeg',.9));if(!bb)throw new Error('그림 변환 실패');const tt=loTok(A.on?'[@소블록] '+(d.name||''):d.name||'조판',c2);
-     if(!done)F('hwpxTitle',D,tt);else{D.pb=1;F('hwpxP',D,tt,{c:9,pp:21})}F('hwpxImg',D,bb.bytes,'jpg',cv.width,cv.height,170)}
+     if(!done)F('hwpxTitle',D,tt);else{D.pb=1;F('hwpxP',D,tt,{c:9,pp:21})}F('hwpxImg',D,bb.bytes,'jpg',cv.width,cv.height,Math.min(170,pw))}
     done++}
    catch(err){console.error('조판 출력',err);fail.push(`${pg.b?pg.b.n+': ':''}${(err&&err.message)||err}`)}}
   if(!done)throw new Error(fail.length?'모두 실패 — '+fail.join(' / '):'멈췄습니다');
   const ex=(LO.stop?` · 멈춤(${done}/${n}장까지)`:'')+(fail.length?` · ⚠ 못 만든 장 ${fail.length}개(${fail.join(' / ')})`:'')+(masked?` · 고객 정보 ${masked}곳 가림`:'')+(note?' · '+note:'');
   if(kind==='pdf'){if(w.closed)throw new Error('인쇄 창이 닫혔습니다');const ori=d.ori==='p'?'portrait':'landscape';
-   w.document.open();w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${loEsc(base)}</title><style>@page{size:${d.p} ${ori};margin:0}html,body{margin:0;background:#e5e7eb}img{display:block;width:${pw}mm;height:${ph}mm;margin:0 auto 8px;background:#fff}.bar{position:sticky;top:0;padding:8px;background:#1f2937;color:#fff;font:13px sans-serif;display:flex;gap:8px;align-items:center}.bar button{font:inherit;padding:4px 10px;cursor:pointer}@media print{.bar{display:none}html,body{background:#fff}img{margin:0;width:auto;height:auto;max-width:${pw}mm;max-height:${ph-.8}mm;page-break-after:always;page-break-inside:avoid}img:last-child{page-break-after:auto}}</style></head><body><div class="bar"><button onclick="print()">🖨 인쇄 · PDF로 저장</button><span>${done}쪽 · 용지 ${d.p} ${d.ori==='p'?'세로':'가로'} · 여백 없음 · 인쇄 창에서 'PDF로 저장'을 고르면 PDF 파일이 됩니다</span></div>${urls.map(u=>`<img src="${u}" alt="조판">`).join('')}</body></html>`);w.document.close();
+   w.document.open();w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${loEsc(base)}</title><style>@page{size:${pw}mm ${ph}mm;margin:0}html,body{margin:0;background:#e5e7eb}img{display:block;width:${pw}mm;height:${ph}mm;margin:0 auto 8px;background:#fff}.bar{position:sticky;top:0;padding:8px;background:#1f2937;color:#fff;font:13px sans-serif;display:flex;gap:8px;align-items:center}.bar button{font:inherit;padding:4px 10px;cursor:pointer}@media print{.bar{display:none}html,body{background:#fff}img{margin:0;width:auto;height:auto;max-width:${pw}mm;max-height:${ph-.8}mm;page-break-after:always;page-break-inside:avoid}img:last-child{page-break-after:auto}}</style></head><body><div class="bar"><button onclick="print()">🖨 인쇄 · PDF로 저장</button><span>${done}쪽 · 용지 ${loPaperNm(d)} · 여백 없음 · 인쇄 창에서 'PDF로 저장'을 고르면 PDF 파일이 됩니다</span></div>${urls.map(u=>`<img src="${u}" alt="조판">`).join('')}</body></html>`);w.document.close();
    const ims=[...w.document.querySelectorAll('img')];await Promise.all(ims.map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r})));setTimeout(()=>{try{w.focus();w.print()}catch(_){}},300);loSt(`🖨 인쇄 창을 열었습니다 (${done}쪽)`+ex)}
-  else if(kind==='png'){if(zip){zip.file('읽어주세요.txt',`조판 '${d.name||''}' ${done}장 · ${d.p} ${d.ori==='p'?'세로':'가로'} · ${d.dpi}dpi\r\n출력 ${fmtDTv(Date.now())}\r\n관로가 보이는 그림은 대외비입니다(외부 반출 금지).\r\n`);loDl(await zip.generateAsync({type:'blob'}),base+'.zip')}else loDl(one,base+'.png');loSt(`🖼 그림 ${done}장 저장 완료`+ex)}
+  else if(kind==='svg'){if(zip){zip.file('읽어주세요.txt',`조판 '${d.name||''}' ${done}장 · ${loPaperNm(d)} · SVG(글자·선·도형 벡터, 지도 칸은 그림)\r\n출력 ${fmtDTv(Date.now())}\r\n관로가 보이는 그림은 대외비입니다(외부 반출 금지).\r\n`);loDl(await zip.generateAsync({type:'blob'}),base+'_SVG.zip')}else loDl(one,base+'.svg');loSt(`✒ SVG ${done}장 저장 완료 (일러스트레이터·인크스케이프·한글에서 열기)`+ex)}
+  else if(kind==='png'){if(zip){zip.file('읽어주세요.txt',`조판 '${d.name||''}' ${done}장 · ${loPaperNm(d)} · ${d.dpi}dpi\r\n출력 ${fmtDTv(Date.now())}\r\n관로가 보이는 그림은 대외비입니다(외부 반출 금지).\r\n`);loDl(await zip.generateAsync({type:'blob'}),base+'.zip')}else loDl(one,base+'.png');loSt(`🖼 그림 ${done}장 저장 완료`+ex)}
   else if(kind==='hwpx'){F('hwpxP',D,`조판 '${d.name||''}' · ${done}쪽 · 관로 포함 그림은 대외비`,{c:7});const sv=G('hwpxSave');if(typeof sv!=='function')throw new Error('한글 저장 함수를 찾지 못했습니다');await sv(D,base+'.hwpx');loSt(`📝 한글 파일 저장 완료 (${done}쪽)`+ex)}}
  catch(e){console.warn('조판 출력',e);loSt('출력하지 못했습니다: '+(e&&e.message||e));if(w&&!w.closed&&!urls.length)w.close()}
  finally{LO.busy=false;sb.hidden=true;loCover(0);if(pp)try{m0.setView(vc,vz,{animate:false})}catch(_){}if(kind==='pdf')setTimeout(()=>urls.forEach(u=>{try{URL.revokeObjectURL(u)}catch(_){}}),600000);loRender(true)}}
-window.loOpen=loOpen;window.LO=LO;LO.fn={loRender,loCommit,loAct,loCtx,loPop,loPopBack,loInPop};
+window.loOpen=loOpen;window.LO=LO;LO.fn={loRender,loCommit,loAct,loCtx,loPop,loPopBack,loInPop,loShot,loLayApply,loDefDoc,loMaps};
 
 window.bpOpen=bpOpen;window.BPR=BP;window.bpCust=bpCust;
 })();
