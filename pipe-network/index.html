@@ -5518,7 +5518,7 @@ const blkCol=(rows,names)=>{const h=rows[0]||[];let best=-1,bn=0;if(names&&names
 /* ── 파일 읽기·종류 알아보기 ── */
 async function walk(items){const out=[];const rd=en=>new Promise(res=>{if(en.isFile)en.file(f=>{out.push(f);res()},()=>res());else if(en.isDirectory){const r=en.createReader(),all=[];const nx=()=>r.readEntries(async es=>{if(!es.length){for(const e of all)await rd(e);res()}else{all.push(...es);nx()}},()=>res());nx()}else res()});
  for(const it of items){const en=it.webkitGetAsEntry&&it.webkitGetAsEntry();if(en)await rd(en);else{const f=it.getAsFile&&it.getAsFile();if(f)out.push(f)}}return out}
-async function ingest(files){if(!files.length)return;J.busy=true;render();const sets=new Map(),tabs=[],odd=[];
+async function ingest(files){if(window.gwInpPre)try{files=await window.gwInpPre(files)}catch(e){console.warn('v69',e)}if(!files.length)return;J.busy=true;render();const sets=new Map(),tabs=[],odd=[];
  files.forEach(f=>{const e=ext(f.name);if(['shp','dbf','prj','cpg','shx','sbn','sbx','qix','dxf'].includes(e)){const k=base(f.name);(sets.get(k)||sets.set(k,[]).get(k)).push(f)}else if(['xlsx','xlsm','xls','csv','txt','tsv'].includes(e))tabs.push(f);else odd.push(f)});
  for(const [k,fs] of sets){const keep=fs.filter(f=>['shp','dbf','prj','cpg','dxf'].includes(ext(f.name)));J.items=J.items.filter(x=>x.name!==k);
   const it={id:++J.seq,name:k,files:keep,kind:'layer',st:'ok',msg:''};try{const ly=(await readLayers(keep,J.enc))[0];if(!ly)throw new Error('.shp가 없습니다');if(ly.err)throw new Error(ly.err);it.ly=ly;it.n=ly.recs.length;it.geo=ly.kind;
@@ -5536,7 +5536,7 @@ async function ingest(files){if(!files.length)return;J.busy=true;render();const 
  const one=(r,score)=>{const xs=J.items.filter(x=>x.role===r&&x.st!=='err');if(xs.length<2)return;xs.sort((a,b)=>score(b)-score(a)).slice(1).forEach(x=>{x.role='skip';x.st='warn';x.msg=RL[r]+'가 둘 이상 — 쓸 것을 고르세요'})};
  crsChk();pipeChk();one('blk',x=>(/소/.test(x.name)?1e9:0)+(x.n||0));one('meta',x=>x.n||0);one('sply',x=>x.n||0);one('book',()=>0);one('use',x=>x.n||0);one('lk',()=>0);
  if(odd.length)toast(`${odd.map(f=>f.name).slice(0,3).join(', ')}${odd.length>3?' 등':''}은(는) 자료함에서 쓰지 않습니다${odd.some(f=>/\.inp$/i.test(f.name))?' (.inp는 파일 › 열기)':''}.`,6000);
- J.busy=false;IW.tab='d';winOpen('iw');render()}
+ J.busy=false;IW.tab='d';winOpen('iw');if(window.gwInpPost)try{window.gwInpPost()}catch(e){console.warn('v69',e)}render()}
 
 function useByBlock(U){if(!S.net)throw new Error('관망이 없습니다');const N=S.net.nodes,hw=new Float64Array(N.length);S.net.links.forEach(l=>{const h=(l.len||0)/2;if(l.n1)hw[l.n1-1]+=h;if(l.n2)hw[l.n2-1]+=h});const bl=new Map();N.forEach((nd,i)=>{if(nd.type!==0||!nd.blk)return;let o=bl.get(nd.blk);if(!o)bl.set(nd.blk,o={idx:[],w:[],sw:0});o.idx.push(i);o.w.push(hw[i]);o.sw+=hw[i]});if(!bl.size)throw new Error('수도계량기 SHP가 없고, 관망 절점에 소블록도 없어 부과량을 붙일 곳이 없습니다. 계량기 SHP나 블록 경계 SHP를 함께 넣어 주세요');
  const low=new Map([...bl].map(([n,b])=>[String(n).trim().toLowerCase(),b])),rows=U.rows,jb=blkCol(rows,new Set(low.keys())),jv=+U.f2;if(jb<0)throw new Error('엑셀에서 소블록 열을 찾지 못했습니다');
@@ -5591,6 +5591,7 @@ async function applyAll(){if(J.busy)return;const Ps=live('pipe').sort((a,b)=>(b.
  // 7 블록 유수율 → 블록 누수 창에 넣어 두기(계수 보정은 해석을 반복하므로 창에서 확인 후 적용)
  const L=live('lk')[0];if(L)await step(L,()=>{IW.lkTxt=L.rows.map(r=>r.map(v=>String(v??'').replace(/,/g,'')).join(',')).join('\n');toolsTab('lkb');setTimeout(()=>{const t=$('lkT'),b=$('lkRead');if(t&&b){t.value=IW.lkTxt;b.click()}},80);return'블록 누수 창에 넣음 — [배분 적용]을 누르세요'});
  }finally{J.busy=false;render()}
+ if(window.gwInpDem)await window.gwInpDem();
  const d=J.items.filter(x=>x.st==='done').length,e=J.items.filter(x=>x.st==='err').length;toast(`자료함 적용: ${d}개 반영${e?` · 오류 ${e}개`:''}. 단계 안내 탭에서 남은 일을 확인하세요.`,7000)}
 
 /* ── 화면 ── */
@@ -8497,6 +8498,34 @@ try{const btn=gb('elvDem','mount','DEM 지반고',{tip:'DEM 파일(.img·.tif·.
  if($('gp')&&T.rib)gpRib(T.rib)}catch(e){console.warn('v68 rib',e)}
 window.__gw68={D,load,calc,apply,sample,readImg,readTif,readAsc,unzip,crsOfWkt,pickCrs,target,open};
 })()}catch(e){console.warn('v68',e)}
+/* ════ v69 📦 '스마트 물길해석 만들기'(geo-inp) 재료 묶음 받기 (2026-12-12) ════
+   그 앱이 만든 zip(물길해석_대응표.json이 든 것)을 📎 자료함에 그대로 넣으면: zip을 풀어 자료함에 넣고 · 대응표를 저절로 반영하고 ·
+   DEM/ 폴더 파일은 ▶ 순서대로 적용이 끝난 뒤 🗻 DEM 지반고(v68)로 반영(반영 전 확인 창). 대응표가 없는 보통 zip은 예전처럼 자료함에서 쓰지 않음. */
+try{(()=>{
+let MAP=null,DEMF=[];
+const ext=n=>((n.match(/\.([a-z0-9]+)$/i)||[])[1]||'').toLowerCase(),isMap=n=>/(^|\/)물길해석_대응표\.json$/.test(n);
+/* 모든 파일을 푸는 작은 zip 읽기(무압축·deflate, 이름은 UTF-8 → 안 되면 EUC-KR) */
+async function unzipAll(u){const dv=new DataView(u.buffer,u.byteOffset,u.byteLength);let e=-1;for(let i=u.length-22;i>=Math.max(0,u.length-70000);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw new Error('ZIP 구조를 읽지 못했습니다');const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const out=[];
+ for(let k=0;k<n;k++){if(dv.getUint32(p,true)!==0x02014b50)break;const fl=dv.getUint16(p+8,true),md=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true),nb=u.subarray(p+46,p+46+nl);
+  let name;try{name=new TextDecoder('utf-8',{fatal:!(fl&0x800)}).decode(nb)}catch(_){name=new TextDecoder('euc-kr').decode(nb)}p+=46+nl+xl+cl;if(/\/$/.test(name))continue;
+  const ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),raw=u.subarray(ds,ds+cs);let d;
+  if(md===0)d=raw;else if(md===8)d=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());else continue;out.push({name,u:d})}
+ return out}
+window.gwInpPre=async function(files){const out=[];
+ for(const f of files){if(ext(f.name)!=='zip'){out.push(f);continue}let ents=null;try{ents=await unzipAll(new Uint8Array(await f.arrayBuffer()))}catch(e){out.push(f);continue}
+  if(!ents.some(e=>isMap(e.name))){out.push(f);continue}let n=0;DEMF=[];
+  for(const e of ents){const nm=e.name.split('/').pop();if(!nm)continue;
+   if(isMap(e.name)){try{MAP=JSON.parse(new TextDecoder().decode(e.u))}catch(_){toast('재료 묶음의 대응표를 읽지 못했습니다.',5000)}continue}
+   if(/(^|\/)DEM\//.test(e.name)){DEMF.push(new File([e.u],nm));continue}
+   if(/\.(md|json)$/i.test(nm))continue;out.push(new File([e.u],nm));n++}
+  toast(`📦 물길해석 만들기 재료 묶음: 파일 ${n}개를 자료함에${DEMF.length?` · DEM ${DEMF.length}개는 적용이 끝난 뒤 지반고로`:''}`,6000)}
+ return out};
+window.gwInpPost=function(){if(!MAP||!window.__gw36)return;const m=MAP;MAP=null;try{const r=window.__gw36.applyMap(m);
+ toast(`📦 재료 묶음 대응표 ${r.ok}개 반영${r.miss.length?' · 자료함에 없는 파일: '+r.miss.slice(0,3).join(', '):''}${r.warn.length?' · 확인: '+r.warn[0]:''}${(m.notes||[]).length?' · 메모 '+m.notes.length+'건(00_먼저읽기)':''}`,8000)}catch(e){toast('재료 묶음 대응표를 반영하지 못했습니다: '+(e.message||e),7000)}};
+window.gwInpDem=async function(){if(!DEMF.length||!S.net||!window.__gw68)return;const fs=DEMF;DEMF=[];
+ try{toast('⛰️ 재료 묶음의 DEM으로 지반고를 계산합니다…',4000);await window.__gw68.load(fs);window.__gw68.apply()}catch(e){toast('DEM 지반고를 반영하지 못했습니다: '+(e.message||e)+' — 도구 › 입출력 › 🗻 DEM 지반고에서 직접 넣어 주세요.',8000)}};
+})()}catch(e){console.warn('v69',e)}
 /* ════ v70 🗻 DEM 지도 레이어 (2026-12-09) ════
    v68에서 읽은 DEM(또는 레이어 창 '📂 DEM 추가')을 2D 지도에 높이별 색 + 음영(힐셰이드)으로 그린다. 배경지도 위·관망 아래.
    레이어 창 'DEM 표고' 무리: 켜기/끄기, 투명도, 음영 켬/끔, 색 범위(최저~최고 m) 범례, 지우기. 지도에 마우스를 올리면 그 자리 DEM 표고를 상태줄에 보임.
