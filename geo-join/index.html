@@ -10921,11 +10921,13 @@ function mgMz(){if(typeof MZ==='undefined'||!MZ.rec||!MZ.rec.fc||!MZ.rec.fc.feat
 async function mgStat(){const R=new Map(),g=n=>{let o=R.get(n);if(!o)R.set(n,o={n,c:0,big:0,q:0,y:null,m:null,s:null,b:null,r:null,mn:null});return o};
  const B=mgBlk();if(B)B.polys.forEach(p=>g(p.n));let nc=0;
  if(out.length){const K=clKeys(),bq=clBigQ();for(const o of out){const b=String(o['소블록']||o['_결합블록']||'').trim();if(!b)continue;const x=g(b);x.c++;nc++;const v=K.q?o[K.q]:null,q=typeof v==='number'?v:shutNum(v);if(q!=null&&isFinite(q)&&q>0){x.q+=q;if(q>=bq)x.big++}}}
+ /* 변환(⚡) 전이라 결과가 없으면: 📊 유수율 분석 엑셀 부과량 시트(소블록 Y열)로 수용가 수·월평균 합계를 셈(좌표 필요 없음) */
+ let src='';if(!out.length&&BILL.R&&BILL.R.length){const bq=clBigQ();src='bill';for(const c of BILL.R){const b=String(c.b||'').trim();if(!b)continue;const x=g(b);x.c++;nc++;const L=(c.q||[]).slice(-6).filter(v=>v!=null&&v!==''&&isFinite(+v)).map(Number);if(!L.length)continue;const q=L.reduce((s,v)=>s+v,0)/L.length;if(q>0){x.q+=q;if(q>=bq)x.big++}}}
  let ym='',nn=0;try{if(window.bpRep&&window.bpRep.prep)await window.bpRep.prep()}catch(_){}
  try{const M=typeof window.bpTrendAll==='function'?window.bpTrendAll():null;if(M)M.forEach((t,n)=>{const x=g(n);x.y=t.y;x.m=t.m;x.s=t.s??null;x.b=t.b??null;x.r=t.r??null;x.mn=t.n??null;nn++;const k=`${t.y}-${String(t.m).padStart(2,'0')}`;if(k>ym)ym=k})}catch(_){}
  const r1=v=>v==null||!isFinite(v)?null:Math.round(v*10)/10,rows=[...R.values()].filter(x=>x.c||x.r!=null||x.s!=null).sort((a,b)=>a.n.localeCompare(b.n,'ko',{numeric:true}))
   .map(x=>[x.n,x.c,x.big,r1(x.q),x.y?`${x.y}-${String(x.m).padStart(2,'0')}`:'',r1(x.s),r1(x.b),r1(x.r),r1(x.mn)]);
- return{f:['소블록','수용가','대수용가','부과량 월평균 합계(㎥/월)','유수율 자료 달','공급량(㎥/일)','부과량(㎥/일)','유수율(%)','야간최소(㎥/h)'],rows,nc,nn,ym,bq:clBigQ(),basis:clKeys().q||''}}
+ return{f:['소블록','수용가','대수용가','부과량 월평균 합계(㎥/월)','유수율 자료 달','공급량(㎥/일)','부과량(㎥/일)','유수율(%)','야간최소(㎥/h)'],rows,nc,nn,ym,bq:clBigQ(),src,basis:src==='bill'?'부과량 시트':(clKeys().q||'')}}
 async function mgOpen(opt){const fis=opt&&Array.isArray(opt.fis)?opt.fis:null;try{await pedLoad()}catch(_){}const P=fis?mgSelPipes(fis,opt.p2):mgPipes(),C=mgCust(),c=P.cnt;MGC.P=P;MGC.C=C;
  $('mgPL').textContent=fis?'☑ 고른 관로':'🛠 고친 관로';$('mgT').textContent=fis?'🌊 고른 관로 물길해석으로 보내기':'🌊 물길해석으로 보내기';
  const parts=[c.mod?`관경·재질 등 ${c.mod}`:'',c.del?`폐관 ${c.del}`:'',c.geo?`모양만 ${c.geo}`:'',c.add?`추가 ${c.add}`:'',c.split?`나눔 ${c.split}`:''].filter(Boolean);
@@ -10933,7 +10935,7 @@ async function mgOpen(opt){const fis=opt&&Array.isArray(opt.fis)?opt.fis:null;tr
  $('mgPD').innerHTML=!PIPE.feats||!PIPE.feats.length?'②-1 상수관로가 없습니다.':fis?(P.L.length?'물길해석 모델에 이 관리번호 관로가 없으면 끝점을 가까운 절점·관로(기본 3m)에 붙여 새로 넣고, 이미 있으면 관경만 맞춥니다. 고른 관로끼리 이어져 있으면 줄줄이 이어 넣습니다.'+(c.p2?`<br>🟣 최근 관로 ${c.p2.toLocaleString()}건은 관리번호 앞에 N을 붙여 넣습니다(다시 보내면 같은 관로로 알아봄).`:'')+(c.skip?`<br><span class="c-am">폐관·모양 없는 관로 ${c.skip}건은 빠집니다.</span>`:''):'고른 관로가 없습니다.'):P.L.length?esc(parts.join(' · '))+(c.orph?`<br><span class="c-am">⚠ 기준자료에서 짝을 못 찾은 수정 ${c.orph}건은 빠집니다.</span>`:'')+(c.noid?`<br><span class="c-am">관리번호 없는 관로 수정 ${c.noid}건은 빠집니다.</span>`:''):'🛠 편집으로 고친 관로가 없습니다.'+(c.same?` (되돌린 것 ${c.same}건은 기준자료와 같아 뺐습니다)`:'');
  $('mgP').checked=!!P.L.length;$('mgP').disabled=!P.L.length;
  $('mgCN').textContent=C.pts.length||(C.nx&&C.nx.length)?`${C.pts.length.toLocaleString()}곳 · 월평균 합계 ${Math.round(C.tot).toLocaleString()} ㎥/월`+(C.nx&&C.nx.length?` + 위치 못 찾음(자동 배분) ${C.nx.length.toLocaleString()}곳 ${Math.round(C.nxTot).toLocaleString()} ㎥/월`:''):'없음';
- $('mgCD').innerHTML=!C.n?'① 주소(부과량) 자료가 없습니다.':!C.qk?'수용가 자료에 월평균(㎥) 칸이 없습니다. 부과량 엑셀로 다시 변환하세요.':`위치를 찾은 수용가의 '${esc(C.qk)}' 값(최근 6개월 평균, ㎥/월)을 보냅니다.`+(C.nx&&C.nx.length?` 위치 못 찾은 ${C.nx.length.toLocaleString()}곳(소블록 있음)은 물길해석이 그 소블록 안에 나눠 넣고 '자동 배분'으로 표시합니다.`:'')+(C.noXY-(C.nx?C.nx.length:0)>0?` 위치·소블록 둘 다 없거나 부과량 없는 ${(C.noXY-(C.nx?C.nx.length:0)).toLocaleString()}곳`:'')+(C.noQ?` · 부과량 없음 ${C.noQ.toLocaleString()}곳`:'')+(C.noXY-(C.nx?C.nx.length:0)>0||C.noQ?'은 빠집니다.':'');
+ $('mgCD').innerHTML=!C.n?(BILL.R&&BILL.R.length?`주소 변환 전이라 보낼 수용가 위치가 없습니다. 부과량 시트 수용가 ${BILL.R.length.toLocaleString()}명은 들어와 있으니 ① 주소 창에서 <b>⚡ 변환 시작</b>을 누르고 끝난 뒤 다시 여세요(수용가마다 좌표가 있어야 모델 절점에 붙일 수 있습니다).`:'① 주소(부과량) 자료가 없습니다.'):!C.qk?'수용가 자료에 월평균(㎥) 칸이 없습니다. 부과량 엑셀로 다시 변환하세요.':`위치를 찾은 수용가의 '${esc(C.qk)}' 값(최근 6개월 평균, ㎥/월)을 보냅니다.`+(C.nx&&C.nx.length?` 위치 못 찾은 ${C.nx.length.toLocaleString()}곳(소블록 있음)은 물길해석이 그 소블록 안에 나눠 넣고 '자동 배분'으로 표시합니다.`:'')+(C.noXY-(C.nx?C.nx.length:0)>0?` 위치·소블록 둘 다 없거나 부과량 없는 ${(C.noXY-(C.nx?C.nx.length:0)).toLocaleString()}곳`:'')+(C.noQ?` · 부과량 없음 ${C.noQ.toLocaleString()}곳`:'')+(C.noXY-(C.nx?C.nx.length:0)>0||C.noQ?'은 빠집니다.':'');
  const hasC=!!(C.pts.length||(C.nx&&C.nx.length));$('mgC').checked=!fis&&hasC;$('mgC').disabled=!hasC;
  const B=mgBlk(),Z=mgMz(),St=await mgStat();MGC.B=B;MGC.Z=Z;MGC.S=St;
  $('mgBN').textContent=B?`${B.n.toLocaleString()}개 (면 ${B.polys.length.toLocaleString()})`:'없음';
@@ -10942,7 +10944,7 @@ async function mgOpen(opt){const fis=opt&&Array.isArray(opt.fis)?opt.fis:null;tr
  $('mgZN').textContent=Z?`${Z.n.toLocaleString()}개`:'없음';$('mgZD').innerHTML=Z?'물길해석 지도에 초록 1점쇄선으로 그립니다(절점 블록 이름은 바꾸지 않음).':'💧 유량계구역 경계가 없습니다.';
  $('mgZ').checked=!fis&&!!Z;$('mgZ').disabled=!Z;
  const sOk=St.rows.length;$('mgSN').textContent=sOk?`${sOk.toLocaleString()}곳`:'없음';
- $('mgSD').innerHTML=sOk?`소블록별 수용가 수 ${St.nc.toLocaleString()}곳 · 대수용가(월 ${St.bq.toLocaleString()}㎥ 이상) · 부과량 월평균 합계`+(St.nn?` · 유수율 시트 ${esc(St.ym)} 공급량·부과량·유수율·야간최소 ${St.nn.toLocaleString()}곳`:' · <span class="c-am">유수율 자료 없음(공급량·유수율은 확인 필요)</span>')+'. 물길해석 블록 표에서 모델 수요와 견주고, 유수율은 블록 누수 창에 넣습니다.':'수용가·유수율 자료가 없습니다.';
+ $('mgSD').innerHTML=sOk?`소블록별 수용가 수 ${St.nc.toLocaleString()}곳${St.src==='bill'?' (주소 변환 전이라 📊 부과량 시트 소블록 Y열 기준)':''} · 대수용가(월 ${St.bq.toLocaleString()}㎥ 이상) · 부과량 월평균 합계`+(St.nn?` · 유수율 시트 ${esc(St.ym)} 공급량·부과량·유수율·야간최소 ${St.nn.toLocaleString()}곳`:' · <span class="c-am">유수율 자료 없음(공급량·유수율은 확인 필요)</span>')+'. 물길해석 블록 표에서 모델 수요와 견주고, 유수율은 블록 누수 창에 넣습니다.':'수용가·유수율 자료가 없습니다.';
  $('mgS').checked=!fis&&!!sOk;$('mgS').disabled=!sOk;
  $('mgAuto').checked=mgAutoOn();
  const gh=/\.github\.io$/i.test(location.hostname);$('mgGo').hidden=!gh;$('mgW').textContent=gh?'':'이 주소(Apps Script 등)에서는 바로 보낼 수 없어 파일로 저장합니다. 물길해석 리본 파일 › 물길주소 변경 받기에서 그 파일을 고르세요.';
