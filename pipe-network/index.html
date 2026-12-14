@@ -6475,7 +6475,7 @@ async function boxAll(){const d=await boxOpen();try{return await new Promise((ok
 async function boxDel(k){const d=await boxOpen();try{await new Promise((ok,no)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)})}finally{try{d.close()}catch(e){}}}
 const ok0=o=>o&&o.app==='geo-addr-chg'&&(Array.isArray(o.pipes)||o.cust||o.blk||o.mz||o.stat);
 const when=t=>{const d=new Date(t),z=v=>String(v).padStart(2,'0');return `${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`};
-const KIND={mod:'관경·재질',del:'폐관',geo:'모양',add:'추가',split:'나눔',sel:'고른 관로'};
+const KIND={mod:'관경·재질',del:'폐관',geo:'모양',add:'추가',split:'나눔',sel:'고른 관로',nw:'새로 생긴 관'};
 const ST={go:['적용 예정','#2563eb'],ask:['모델에 있음 · 넣을지 고르기','#7c3aed'],same:['같음·반영됨','#64748b'],miss:['모델에 없음','#b45309'],chk:['확인 필요','#dc2626'],done:['이미 있음','#16a34a']};
 /* ── 모델 쪽 준비 ── */
 function prep(){if(!S.net)return;if(S.net.links.length&&!S.net.links[0].xs)drawStatic()}
@@ -6500,7 +6500,7 @@ function endMove(l,j,P0){const K=geoK(),cur=j?l.n2:l.n1,oth=j?l.n1:l.n2,cn=S.net
  const e=endOf(P0[0],P0[1],M.tol,new Set([oth-1]),new Set([l.id]));if(e.t==='n')return e.ni===cur-1||e.d+0.3>=dc?null:e;if(e.t==='l'){const o=S.net.links[e.li];/* 이미 이 끝 절점에 붙은 관로 위면 옮길 필요 없음 */return o.n1!==cur&&o.n2!==cur&&e.d+0.3<dc?e:null}
  return S.net.links.some(o=>o.id!==l.id&&(o.n1===cur||o.n2===cur))?null:{t:'f'}}
 /* 한 줄 판정: c = 물길주소에서 온 변경 하나 */
-function evalRow(c,P,tix,li,tol){const r={c,on:true,st:'go',why:'',ids:[],bef:'',aft:'',kind:c.sel?'sel':c.t};
+function evalRow(c,P,tix,li,tol){const r={c,on:true,st:'go',why:'',ids:[],bef:'',aft:'',kind:c.nw?'nw':c.sel?'sel':c.t};
  const tmpIds=c.tmp&&tix.get(c.tmp)?tix.get(c.tmp):(c.sel&&c.k&&tix.get(c.k))?tix.get(c.k):[];
  if((c.t==='add'||c.t==='split')&&tmpIds.length){const L=S.net.links[li.get(tmpIds[0])];const c2={...c,t:'mod',k:c.tmp&&tix.get(c.tmp)?c.tmp:c.k,chD:c.dia?1:0,chM:!c.sel&&(c.mat||c.yr)?1:0,chY:0,g:null};
   const q=evalRow(c2,P,tix,li,tol);q.c=c;q.kind=c.sel?'sel':c.t;
@@ -6767,7 +6767,7 @@ function render(){const o=M.v;if(!o)return;let w=$('mgcW');if(!w){w=document.cre
  else if(M.err)h+=`<p class="w">${esc(M.err)}</p>`;
  else{if(M.inFr<0.5)h+=`<p class="w">⚠ 보낸 자료의 ${Math.round((1-M.inFr)*100)}%가 지금 모델 범위 밖입니다. 다른 현장·다른 구역 모델일 수 있습니다.</p>`;
   if(!M.ntag&&(o.pipes||[]).length)h+='<p class="w">⚠ 이 모델에는 관리번호 태그([TAGS] LINK pipe:)가 없어 관경·재질·폐관은 짝을 찾지 못합니다. 추가 관로만 붙일 수 있습니다.</p>';
-  if((o.pipes||[]).length){h+=`<h5>${o.pipes.every(c=>c.sel)?'☑ 고른 관로':'🛠 고친 관로'} ${R.length.toLocaleString()}건 <span class="n">— ${Object.keys(ST).filter(k=>cnt[k]).map(k=>`${ST[k][0]} ${cnt[k]}`).join(' · ')}</span></h5>
+  if((o.pipes||[]).length){h+=`<h5>${o.pipes.every(c=>c.nw)?'🆕 새로 생긴 관':o.pipes.every(c=>c.sel)?'☑ 고른 관로':o.pipes.some(c=>c.sel)?'🛠 관로 변경':'🛠 고친 관로'} ${R.length.toLocaleString()}건 <span class="n">— ${Object.keys(ST).filter(k=>cnt[k]).map(k=>`${ST[k][0]} ${cnt[k]}`).join(' · ')}</span></h5>
    <div class="bt"><label>끝점 붙이는 거리 <select data-a="tol">${[1,2,3,5,10,20].map(v=>`<option ${v===M.tol?'selected':''}>${v}</option>`).join('')}</select> m</label><button type="button" data-a="all">적용 예정 모두 체크</button><button type="button" data-a="none">모두 해제</button><button type="button" data-a="csv">⬇ 목록 CSV</button>
    <button type="button" class="p" data-a="go" ${nOn?'':'disabled'}>✔ 고른 ${nOn}건 모델에 적용</button></div>
    ${nAsk?`<div class="bt" style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:6px 8px"><span class="n" style="color:#6d28d9"><b>모델에 이미 같은 자리 관로가 있는 관 ${nAsk.toLocaleString()}건</b> — 넣을지 고르세요 (지금 ${nAskOn.toLocaleString()}건 넣기로 체크)</span><button type="button" data-a="askOn">모두 넣기</button><button type="button" data-a="askOff">모두 빼기</button><button type="button" data-a="askOnly">이 관만 보기</button></div>`:''}
