@@ -1918,7 +1918,7 @@ function drawTools(ctx){const d=MAP.dpr;ctx.setTransform(d,0,0,d,0,0);const vx0=
   if(im&&vis.length<=1500){const sz=14*MS.is;vis.forEach(p=>ctx.drawImage(im,SX(p.x)-sz/2,SY(p.y)-sz/2,sz,sz))}else{ctx.fillStyle=k==='fire'?'#dc2626':k==='valv'?'#0f766e':k==='meta'?'#0891b2':'#7c3aed';const r=vis.length>20000?1:2;ctx.beginPath();vis.forEach(p=>ctx.rect(SX(p.x)-r,SY(p.y)-r,2*r,2*r));ctx.fill()}});
  // 계량기 할당선
  const M=T.mtr;if(M&&M.res&&M.show){mtrMap();const N=S.net.nodes,vis=M.res.filter(r=>inV(r.x,r.y));if(vis.length<=30000){ctx.lineWidth=1.2;ctx.strokeStyle='rgba(8,145,178,.8)';ctx.setLineDash([5,4]);[0,1].forEach(I=>{ctx.strokeStyle=I?'rgba(202,138,4,.9)':'rgba(8,145,178,.8)';ctx.beginPath();vis.forEach(r=>{if(!r.nid||!!r.ind!==!!I)return;const ni=M.nmap?.get(r.nid);if(ni==null)return;ctx.moveTo(SX(r.x),SY(r.y));ctx.lineTo(SX(N[ni].x),SY(N[ni].y))});ctx.stroke()});ctx.setLineDash([]);
-  const s=vis.length>5000?1.5:3;ctx.fillStyle='#0891b2';ctx.beginPath();vis.forEach(r=>{if(r.nid&&!r.ind)ctx.rect(SX(r.x)-s,SY(r.y)-s,2*s,2*s)});ctx.fill();/* v75 공업용 수도미터 = 공업관 노랑 */ctx.fillStyle='#facc15';ctx.strokeStyle='#a16207';ctx.lineWidth=1;ctx.beginPath();vis.forEach(r=>{if(r.nid&&r.ind)ctx.rect(SX(r.x)-s-.5,SY(r.y)-s-.5,2*s+1,2*s+1)});ctx.fill();ctx.stroke();ctx.fillStyle='#dc2626';ctx.beginPath();vis.forEach(r=>{if(!r.nid)ctx.rect(SX(r.x)-s,SY(r.y)-s,2*s,2*s)});ctx.fill();
+  const s=vis.length>5000?1.5:3;ctx.fillStyle='#0891b2';ctx.beginPath();vis.forEach(r=>{if(r.nid&&!r.ind)ctx.rect(SX(r.x)-s,SY(r.y)-s,2*s,2*s)});ctx.fill();/* v75 공업용 수도미터 = 공업관 노랑 */ctx.fillStyle='#facc15';ctx.strokeStyle='#a16207';ctx.lineWidth=1;ctx.beginPath();vis.forEach(r=>{if(r.nid&&r.ind)ctx.rect(SX(r.x)-s-.5,SY(r.y)-s-.5,2*s+1,2*s+1)});ctx.fill();ctx.stroke();ctx.fillStyle='#dc2626';ctx.beginPath();vis.forEach(r=>{if(!r.nid&&!r.ind)ctx.rect(SX(r.x)-s,SY(r.y)-s,2*s,2*s)});ctx.fill();ctx.fillStyle='#facc15';ctx.strokeStyle='#dc2626';ctx.lineWidth=2;ctx.beginPath();vis.forEach(r=>{if(!r.nid&&r.ind)ctx.rect(SX(r.x)-s-1,SY(r.y)-s-1,2*s+2,2*s+2)});ctx.fill();ctx.stroke();
   const hi=M.res[M.hi??-1]||M.res[M.pick??-1];if(hi){ctx.strokeStyle='#f59e0b';ctx.lineWidth=2.5;ctx.strokeRect(SX(hi.x)-7,SY(hi.y)-7,14,14)}}}
  // 다중 선택
  const ml=T.multi.l,mn=T.multi.n;if(ml.size||mn.size){ctx.save();ctx.strokeStyle='rgba(6,182,212,.85)';ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();ml.forEach(i=>{const l=S.net.links[i];if(!l||!l.xs)return;ctx.moveTo(SX(l.xs[0]),SY(l.ys[0]));for(let j=1;j<l.xs.length;j++)ctx.lineTo(SX(l.xs[j]),SY(l.ys[j]))});ctx.stroke();
@@ -2378,9 +2378,11 @@ function gpLayers(){const box=$('gpLay');if(!box)return;const ep=crsCode()?'EPSG
  let h='';if(N){const nj=N.nodes.filter(n=>n.type===0).length,nr=N.nodes.length-nj;h+=`<tr class="gl-g"><td colspan="3">상수관망 모델 · ${esc(S.name)}</td></tr>`+row('links',`관로 ${N.links.length.toLocaleString()}`,MS.links,sw('#6366f1'))+row('nodes',`접합점 ${nj.toLocaleString()}`,MS.nodes,dot('#10b981'))+row('sym',`시설물 아이콘${nr?' · 배수지·탱크 '+nr:''}`,MS.sym,SYMI['배수지']?`<img src="${SYM['배수지']}" alt="" style="height:12px">`:'')+row('dead','관말 (확대 시)',MS.dead,'')+row('nlab',`절점 라벨${MS.nl?' · '+(LBN.find(x=>x[0]===MS.nl)||['',''])[1]:''}`,!!MS.nl,ico('tag',12),'')+row('llab',`관로 라벨${MS.ll?' · '+(LBL.find(x=>x[0]===MS.ll)||['',''])[1]:''}`,!!MS.ll,ico('tag',12),'')+row('names','시설물 이름',MS.names,'')+row('arrows','유향 화살표',!!MS.arrows,ico('arrow',12))+
   (CON.v?row('con',`등고선 · ${{p:'수압',h:'수두',e:'표고',d:'수요',c:'수질'}[CON.v]}`,true,ico('wave',12)):'')+(S.hl?row('hl','강조 표시(추적·검색)',true,sw('#db2777'),''):'')+(T.multi.n.size||T.multi.l.size?row('multi',`선택 ${T.multi.n.size+T.multi.l.size}개`,true,sw('#06b6d4'),''):'')}
  const ks=Object.keys(T.lay).filter(k=>T.lay[k]&&T.lay[k].pts);if(ks.length){h+=`<tr class="gl-g"><td colspan="3">GIS 레이어</td></tr>`;T.layShow=T.layShow||{};ks.forEach(k=>{const ly=T.lay[k];h+=row('L_'+k,`${ly.name} (${ly.pts.length.toLocaleString()})`,T.layShow[k]!==false,LSYM[k]&&SYM[LSYM[k]]?`<img src="${SYM[LSYM[k]]}" alt="" style="height:12px">`:dot('#7c3aed'),ly.epsg?'EPSG:'+ly.epsg:ep)})}
- if(T.mtr&&T.mtr.res){const nI=T.mtr.res.filter(r=>r.ind).length;h+=row('mtr',`계량기 할당 ${T.mtr.res.length.toLocaleString()}${nI?` (공업용 ${nI.toLocaleString()} 노랑)`:''}`,T.mtr.show,dot('#0891b2'))}
+ if(N){const sq=c=>`<i style="display:inline-block;width:8px;height:8px;background:${c};vertical-align:middle"></i>`;h+=`<tr class="gl-g"><td colspan="3">수도계량기 · 수요 할당</td></tr>`;if(T.mtr&&T.mtr.res){const nI=T.mtr.res.filter(r=>r.ind).length;let noI=false;try{const f=window.__gw74&&window.__gw74.isIndL;noI=nI>0&&!(f&&N.links.some(f))}catch(_){}h+=row('mtr',`수도계량기 ${T.mtr.res.length.toLocaleString()} · 절점까지 점선${nI?` (공업용 ${nI.toLocaleString()} 노랑)`:''}`,T.mtr.show,sq('#0891b2'),undefined,noI?`<div style="font-size:11px;color:#b91c1c">⚠ 공업관이 없어 공업용 ${nI.toLocaleString()}개는 미할당(상수관에 안 붙임)</div>`:'')}
+  else h+=`<tr><td><input type="checkbox" disabled aria-label="수도계량기 0"></td><td class="gl-n"><span class="gl-i">${sq('#94a3b8')}</span>수도계량기 0 <button type="button" data-gl-mtr="1" style="margin-left:4px;padding:0 6px;border:1px solid #cbd5e1;border-radius:9999px;font-size:11px;background:#fff">불러오기</button><div style="font-size:11px;color:#64748b">INP에는 계량기가 없습니다. 물길주소에서 수용가 부과량을 보내거나 계량기 SHP를 넣으면 나옵니다.</div></td><td class="gl-e"></td></tr>`}
  const bm=$('bm');h+=`<tr class="gl-g"><td colspan="3">배경</td></tr>`+row('bg',bm&&bm.value!=='none'?bm.options[bm.selectedIndex].text:'배경지도 없음',bm&&bm.value!=='none',ico('globe',12),bm&&bm.value!=='none'?'EPSG:3857':'');
  box.innerHTML=h||'<tr><td colspan="3" class="text-slate-400 p-2">관망을 열면 레이어가 나옵니다.</td></tr>';
+ box.querySelectorAll('[data-gl-mtr]').forEach(b=>b.onclick=()=>toolsTab('dem'));
  box.querySelectorAll('[data-gl]').forEach(c=>c.onchange=()=>{const k=c.dataset.gl;if(k==='nlab'||k==='llab'){const q=k==='nlab'?'nl':'ll';if(c.checked)MS[q]=MS['_'+q]||(q==='nl'?'id':'dia');else{MS['_'+q]=MS[q];MS[q]=''}labSet(q,MS[q])}else if(k in MS||k==='arrows'){MS[k]=c.checked;msSave();symLegend()}else if(k==='con'){if(!c.checked){CON.v='';$('cVar').value=''}}else if(k==='hl'){if(!c.checked)S.hl=null}else if(k==='multi'){if(!c.checked){T.multi.n.clear();T.multi.l.clear();renderMulti()}}
   else if(k.startsWith('L_')){T.layShow[k.slice(2)]=c.checked}else if(k==='mtr'){T.mtr.show=c.checked}else if(k==='bg'){if(!c.checked){$('bm').value='none';$('bm').onchange()}else{$('bm').value='esri';$('bm').onchange()}}requestDraw();gpLayers();gpSync()})}
 function gpTimeline(){const box=$('gpTl'),sel=$('gpTsel');if(!box)return;const R=S.res;if(!R){box.innerHTML='<span class="text-slate-400 px-2">해석 결과가 없습니다</span>';sel.innerHTML='';return}const c=crit();
@@ -9134,16 +9136,39 @@ function hitMeter(sx,sy){const M=mt();if(!M||!M.res||!M.show||!S.net)return -1;m
  return b>=0?b:bl}
 let D=null;
 const host=MAP.cv.parentNode,el=MAP.cv;
+/* 사용자 결정(2026-12-14): 공업용 수도미터는 모델에 공업관이 없으면 상수관 절점에 붙이지 않고 미할당(확인 필요)으로 둠 */
+const indL=()=>window.__gw74&&window.__gw74.isIndL;
+const _mal75=meterAlloc;meterAlloc=function(o){const res=_mal75.apply(this,arguments);try{const f=indL();if(S.net&&!(f&&S.net.links.some(f))){let n=0;res.forEach(r=>{if(!r.ind)return;r.ni=-1;r.nid='';r.d=NaN;r.chk=true;r.via='확인 필요: 공업관 없음';n++});const M=mt();if(M)M.indNo=n}else{const M=mt();if(M)M.indNo=0}}catch(e){console.warn('v75 ind',e)}return res};
+const onIndNode=ni=>{const f=indL();if(!f)return false;return S.net.links.some(l=>f(l)&&(l.n1-1===ni||l.n2-1===ni))};
+/* 수도계량기 누르면 속성 카드(관리번호·소블록·업종·부과량·수요·할당 절점만, 이름·주소 칸은 안 보임) */
+const hasInd=()=>{try{const f=window.__gw74&&window.__gw74.isIndL;return !!(f&&S.net&&S.net.links.some(f))}catch(_){return false}};
+const UL={month:'㎥/월',day:'㎥/일',year:'㎥/년'};
+const SAFE=/^(관리번호|수용가번호|CUST|DMNO|NO|소블록|블록|BLK|DMA|업종|용도|구경|계량기구경|월평균|사용량|USE|부과량|인근대체)/i;
+function cardClose(){const c=$('mtrCard');if(c)c.remove()}
+function card(k,sx,sy){cardClose();const M=mt(),r=M&&M.res&&M.res[k];if(!r)return;const pt=M.pts&&M.pts[r.k],a=pt&&pt.attr||{};const f=USEF[M.unit](M.days)*M.factor;
+ const kv=[];(M.fields||[]).forEach(fn=>{if(SAFE.test(fn)&&a[fn]!=null&&String(a[fn]).trim()!=='')kv.push([fn,String(a[fn])])});
+ const noI=r.ind&&!r.nid;
+ const rows=[['관리번호',r.key||'-'],['구분',r.ind?'🏭 공업용':'일반'],['부과량',r.has?`${fmt(r.use,1)} ${UL[M.unit]||''}`:'없음'],['수요',r.has&&r.nid?flqU(r.use*f,4):'-'],['할당 절점',r.nid||'미할당'],['절점까지',isFinite(r.d)?fmt(r.d,1)+' m':'-'],['방법',r.manual?(r.via==='끌어 옮김'?'끌어 옮김':'직접 지정'):(r.via||'-')]];
+ kv.forEach(([fn,v])=>{if(!rows.some(x=>x[0]===fn)&&!/^(NO|관리번호|수용가번호|CUST|DMNO|USE|사용량|월평균.*|부과량.*)$/i.test(fn))rows.push([fn,v])});
+ const c=document.createElement('div');c.id='mtrCard';const W=MAP.W,x=Math.min(Math.max(sx+12,4),W-250),y=Math.max(sy-10,4);
+ c.style.cssText=`position:absolute;left:${x}px;top:${y}px;z-index:30;width:240px;background:#fff;border:1px solid ${r.ind?'#a16207':'#0891b2'};border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);font:12px "Noto Sans KR",sans-serif;color:#1e293b;overflow:hidden`;
+ c.innerHTML=`<div style="display:flex;align-items:center;gap:6px;padding:6px 9px;background:${r.ind?'#fef9c3':'#ecfeff'};font-weight:700"><i style="display:inline-block;width:9px;height:9px;background:${r.ind?'#facc15':'#0891b2'};outline:1px solid ${r.ind?'#a16207':'#0e7490'}"></i>수도계량기 ${esc(r.key||'')}<button type="button" data-x style="margin-left:auto;border:0;background:none;font-size:14px;cursor:pointer" aria-label="닫기">✕</button></div>
+ <table style="width:100%;border-collapse:collapse">${rows.map(([p,q])=>`<tr><td style="padding:2px 9px;color:#64748b;white-space:nowrap">${esc(p)}</td><td style="padding:2px 9px;text-align:right;font-weight:600;word-break:break-all">${esc(q)}</td></tr>`).join('')}</table>
+ ${noI?'<div style="margin:4px 8px;padding:4px 6px;border-radius:6px;background:#fef2f2;color:#b91c1c;font-size:11px">⚠ 모델에 공업관이 없어 상수관 절점에 붙이지 않았습니다(미할당, 수요에 안 들어감). 공업관을 표시한 뒤(물길주소에서 공업관로 함께 보내기 또는 🏭 고른 관로 공업관으로) 할당 미리보기를 다시 하면 같은 소블록 공업관 절점에 붙습니다.</div>':''}
+ <div style="display:flex;gap:6px;padding:6px 9px;border-top:1px solid #e2e8f0">${r.nid?'<button type="button" data-n style="flex:1;border:1px solid #cbd5e1;border-radius:6px;padding:3px;background:#fff;cursor:pointer">할당 절점 보기</button>':''}<span style="flex:1.4;color:#64748b;font-size:11px;align-self:center">점선을 끌어 다른 절점에 놓으면 옮겨집니다</span></div>`;
+ host.appendChild(c);{const hh=c.offsetHeight,H=MAP.H;let ty=y;if(ty+hh>H-4)ty=Math.max(4,sy-hh-10);if(ty+hh>H-4)ty=Math.max(4,H-hh-4);c.style.top=ty+'px'}['pointerdown','wheel','dblclick'].forEach(ev=>c.addEventListener(ev,e=>e.stopPropagation()));
+ c.querySelector('[data-x]').onclick=cardClose;const bn=c.querySelector('[data-n]');if(bn)bn.onclick=()=>{const ni=S.net.nodes.findIndex(n=>n.id===r.nid);if(ni>=0){S.sel={t:'n',i:ni};refreshSel()}requestDraw()}}
 const loc=e=>{const r=el.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-host.addEventListener('pointerdown',e=>{try{if(e.target!==el||e.button>0||!S.view||!['sel','pan'].includes(ED.m))return;const [sx,sy]=loc(e);const k=hitMeter(sx,sy);if(k<0)return;
+host.addEventListener('pointerdown',e=>{try{if(e.target===el)cardClose();if(e.target!==el||e.button>0||!S.view||!['sel','pan'].includes(ED.m))return;const [sx,sy]=loc(e);const k=hitMeter(sx,sy);if(k<0)return;
  e.stopPropagation();e.preventDefault();D={k,id:e.pointerId,sx,sy,mx:WX(sx),my:WY(sy),ni:-1,moved:false};try{el.setPointerCapture(e.pointerId)}catch(_){}el.style.cursor='grabbing';mt().hi=mt().res[k].k;requestDraw()}catch(err){console.warn('v75 down',err)}},true);
 window.addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.id)return;const [sx,sy]=loc(e);if(Math.abs(sx-D.sx)+Math.abs(sy-D.sy)>4)D.moved=true;D.mx=WX(sx);D.my=WY(sy);
  const ni=nearNode(D.mx,D.my,14);D.ni=ni>=0&&S.net.nodes[ni].type===0?ni:-1;requestDraw()},true);
 const end=async e=>{if(!D||e.pointerId!==D.id)return;const d=D;D=null;el.style.cursor='';try{el.releasePointerCapture(e.pointerId)}catch(_){}requestDraw();
  const M=mt();const r=M&&M.res&&M.res[d.k];if(!r)return;
- if(!d.moved){toast(`계량기 ${r.key||d.k+1} → ${r.nid||'미할당'}${isFinite(r.d)?` (${fmt(r.d,1)} m)`:''}. 점선을 끌어 다른 접합점에 놓으면 옮깁니다.`);return}
+ if(!d.moved){card(d.k,d.sx,d.sy);return}
  if(e.type!=='pointerup'||d.ni<0){toast('접합점(초록 점) 위에 놓아야 옮겨집니다.');return}
  const N=S.net.nodes,n=N[d.ni];if(n.id===r.nid){toast('같은 절점입니다.');return}
+ if(r.ind&&!onIndNode(d.ni)){toast('공업용 수도미터는 공업관 절점에만 붙일 수 있습니다(상수관 절점에는 안 붙임).',6000);return}
  const prev={ni:r.ni,nid:r.nid,d:r.d,via:r.via,manual:r.manual,chk:r.chk},from=r.nid||'미할당';
  r.ni=d.ni;r.nid=n.id;r.d=Math.hypot(n.x-r.x,n.y-r.y)*K();r.manual=true;r.chk=false;r.via='끌어 옮김';M.nmap=null;mtrMap();
  if(M.applied){const b0=ED.undo[ED.undo.length-1];try{await meterApply()}catch(err){console.warn('v75 apply',err)}const u=ED.undo[ED.undo.length-1];if(u&&u!==b0){u.v75={k:d.k,prev};u.label=`계량기 ${r.key||''} ${from}→${n.id}`}
@@ -9154,11 +9179,17 @@ window.addEventListener('pointerup',end,true);window.addEventListener('pointerca
 /* 되돌리기: INP와 함께 할당도 원래대로 */
 const ub=$('edUndo'),uo=ub.onclick;ub.onclick=async function(){const u=ED.undo[ED.undo.length-1];const r=await uo.apply(this,arguments);try{const M=mt();if(u&&u.v75&&M&&M.res&&M.res[u.v75.k]){Object.assign(M.res[u.v75.k],u.v75.prev);M.nmap=null;mtrMap();try{toolsOut()}catch(_){}requestDraw()}}catch(e){console.warn('v75 undo',e)}return r};
 /* 끄는 중 주황 점선 + 놓을 절점 고리 */
-const _dt=drawTools;drawTools=function(ctx){_dt.apply(this,arguments);try{if(!D||!D.moved)return;const M=mt(),r=M&&M.res&&M.res[D.k];if(!r)return;const d=MAP.dpr;ctx.setTransform(d,0,0,d,0,0);ctx.save();
+const _dt=drawTools;drawTools=function(ctx){_dt.apply(this,arguments);try{const M=mt();if(M&&M.res&&M.show&&M.nmap&&S.view&&S.view.s<3){const N=S.net.nodes,d=MAP.dpr;ctx.setTransform(d,0,0,d,0,0);ctx.save();ctx.lineWidth=1.2;const seen=new Set();
+  M.res.forEach(r=>{if(!r.nid||seen.has(r.nid+(r.ind?'i':'')))return;const ni=M.nmap.get(r.nid);if(ni==null)return;const x=SX(N[ni].x),y=SY(N[ni].y);if(x<-10||y<-10||x>MAP.W+10||y>MAP.H+10)return;seen.add(r.nid+(r.ind?'i':''));ctx.strokeStyle=r.ind?'#a16207':'#0e7490';ctx.beginPath();ctx.arc(x,y,4.5,0,6.2832);ctx.stroke()});ctx.restore()}}catch(e){}
+ try{if(!D||!D.moved)return;const M=mt(),r=M&&M.res&&M.res[D.k];if(!r)return;const d=MAP.dpr;ctx.setTransform(d,0,0,d,0,0);ctx.save();
  const n=D.ni>=0?S.net.nodes[D.ni]:null,tx=n?SX(n.x):SX(D.mx),ty=n?SY(n.y):SY(D.my);ctx.strokeStyle='#ea580c';ctx.lineWidth=2.2;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(SX(r.x),SY(r.y));ctx.lineTo(tx,ty);ctx.stroke();ctx.setLineDash([]);
  if(n){ctx.fillStyle='rgba(234,88,12,.2)';ctx.beginPath();ctx.arc(tx,ty,9,0,6.2832);ctx.fill();ctx.stroke();ctx.font='bold 12px "Noto Sans KR",sans-serif';const t=`→ ${n.id}`;const w=ctx.measureText(t).width;ctx.fillStyle='rgba(255,247,237,.95)';ctx.fillRect(tx+10,ty-22,w+10,18);ctx.fillStyle='#9a3412';ctx.fillText(t,tx+15,ty-9)}
  ctx.restore()}catch(e){}};
-window.__gw75={hitMeter,get D(){return D}};
+/* 레이어 창 수도계량기 줄: 미리보기·적용·옮기기 뒤 바로 다시 그림(전에는 레이어 창이 다른 일로 다시 그려질 때까지 줄이 안 나옴) */
+/* 수도계량기 묶음을 접합점 줄 바로 아래로 옮김(맨 아래라 스크롤해야 보이던 것) */
+const _gpl75=gpLayers;gpLayers=function(){const r=_gpl75.apply(this,arguments);try{const box=$('gpLay');const nd=box&&box.querySelector('[data-gl="nodes"]');const m=box&&(box.querySelector('[data-gl="mtr"]')||box.querySelector('[data-gl-mtr]'));if(nd&&m){const tr=m.closest('tr'),hd=tr.previousElementSibling,at=nd.closest('tr');if(hd&&hd.classList.contains('gl-g')){at.after(hd);hd.after(tr)}else at.after(tr)}}catch(e){console.warn('v75 lay',e)}return r};
+const gl=()=>{try{gpLayers()}catch(_){}};gl();const _mp75=meterPreview;meterPreview=function(){const r=_mp75.apply(this,arguments);gl();return r};const _ma75=meterApply;meterApply=async function(){const r=await _ma75.apply(this,arguments);gl();return r};const _sm75=setMeters;setMeters=function(){const r=_sm75.apply(this,arguments);gl();return r};
+window.__gw75={hitMeter,card,cardClose,get D(){return D}};
 })()}catch(e){console.warn('v75',e)}
 AITOOLS.push(...TOOL_AI);Object.assign(TOOLLAB,TOOL_LAB);
 window.__gw={T,winOpen,gpSet,rbAct,run,refresh,AI,AITOOLS,cxSend,draw,fastDraw,fitView,midOf,S,MAP,ED,MS,edClick,setMode,setDual,hit,get SX(){return SX},get SY(){return SY}};
