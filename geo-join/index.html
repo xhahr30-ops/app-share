@@ -2203,7 +2203,8 @@ html.qzon,html.qzon body{overflow:hidden!important}
   <label class="drop"><input type="file" id="p2File" accept=".zip"><div class="ic">🟣</div><b>별도 관리 상수관로 SHP 압축파일(.zip)</b><span>예: 포항시 상수관로 26년 11월 기준 · .prj가 없으면 기존 관로 범위로 좌표계를 고름 · ②-1 기존 관로는 바뀌지 않음</span></label>
   <p style="margin:4px 0;font-size:12.5px;display:flex;flex-wrap:wrap;gap:4px 12px"><label><input type="checkbox" id="p2On"> 지도에 보이기</label><label><input type="checkbox" id="p2Al" checked> 관로 <span style="display:inline-block;width:18px;height:3px;background:#d946ef;vertical-align:middle"></span></label><label><input type="checkbox" id="p2Nw" checked> 🆕 새로 생긴 관 <span style="display:inline-block;width:18px;height:5px;background:#dc2626;vertical-align:middle"></span></label><label><input type="checkbox" id="p2Old" checked> ❌ 기존에만 있는 관 <span style="display:inline-block;width:18px;height:0;border-top:4px dashed #111827;vertical-align:middle"></span></label><label><input type="checkbox" id="p2Ind" checked> 🏭 공업관로 <span style="display:inline-block;width:18px;height:5px;background:#facc15;outline:1px solid #a16207;vertical-align:middle"></span></label></p>
   <div class="g2"><label class="f">같은 자리로 보는 거리(m)<input id="p2Tol" type="number" min="0.5" max="20" step="0.5" value="3"></label><label class="f" style="align-self:end"><span><input type="checkbox" id="p2Svc"> 기존 급수관도 비교</span><small style="font-weight:400">이 파일에 급수관이 없으면 끔</small></label></div>
-  <div class="sbtns"><button id="p2Cmp" type="button" class="btn ol" disabled>🔍 기존관과 비교</button><button id="p2Xl" type="button" class="btn ol" disabled>📋 차이 목록 엑셀</button><button id="p2Up" type="button" class="btn ol" disabled title="🗺️ 기준자료 공유와 같은 공유 서버에 올림 — 직원 앱은 열 때 자동으로 받음">⏫ 직원에게 공유</button><button id="p2Del" type="button" class="btn ol" disabled>🗑 저장 지우기</button></div>
+  <div class="sbtns"><button id="p2Cmp" type="button" class="btn ol" disabled>🔍 기존관과 비교</button><button id="p2Xl" type="button" class="btn ol" disabled>📋 차이 목록 엑셀</button><button id="p2Up" type="button" class="btn ol" disabled title="🗺️ 기준자료 공유와 같은 공유 서버에 올림 — 직원 앱은 열 때 자동으로 받음">⏫ 직원에게 공유</button><button id="p2Del" type="button" class="btn ol" disabled>🗑 저장 지우기</button><button id="p2Mg" type="button" class="btn ol" disabled title="🆕 새로 생긴 관(기존 관로에 없는 자리)을 범위를 골라 스마트 물길해석 모델에 넣으러 보냅니다">🌊 새로 생긴 관 → 물길해석</button></div>
+  <div id="p2MgBox" class="hint savebox" hidden></div>
   <p class="hint" id="p2Msg">관로를 넣으면 지도에 자홍색 선으로 그리고(줌 13 이상), 기존 관로와 다른 곳을 🆕 빨강·❌ 검정 점선으로 보여 줍니다(줌 11 이상). 새로 생긴 관 = 점의 절반 이상이 기존 관로에서 위 거리보다 먼 관.</p>
  </div>
 
@@ -24604,7 +24605,7 @@ async function p2Compare(quiet){const msg=$('p2Msg');if(P2.busy)return;if(!P2.fe
 function p2Len(f){let s=0;lineParts(f.geometry).forEach(p=>{for(let k=1;k<p.length;k++){const a=p2M(p[k-1][0],p[k-1][1]),b=p2M(p[k][0],p[k][1]);s+=Math.hypot(b[0]-a[0],b[1]-a[1])}});return s}
 function p2Ui(){const b=$('p2Box');if(!b)return;const v=P2.v;
  ['p2On','p2Al','p2Nw','p2Old','p2Ind'].forEach((id,k)=>{const e=$(id);if(e)e.checked=[P2.on,P2.al!==false,P2.nw,P2.old,P2.ind!==false][k]});const t=$('p2Tol');if(t&&document.activeElement!==t)t.value=P2.tol;const sv=$('p2Svc');if(sv)sv.checked=p2Svc();
- ['p2Cmp','p2Xl','p2Up','p2Del'].forEach(id=>{const e=$(id);if(e)e.disabled=!v});
+ ['p2Cmp','p2Xl','p2Up','p2Del','p2Mg'].forEach(id=>{const e=$(id);if(e)e.disabled=!v});
  if(!v){b.hidden=true;return}b.hidden=false;let km=0;P2.feats.forEach(f=>km+=p2Len(f));const D=P2.diff;
  b.innerHTML=`💾 <b>${esc(v.name)}</b> · ${esc(v.base)} 기준 · 관로 ${P2.feats.length.toLocaleString()}개 · ${(km/1000).toFixed(1)}km<br><small class="mute">저장 ${fmtDT(v.at)} · 레이어 ${(v.layers||[]).length}개 · 분석(단수구역·공사 추천 등)은 ②-1 기존 관로로만 합니다</small>`+
   (D?`<br>🔍 기존관(${D.n.toLocaleString()}개)과 비교 (${D.tol}m${D.svc?' · 급수관 포함':' · 기존 급수관 뺌'}): <b style="color:#dc2626">🆕 새로 생긴 관 ${D.nw.size.toLocaleString()}개</b> · <b>❌ 기존에만 있는 관 ${D.old.length.toLocaleString()}개</b> <small class="mute">(${(D.ms/1000).toFixed(1)}초)</small>`:'<br><small class="mute">🔍 기존관과 비교를 누르면 다른 곳을 색으로 보여 줍니다</small>')}
@@ -24635,6 +24636,7 @@ function p2Pop(i){const f=P2.feats[i];if(!f)return '';const a=p2Attr(f),P=f.prop
  const st=D?(D.nw.has(i)?`<div style="font-size:11.5px;color:#dc2626;font-weight:700">🆕 기존 관로(②-1)에 없는 자리 (${D.tol}m 기준)</div>`:'<div style="font-size:11.5px;color:#15803d">기존 관로와 같은 자리</div>'):'<div style="font-size:11px;color:#64748b">🔍 기존관과 비교 전</div>';
  const rows=[['자료',P2.v?P2.v.name:''],['레이어',a.layer||'-'],['관리번호',a.id||'-'],['관경',a.dia!=null?a.dia+'mm':'-'],['재질',a.mat],['용도',a.use],['설치연도',a.year??'-'],['연장',(a.len!=null?a.len:Math.round(p2Len(f)*10)/10)+'m'],['소블록',bk||'-']];
  return `<b>${a.use==='공업관'?'🏭 공업관로 (별도 관리)':'🟣 상수관로 (별도 관리)'}</b>${st}<table style="font-size:12px;margin-top:4px">${rows.map(([k,v])=>`<tr><td style="color:#64748b;padding-right:8px">${k}</td><td>${esc(v)}</td></tr>`).join('')}</table>`+
+  `<div style="margin-top:4px"><button type="button" class="btn ol" style="font-size:11.5px;padding:2px 8px" onclick="p2MgOne(${i})" title="${D&&!D.nw.has(i)?'기존 관로와 같은 자리 → 그 기존 관로를 보냄':'이 관을 스마트 물길해석 모델에 넣으러 보냄'}">🌊 물길해석으로</button></div>`+
   `<details style="margin-top:4px;font-size:11px"><summary>원본 속성</summary>${Object.entries(P).map(([k,v])=>`${esc(k)}: ${esc(v)}`).join('<br>')}</details>`}
 /* 기존 관로 정보창: 별도 관리 관로에 없는 관이면 맨 위에 한 줄 */
 {const o=pipePopFull;pipePopFull=function(f,ll){const h=o.apply(this,arguments);try{if(P2.diff&&P2.diff.oldSet.has(f))return `<div style="font-size:11.5px;color:#111827;font-weight:700;background:#f1f5f9;border-radius:6px;padding:2px 6px;margin-bottom:3px">❌ 별도 관리 관로(${esc(P2.v?P2.v.name:'')})에는 없는 관</div>`+h}catch(_){}return h}}
@@ -24702,9 +24704,42 @@ function p2Init(){if(!$('p2Sec'))return;
  $('p2On').onchange=e=>p2SetOn(e.target.checked);$('p2Al').onchange=e=>p2Part('al',e.target.checked);$('p2Nw').onchange=e=>{P2.nw=e.target.checked;p2Cfg();p2Draw(true)};$('p2Old').onchange=e=>{P2.old=e.target.checked;p2Cfg();p2Draw(true)};{const pi=$('p2Ind');if(pi)pi.onchange=e=>p2Part('ind',e.target.checked)};
  $('p2Tol').onchange=e=>{P2.tol=Math.max(.5,Math.min(20,+e.target.value||3));e.target.value=P2.tol;p2Cfg();if(P2.diff)p2Compare()};
  $('p2Svc').onchange=e=>{P2.svc=e.target.checked;p2Cfg();if(P2.diff)p2Compare()};
- $('p2Cmp').onclick=()=>p2Compare();$('p2Xl').onclick=p2Xlsx;$('p2Up').onclick=p2Share;
+ $('p2Cmp').onclick=()=>p2Compare();$('p2Xl').onclick=p2Xlsx;$('p2Up').onclick=p2Share;{const b=$('p2Mg');if(b)b.onclick=()=>p2MgOpen()}
  $('p2Del').onclick=async()=>{if(!P2.v||!confirm(`이 기기에 저장된 별도 관리 관로(${P2.v.name})를 지울까요?\n(②-1 기존 상수관로는 그대로, 공유 서버 것도 그대로)`))return;try{await IDB.set('pipes2_prev',P2.v);if(typeof IDB.del==='function')await IDB.del('pipes2');else await IDB.set('pipes2',null)}catch(_){}p2Set(null);$('p2Msg').textContent='🗑 지웠습니다.'};
  p2Ui();p2Restore().then(()=>setTimeout(p2AutoUp,9000))}
+/* ── 🌊 새로 생긴 관 → 물길해석 (2026-12-14 B안 · 사용자 "새로생긴관 물길해석으로 보내기 기능검토") ──
+   ☑ 관로 선택(🆕 신설관로)을 거치지 않고 ②-1b 카드에서 바로: 범위(지금 화면·소블록·전체) 고르기 → 건수·연장 미리 보기 → mgOpen({p2}).
+   한 번에 너무 많으면(1,000건 넘음) 소블록·화면으로 나눠 보내라고 안내(물길해석 적용은 4,800건에 시험 PC 약 8초·확인할 줄도 많아짐). */
+const P2MG={sc:'view',blk:'',bo:null,bk:''};
+async function p2MgReady(){if(!P2.feats.length)return false;if(!P2.diff){for(let k=0;k<600&&P2.busy;k++)await sleep(200);if(!P2.diff)await p2Compare(true)}return !!P2.diff}
+function p2MgBlkOf(){const D=P2.diff;const key=D.at+'|'+(poly?poly.features.length:0);if(P2MG.bo&&P2MG.bk===key)return P2MG.bo;const o=new Map();
+ D.nw.forEach(i=>{const f=P2.feats[i];let b=p2Attr(f).blk||'';if(!b&&poly)try{const m=midXY(f.geometry);if(m)b=blkAt(m[0],m[1])||''}catch(_){}o.set(i,b||'(소블록 밖)')});P2MG.bo=o;P2MG.bk=key;return o}
+function p2MgPick(){const D=P2.diff;if(!D)return[];let L=[...D.nw].filter(i=>{const f=P2.feats[i];const P=f&&f.properties||{};return f&&f.geometry&&!P._빈&&!P._폐관});
+ if(P2MG.sc==='view'){const B=map.getBounds(),w=B.getWest(),e=B.getEast(),s=B.getSouth(),n=B.getNorth();L=L.filter(i=>{const b=P2.bb[i];return!(b[2]<w||b[0]>e||b[3]<s||b[1]>n)})}
+ else if(P2MG.sc==='blk'){const o=p2MgBlkOf();L=L.filter(i=>o.get(i)===P2MG.blk)}return L}
+async function p2MgOpen(){const box=$('p2MgBox');if(!box)return;if(!box.hidden&&box.dataset.on){box.hidden=true;box.dataset.on='';return}
+ box.hidden=false;box.dataset.on='1';box.innerHTML='🔍 새로 생긴 관을 찾는 중…';if(!await p2MgReady()){box.innerHTML='먼저 별도 관리 관로와 ②-1 기존 상수관로를 넣어 주세요.';return}p2MgDraw()}
+function p2MgDraw(){const box=$('p2MgBox');if(!box||box.hidden)return;const D=P2.diff;if(!D)return;
+ let bl=null;if(P2MG.sc==='blk'){const o=p2MgBlkOf(),c=new Map();o.forEach(b=>c.set(b,(c.get(b)||0)+1));bl=[...c.entries()].sort((a,b)=>(a[0]==='(소블록 밖)')-(b[0]==='(소블록 밖)')||String(a[0]).localeCompare(String(b[0]),'ko'));if(!P2MG.blk||!c.has(P2MG.blk))P2MG.blk=bl.length?bl[0][0]:''}
+ const L=p2MgPick();let km=0;L.forEach(i=>km+=p2Len(P2.feats[i]));const many=L.length>1000;
+ const rb=(v,tx)=>`<label style="margin-right:10px"><input type="radio" name="p2MgSc" value="${v}" ${P2MG.sc===v?'checked':''}> ${tx}</label>`;
+ box.innerHTML=`<b>🌊 새로 생긴 관 → 물길해석</b> <small class="mute">🆕 ${D.nw.size.toLocaleString()}개 중 (${D.tol}m 기준)</small><br>`+
+  `<div style="margin:4px 0">범위: ${rb('view','지금 지도 화면')}${rb('blk','소블록')}${rb('all','전체')}</div>`+
+  (bl?`<label class="f">소블록 <select id="p2MgBlk">${bl.map(([b,n])=>`<option value="${esc(b)}" ${b===P2MG.blk?'selected':''}>${esc(b)} (${n.toLocaleString()}개)</option>`).join('')}</select></label>`:'')+
+  `<div style="margin:4px 0">보낼 관 <b>${L.length.toLocaleString()}개</b> · ${(km/1000).toFixed(2)}km</div>`+
+  (many?`<div style="color:#b45309;font-size:12px;margin:2px 0 4px">⚠ 1,000개가 넘습니다. 물길해석에서 한 번에 넣을 수는 있지만(4,800개에 시험 PC 약 8초) 확인할 줄이 많아집니다. 소블록이나 지금 화면으로 나눠 보내는 것을 권합니다.</div>`:'')+
+  (!L.length?'<div class="mute" style="font-size:12px">이 범위에는 새로 생긴 관이 없습니다.</div>':'')+
+  `<div class="sbtns"><button type="button" class="btn" id="p2MgGo" ${L.length?'':'disabled'}>🌊 ${L.length.toLocaleString()}개 물길해석으로 보내기</button><button type="button" class="btn ol" id="p2MgX">닫기</button></div>`+
+  `<small class="mute">물길해석에서 끝이 붙이는 거리 안 절점·관로에 붙는 관만 '적용 예정'이 되고, 모델과 이어지지 않는 관은 '확인 필요'로 남습니다.</small>`;
+ box.querySelectorAll('input[name=p2MgSc]').forEach(r=>r.onchange=()=>{P2MG.sc=r.value;p2MgDraw()});
+ {const s=$('p2MgBlk');if(s)s.onchange=()=>{P2MG.blk=s.value;p2MgDraw()}}
+ $('p2MgX').onclick=()=>{box.hidden=true;box.dataset.on=''};
+ $('p2MgGo').onclick=()=>{const L2=p2MgPick();if(!L2.length)return;mgOpen({fis:[],p2:L2})}}
+/* 최근 관로 정보창 단추: 새로 생긴 관이면 그대로, 기존과 같은 자리면 그 기존 관로를 보냄(겹쳐 넣지 않게) */
+async function p2MgOne(i){i=+i;try{map.closePopup()}catch(_){}await p2MgReady();const f=P2.feats[i];if(!f)return;
+ if(P2.diff&&!P2.diff.nw.has(i)){const t=selP2Twin(f,P2);if(t>=0){mgOpen({fis:[t]});return}}mgOpen({fis:[],p2:[i]})}
+window.p2MgOne=p2MgOne;
+{let mt=0;try{map.on('moveend',()=>{if(P2MG.sc!=='view')return;clearTimeout(mt);mt=setTimeout(()=>{try{p2MgDraw()}catch(_){}},300)})}catch(_){}}
 try{p2Init()}catch(e){console.warn('별도 관리 관로',e)}
 /* ===================== 🎮 스마트 물길만들기 (2026-12-10 B안 · 사용자 '새 현장 처음 시작을 게임처럼' + 'AI를 활용할 수 있게 FRD 작성도') =====================
    새 현장에서 기초자료를 넣는 순서(FRD 1·11장)를 길 따라 가는 스테이지로 보여 줌: 0 🤖 AI로 자료 정리(FRD) → 1 수용가 엑셀 → 2 주소 → 지도 점 → 3 소블록 경계

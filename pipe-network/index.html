@@ -3535,6 +3535,7 @@ async function saveAs(t0){if(!S.open){toast('저장할 관망이 없습니다.')
  // 덮어쓰기를 못 쓰는 브라우저: 내려받기
  if(FS.enc==='euc-kr'&&!EMB){try{const a=document.createElement('a');a.href=URL.createObjectURL(blobOf(t));a.download=base;document.body.appendChild(a);a.click();a.remove();markSaved(t);toast(base+' 파일을 내려받았습니다. (이 브라우저는 원본 덮어쓰기를 지원하지 않습니다 — 크롬·엣지 권장)',6000)}catch(e){toast('파일을 저장하지 못했습니다.')}return}
  await offer(t,base,'text/plain');markSaved(t);if(!EMB)setTimeout(()=>toast('이 브라우저는 원본 덮어쓰기를 지원하지 않아 내려받기로 저장했습니다. (크롬·엣지 권장)',5000),2600)}
+/* v47 물길주소 적용 뒤 새 파일 자동 저장에서 씀 */window.__gwSave={inpOut,blobOf,markSaved,FS,offer};
 $('bInp').onclick=()=>saveNow();
 {const b=$('bInp'),c=document.createElement('button');c.type='button';c.id='bInpAs';c.className=b.className;c.textContent='📝 다른 이름 저장';c.title='새 파일 이름으로 사본 저장 (Ctrl+Shift+S)';b.title='열린 원본 파일에 바로 덮어쓰기 (Ctrl+S)';c.onclick=()=>saveAs();b.parentNode.insertBefore(c,b.nextSibling)}
 
@@ -6475,13 +6476,17 @@ async function boxDel(k){const d=await boxOpen();try{await new Promise((ok,no)=>
 const ok0=o=>o&&o.app==='geo-addr-chg'&&(Array.isArray(o.pipes)||o.cust||o.blk||o.mz||o.stat);
 const when=t=>{const d=new Date(t),z=v=>String(v).padStart(2,'0');return `${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`};
 const KIND={mod:'관경·재질',del:'폐관',geo:'모양',add:'추가',split:'나눔',sel:'고른 관로'};
-const ST={go:['적용 예정','#2563eb'],same:['같음·반영됨','#64748b'],miss:['모델에 없음','#b45309'],chk:['확인 필요','#dc2626'],done:['이미 있음','#16a34a']};
+const ST={go:['적용 예정','#2563eb'],ask:['모델에 있음 · 넣을지 고르기','#7c3aed'],same:['같음·반영됨','#64748b'],miss:['모델에 없음','#b45309'],chk:['확인 필요','#dc2626'],done:['이미 있음','#16a34a']};
 /* ── 모델 쪽 준비 ── */
 function prep(){if(!S.net)return;if(S.net.links.length&&!S.net.links[0].xs)drawStatic()}
 function tagIdx(){const m=new Map();if(!S.tags||!S.net)return m;const live=new Set(S.net.links.map(l=>l.id));S.tags.l.forEach((o,id)=>{if(!live.has(id)||!o)return;const k=String(o.pipe||o.sply||o.trans||'').trim();if(!k)return;let a=m.get(k);if(!a)m.set(k,a=[]);a.push(id)});return m}
 const linkIx=()=>new Map(S.net.links.map((l,i)=>[l.id,i]));
 function xyOf(P,c){let r=null;try{r=P.fromLL(+c[0],+c[1])}catch(e){}return r&&isFinite(r[0])&&isFinite(r[1])?r:null}
-function endOf(x,y,tol,skipN,skipL){const N=S.net.nodes,K=geoK();let bi=-1,bd=tol/K;for(let i=0;i<N.length;i++){const n=N[i],dx=Math.abs(n.x-x);if(dx>=bd||(skipN&&skipN.has(i)))continue;const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;bi=i}}
+/* 절점 격자(2026-12-14): endOf가 끝 하나마다 절점 2.6만 개를 다 훑어 수천 건이면 몇 초 멈춤 → 둘레 칸만 */
+let NG=null;function nodeGrid(){const N=S.net.nodes,K=geoK();if(NG&&NG.net===S.net&&NG.n===N.length&&NG.K===K)return NG;const cs=10/K,g=new Map();
+ for(let i=0;i<N.length;i++){const n=N[i];if(!isFinite(n.x)||!isFinite(n.y))continue;const k=Math.floor(n.x/cs)+','+Math.floor(n.y/cs);let a=g.get(k);if(!a)g.set(k,a=[]);a.push(i)}return NG={net:S.net,n:N.length,K,cs,g}}
+function endOf(x,y,tol,skipN,skipL){const N=S.net.nodes,K=geoK();let bi=-1,bd=tol/K;{const G=nodeGrid(),r=bd,x0=Math.floor((x-r)/G.cs),x1=Math.floor((x+r)/G.cs),y0=Math.floor((y-r)/G.cs),y1=Math.floor((y+r)/G.cs);
+  for(let gx=x0;gx<=x1;gx++)for(let gy=y0;gy<=y1;gy++){const A=G.g.get(gx+','+gy);if(A)for(const i of A){if(skipN&&skipN.has(i))continue;const n=N[i],d=Math.hypot(n.x-x,n.y-y);if(d<bd||(d===bd&&bi>=0&&i<bi)){bd=d;bi=i}}}}
  const s=nearSeg(x,y,tol,li=>S.net.links[li].type<=1&&!(skipL&&skipL.has(S.net.links[li].id))),dn=bi>=0?bd*K:1/0;
  if(bi>=0&&(dn<=0.5||!s||dn<=s.d+0.3))return{t:'n',ni:bi,d:dn};return s?{t:'l',li:s.li,d:s.d,px:s.px,py:s.py}:{t:'f'}}
 const tagSet=(id,o)=>{if(!S.tags)S.tags={n:new Map(),l:new Map()};const t=Object.assign({},S.tags.l.get(id)||{});Object.keys(o).forEach(k=>{if(o[k]==null||o[k]==='')return;t[k]=String(o[k])});S.tags.l.set(id,t);M.TD.add(id)};
@@ -6492,7 +6497,7 @@ function reshapeOf(L,g,P){const xy=g.map(p=>xyOf(P,p));if(xy.length<2||!xy.every
  return{id:L.id,xy:pts,da,db,len,msg:(mv[0]||mv[1]?`끝 ${fmt(Math.max(mv[0]?da:0,mv[1]?db:0),1)}m 옮김 · `:'')+`연장 ${fmt(L.len,1)}→${fmt(len,1)}m`}}
 /* 끝 j를 실제 점 P0로 옮겨야 하나: 다른 절점이 더 맞거나, 다른 관로 위가 0.3m 넘게 더 가깝거나, 혼자 달린 관말이면 */
 function endMove(l,j,P0){const K=geoK(),cur=j?l.n2:l.n1,oth=j?l.n1:l.n2,cn=S.net.nodes[cur-1],dc=Math.hypot(cn.x-P0[0],cn.y-P0[1])*K;if(dc<=0.5)return null;
- const e=endOf(P0[0],P0[1],M.tol,new Set([oth-1]),new Set([l.id]));if(e.t==='n')return e.ni===cur-1?null:e;if(e.t==='l')return e.d+0.3<dc?e:null;
+ const e=endOf(P0[0],P0[1],M.tol,new Set([oth-1]),new Set([l.id]));if(e.t==='n')return e.ni===cur-1||e.d+0.3>=dc?null:e;if(e.t==='l'){const o=S.net.links[e.li];/* 이미 이 끝 절점에 붙은 관로 위면 옮길 필요 없음 */return o.n1!==cur&&o.n2!==cur&&e.d+0.3<dc?e:null}
  return S.net.links.some(o=>o.id!==l.id&&(o.n1===cur||o.n2===cur))?null:{t:'f'}}
 /* 한 줄 판정: c = 물길주소에서 온 변경 하나 */
 function evalRow(c,P,tix,li,tol){const r={c,on:true,st:'go',why:'',ids:[],bef:'',aft:'',kind:c.sel?'sel':c.t};
@@ -6527,6 +6532,7 @@ function evalRow(c,P,tix,li,tol){const r={c,on:true,st:'go',why:'',ids:[],bef:''
  r.why=tx(e1)+' ↔ '+tx(e2);
  if(e1.t==='f'&&e2.t==='f'){r.st='chk';r.on=false;r.why=`두 끝 모두 ${tol}m 안에 절점·관로가 없어 모델과 이어지지 않음 — 건너뜀`}
  else if(e1.t==='n'&&e2.t==='n'&&e1.ni===e2.ni){r.st='chk';r.on=false;r.why='두 끝이 같은 절점'}
+ if(r.st==='go'&&M.short&&M.short.has(c.tmp||c.k||'')){r.st='same';r.on=false;r.why=`짧은 토막(붙이는 거리 ${tol}m 이하) — 지난 적용 때 두 끝이 한 절점에 모여 넣지 않음`}
  return r}
 function plan(){const o=M.v;M.rows=[];if(!o||!S.net)return;const P=crs();if(!P){M.err='지금 모델의 좌표계(EPSG)를 몰라 물길주소 좌표와 맞출 수 없습니다. 레이어 창(또는 도구 탭)에서 좌표계를 고르세요.';return}M.err='';
  prep();const tix=tagIdx(),li=linkIx();M.ntag=tix.size;M.spk=new Set((o.pipes||[]).filter(c=>c.t==='split'&&c.pk).map(c=>c.pk));M.rows=(o.pipes||[]).map(c=>evalRow(c,P,tix,li,M.tol));
@@ -6534,16 +6540,93 @@ function plan(){const o=M.v;M.rows=[];if(!o||!S.net)return;const P=crs();if(!P){
  {const A=M.rows.filter(r=>r.c.t==='add'&&r.xy&&r.e),tu=M.tol/geoK(),ends=r=>[r.xy[0],r.xy[r.xy.length-1]];let ch=true;
   while(ch){ch=false;for(const r of A){if(r.st!=='chk'||!(r.e[0].t==='f'&&r.e[1].t==='f'))continue;
    if(A.some(q=>q!==r&&q.st==='go'&&ends(q).some(p=>ends(r).some(e=>Math.hypot(p[0]-e[0],p[1]-e[1])<tu)))){r.st='go';r.on=true;r.why='다른 추가 관로 끝과 이어서 넣음';ch=true}}}}
+ // 새로 넣을 관인데 모델에 같은 자리 관로가 이미 있으면(2026-12-14 사용자 "새로생긴관 중 물길해석에서 기존에 있는관은 반영할지 안할지 물어보기")
+ //   → 'ask'로 두고 체크를 꺼 둠. 사용자가 체크하면 넣음(겹쳐 들어감). 판정: 두 끝에서 붙이는 거리만큼 뺀 가운데 부분 점(5m마다)의 60% 이상이 모델 관로에서 붙이는 거리 안
+ try{const K=geoK(),tol=M.tol,lix=S.net.links;M.rows.forEach(r=>{if(r.st!=='go'||r.c.t!=='add'||!r.xy||r.xy.length<2)return;const xy=r.xy;
+   const seg=[];let Lt=0;for(let j=0;j<xy.length-1;j++){const L=Math.hypot(xy[j+1][0]-xy[j][0],xy[j+1][1]-xy[j][1])*K;seg.push(L);Lt+=L}if(Lt<2*tol+2)return;
+   const pts=[];for(let s=tol+1;s<=Lt-tol-1;s+=5){let a=s,j=0;while(j<seg.length-1&&a>seg[j]){a-=seg[j];j++}const f=seg[j]?Math.min(1,a/seg[j]):0;pts.push([xy[j][0]+(xy[j+1][0]-xy[j][0])*f,xy[j][1]+(xy[j+1][1]-xy[j][1])*f])}
+   if(!pts.length)return;let hit=0;const ids=new Map();pts.forEach(q=>{const s=nearSeg(q[0],q[1],tol,li=>lix[li].type<=1);if(s){hit++;const id=lix[s.li].id;ids.set(id,(ids.get(id)||0)+1)}});
+   const fr=hit/pts.length;if(fr<0.6)return;const top=[...ids.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
+   r.st='ask';r.on=false;r.dup={ids:top,fr};r.why=`모델에 같은 자리 관로가 이미 있음 (${top.join('·')}${ids.size>3?` 외 ${ids.size-3}개`:''} · 겹침 ${Math.round(fr*100)}%) — 체크하면 겹쳐 넣고, 비워 두면 넣지 않음`})}catch(e){console.warn('mg dup',e)}
  // 모델 범위 안 비율(다른 현장 자료인지)
  const N=S.net.nodes;let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0;N.forEach(n=>{if(!isFinite(n.x))return;x0=Math.min(x0,n.x);x1=Math.max(x1,n.x);y0=Math.min(y0,n.y);y1=Math.max(y1,n.y)});
  try{bPlan()}catch(e){console.warn('v49 bPlan',e)}
  const m=500/geoK(),pts=[];(o.pipes||[]).forEach(c=>{if(c.g&&c.g[0])pts.push(c.g[0])});[o.blk,o.mz].forEach(b=>{if(b&&b.polys)b.polys.forEach(q=>{if(q.r&&q.r[0]&&q.r[0][0])pts.push(q.r[0][0])})});const cp=o.cust&&o.cust.pts||[];for(let i=0;i<cp.length;i+=Math.max(1,Math.floor(cp.length/3000)))pts.push([cp[i][3],cp[i][2]]);
  let inn=0;pts.forEach(p=>{const q=xyOf(P,p);if(q&&q[0]>=x0-m&&q[0]<=x1+m&&q[1]>=y0-m&&q[1]<=y1+m)inn++});M.inFr=pts.length?inn/pts.length:1}
+/* ── 추가 관로 한꺼번에 넣기 (2026-12-09) ──
+   ① 추가 관로 끝점끼리 0.5m 안이면 한 묶음 ② 묶음마다 지금 모델에 붙일 곳(endOf: 절점 → 관로 위) ③ 못 붙인 묶음은 tol 안 다른 묶음 → 다른 추가 관로 중간(T)
+   ④ 모델에 붙은 묶음과 이어진 관로만 넣고(줄줄이), 나머지는 '두 끝 모두 모델과 이어지지 않음' ⑤ 모델 관로는 붙는 자리 여러 곳을 한 번에 나눔 */
+async function addMany(rows,tol,bad,prog){const p=S.prj,u=S.net.u,K=geoK(),N=S.net.nodes,Ls=S.net.links,m05=0.5/K,tu=tol/K;let ok=0;
+ /* 수천 건이면 몇 초 걸리므로 중간중간 화면에 양보(크롬 '응답 없는 페이지' 막기)·진행 표시 */
+ let tT=performance.now();const tick=async s=>{if(performance.now()-tT<150)return;if(prog)prog(s);await new Promise(r=>setTimeout(r,0));tT=performance.now()};
+ const nid0={};const nextId=(pre,link)=>{let k=nid0[pre]||1;const f=link?lidx:nidx;while(f(pre+k))k++;nid0[pre]=k+1;return pre+k};
+ const E=[];rows.forEach((r,ri)=>{const xy=r.xy;E.push({ri,j:0,x:xy[0][0],y:xy[0][1]},{ri,j:1,x:xy[xy.length-1][0],y:xy[xy.length-1][1]})});
+ const cs=Math.max(tu,1e-9),G=new Map(),gk=(a,b)=>a+','+b;E.forEach((e,i)=>{const k=gk(Math.floor(e.x/cs),Math.floor(e.y/cs));let a=G.get(k);if(!a)G.set(k,a=[]);a.push(i)});
+ const near=(x,y,r)=>{const o=[],gx=Math.floor(x/cs),gy=Math.floor(y/cs);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const A=G.get(gk(gx+a,gy+b));if(A)for(const i of A){const d=Math.hypot(E[i].x-x,E[i].y-y);if(d<=r)o.push([i,d])}}return o};
+ // ① 끝점마다 지금 모델에 붙일 곳(절점·관로 위) — 하나씩 넣던 때와 같은 endOf
+ for(let i=0;i<E.length;i++){E[i].e=endOf(E[i].x,E[i].y,tol);if(i%10===0)await tick(`끝점 찾는 중 ${Math.round(i/E.length*100)}%`)}
+ // ② 모델에 못 붙인 끝(f): 0.5m 안 f끼리 한 묶음 → tol 안 가장 가까운 다른 관로 끝(붙은 끝이면 그 절점) → 다른 추가 관로 중간(T). 같은 관로의 두 끝은 묶지 않음
+ const par=E.map((_,i)=>i),fd=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i},rowsOf=new Map(E.map((e,i)=>[i,new Set([e.ri])]));
+ const un=(a,b)=>{a=fd(a);b=fd(b);if(a===b)return true;const A=rowsOf.get(a),B=rowsOf.get(b);for(const r of A)if(B.has(r))return false;
+  if(E[a].e.t!=='f'&&E[b].e.t!=='f')return false;if(E[a].e.t!=='f'){par[b]=a;B.forEach(r=>A.add(r))}else{par[a]=b;A.forEach(r=>B.add(r))}return true};
+ E.forEach((e,i)=>{if(e.e.t!=='f')return;for(const [k] of near(e.x,e.y,m05))if(E[k].e.t==='f')un(i,k)});
+ E.forEach((e,i)=>{if(e.e.t!=='f'||E[fd(i)].e.t!=='f')return;const cand=near(e.x,e.y,tu).filter(([k])=>fd(k)!==fd(i)).sort((a,b)=>a[1]-b[1]);for(const [k] of cand)if(un(i,k))break});
+ const T=new Map();
+ /* 추가 관로 선분 격자: 끝 하나마다 모든 추가 관로를 훑던 것(4,813건이면 수천만 번)을 둘레 칸만 */
+ const SG=new Map(),SL=[];rows.forEach((q,qi)=>{const xy=q.xy;for(let j=0;j<xy.length-1;j++){const x0=Math.floor(Math.min(xy[j][0],xy[j+1][0])/cs),x1=Math.floor(Math.max(xy[j][0],xy[j+1][0])/cs),y0=Math.floor(Math.min(xy[j][1],xy[j+1][1])/cs),y1=Math.floor(Math.max(xy[j][1],xy[j+1][1])/cs);
+  if((x1-x0+1)*(y1-y0+1)>400){SL.push([qi,j]);continue}for(let a=x0;a<=x1;a++)for(let b=y0;b<=y1;b++){const k=gk(a,b);let A=SG.get(k);if(!A)SG.set(k,A=[]);A.push([qi,j])}}});
+ for(let i=0;i<E.length;i++){const e=E[i],r=fd(i);if(r!==i||E[r].e.t!=='f')continue;const mine=rowsOf.get(r);let bt=null,bdt=tu;
+  const gx=Math.floor(e.x/cs),gy=Math.floor(e.y/cs),cand=SL.slice();for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const A=SG.get(gk(gx+a,gy+b));if(A)for(const c of A)cand.push(c)}
+  for(const [qi,j] of cand){if(mine.has(qi))continue;const xy=rows[qi].xy,ax=xy[j][0],ay=xy[j][1],dx=xy[j+1][0]-ax,dy=xy[j+1][1]-ay,L2=dx*dx+dy*dy;let t=L2?((e.x-ax)*dx+(e.y-ay)*dy)/L2:0;t=Math.max(0,Math.min(1,t));const px=ax+t*dx,py=ay+t*dy,d=Math.hypot(e.x-px,e.y-py);if(d<bdt||(d===bdt&&bt&&(qi<bt.qi||(qi===bt.qi&&j<bt.j)))){bdt=d;bt={qi,j,t,px,py}}}
+  if(bt)T.set(r,bt);if(i%20===0)await tick('이어 붙일 곳 찾는 중')}
+ // ③ 모델과 이어진 것만: 관로 두 끝·T로 이어진 묶음 중 모델에 붙은 끝이 있는 것
+ const adj=new Map(),lk=(a,b)=>{if(a===b)return;(adj.get(a)||adj.set(a,[]).get(a)).push(b);(adj.get(b)||adj.set(b,[]).get(b)).push(a)};
+ const ends=rows.map((r,ri)=>[fd(2*ri),fd(2*ri+1)]);ends.forEach(([a,b])=>lk(a,b));T.forEach((t,r)=>lk(r,ends[t.qi][0]));
+ const anc=new Set(),st=[];E.forEach((e,i)=>{if(fd(i)===i&&e.e.t!=='f'){anc.add(i);st.push(i)}});while(st.length){const x=st.pop();for(const y of adj.get(x)||[])if(!anc.has(y)){anc.add(y);st.push(y)}}
+ const use=rows.map((r,ri)=>{const [a,b]=ends[ri],nm=r.c.tmp||r.c.k||'추가';if(!anc.has(a)){bad.push(nm+': 두 끝 모두 모델과 이어지지 않음');return false}
+  const ea=E[a].e,eb=E[b].e;if(a===b||(ea.t==='n'&&eb.t==='n'&&ea.ni===eb.ni)){/* 붙이는 거리보다 짧은 토막은 두 끝이 한 절점에 모임 → 넣을 것 없음(실패 아님) */if(polyLen(r.xy.map(q=>q[0]),r.xy.map(q=>q[1]))<=tol){r.short=1;bad.short=(bad.short||0)+1}else bad.push(nm+': 두 끝이 같은 절점');return false}return true});
+ const live=[...new Set(ends.flat())].filter(r=>anc.has(r));
+ // ⑤ 절점 정하기: 모델 절점 그대로 · 모델 관로 나눔(한 관로 여러 곳 한 번에) · 새 절점(관말·T)
+ const NID=new Map(),splits=new Map();
+ live.forEach(r=>{const e=E[r].e;if(e.t==='n')NID.set(r,N[e.ni].id);else if(e.t==='l'){const L=Ls[e.li];let a=splits.get(L.id);if(!a)splits.set(L.id,a={L,pts:[]});a.pts.push({x:e.px,y:e.py,c:r})}});
+ const posOn=(xs,ys,x,y)=>{let bj=0,bt=0,bd=1/0;for(let j=0;j<xs.length-1;j++){const dx=xs[j+1]-xs[j],dy=ys[j+1]-ys[j],L2=dx*dx+dy*dy;let t=L2?((x-xs[j])*dx+(y-ys[j])*dy)/L2:0;t=Math.max(0,Math.min(1,t));const d=Math.hypot(xs[j]+t*dx-x,ys[j]+t*dy-y);if(d<bd){bd=d;bj=j;bt=t}}
+  let s=0;for(let j=0;j<bj;j++)s+=Math.hypot(xs[j+1]-xs[j],ys[j+1]-ys[j]);s+=bt*Math.hypot(xs[bj+1]-xs[bj],ys[bj+1]-ys[bj]);return{j:bj,t:bt,s,px:xs[bj]+bt*(xs[bj+1]-xs[bj]),py:ys[bj]+bt*(ys[bj+1]-ys[bj])}};
+ // 선을 자리(s 순)로 나눈 토막들: [{xs,ys}] (끝 점 포함)
+ const cut=(xs,ys,P)=>{const out=[];let cx=[xs[0]],cy=[ys[0]],k=0;for(let j=0;j<xs.length-1;j++){while(k<P.length&&P[k].j===j){cx.push(P[k].px);cy.push(P[k].py);out.push({xs:cx,ys:cy});cx=[P[k].px];cy=[P[k].py];k++}cx.push(xs[j+1]);cy.push(ys[j+1])}out.push({xs:cx,ys:cy});return out};
+ const glen=(xs,ys)=>{let L=0;for(let j=0;j<xs.length-1;j++)L+=Math.hypot(xs[j+1]-xs[j],ys[j+1]-ys[j]);return L};
+ const sortP=P=>{P.sort((a,b)=>a.j-b.j||a.t-b.t);return P};
+ let si=0;for(const {L,pts} of splits.values()){await tick(`기존 관로 나누는 중 ${Math.round(si++/splits.size*100)}%`);try{const xs=L.xs,ys=L.ys,Lg=glen(xs,ys);if(!(Lg>0))throw new Error('길이 0');const a=N[L.n1-1],b=N[L.n2-1],tg=S.tags&&S.tags.l.get(L.id);
+   let P=sortP(pts.map(q=>Object.assign(posOn(xs,ys,q.x,q.y),{c:q.c})));
+   // 끝(0.5m 안)에 붙는 자리는 그 끝 절점으로, 0.5m 안에 모인 자리는 한 절점으로
+   const Q=[];for(const q of P){if(q.s*K<=0.5){NID.set(q.c,a.id);continue}if((Lg-q.s)*K<=0.5){NID.set(q.c,b.id);continue}const l=Q[Q.length-1];if(l&&(q.s-l.s)*K<=0.5){NID.set(q.c,l.id);continue}
+    q.id=nextId('J');Q.push(q);NID.set(q.c,q.id)}
+   if(!Q.length)continue;const li=lidx(L.id);if(!li)throw new Error('관로가 없음');
+   p.deleteLink(li,0);Q.forEach(q=>{const el=a.elev+(b.elev-a.elev)*(q.s/Lg);p.addNode(q.id,0);const k=nidx(q.id);p.setCoordinates(k,q.px,q.py);p.setNodeValue(k,0,el/u.lf)});
+   const seg=cut(xs,ys,Q),ids=[a.id,...Q.map(q=>q.id),b.id];
+   seg.forEach((g,k)=>{let id=L.id+'_'+(k+1);if(lidx(id))id=newId(id+'_',true);p.addLink(id,L.type===0?0:1,ids[k],ids[k+1]);const x=lidx(id);
+    p.setPipeData(x,Math.max(L.len*glen(g.xs,g.ys)/Lg,0.1)/u.lf,L.dia/u.df,L.c,L.ml||0);if(L.init===0)p.setLinkValue(x,4,0);
+    const vx=g.xs.slice(1,-1),vy=g.ys.slice(1,-1);if(vx.length)try{p.setVertices(x,vx,vy)}catch(_){}if(tg&&S.tags)S.tags.l.set(id,tg)})}
+  catch(e){pts.forEach(q=>NID.delete(q.c));bad.push(L.id+': 붙일 관로를 나누지 못함 ('+(e.message||e)+')')}}
+ // 새 절점: 관말·다른 추가 관로끼리 만나는 곳·T(다른 추가 관로 중간)
+ const tOn=new Map();
+ for(let li=0;li<live.length;li++){const r=live[li];await tick(`새 절점 만드는 중 ${Math.round(li/live.length*100)}%`);if(NID.has(r)||E[r].e.t!=='f')continue;const t=T.get(r),x=t?t.px:E[r].x,y=t?t.py:E[r].y,id=nextId('J');p.addNode(id,0);const k=nidx(id);p.setCoordinates(k,x,y);p.setNodeValue(k,0,nearElev(x,y)/u.lf);NID.set(r,id);
+  if(t){let a=tOn.get(t.qi);if(!a)tOn.set(t.qi,a=[]);a.push({j:t.j,t:t.t,px:t.px,py:t.py,id})}}
+ // 추가 관로 넣기 (중간에 T가 있으면 그 자리에서 나눠 넣음)
+ const NB=new Map();Ls.forEach(l=>{if(l.type>1)return;if(!NB.has(l.n1))NB.set(l.n1,l);if(!NB.has(l.n2))NB.set(l.n2,l)});
+ const nbOf=r=>{const e=E[r].e;if(e.t==='l')return Ls[e.li];if(e.t==='n')return NB.get(e.ni+1)||null;return null};
+ for(let ri=0;ri<rows.length;ri++){const r=rows[ri];if(!use[ri])continue;await tick(`관로 넣는 중 ${Math.round(ri/rows.length*100)}%`);const c=r.c,nm=c.tmp||c.k||'추가';try{const [ca,cb]=ends[ri],A=NID.get(ca),B=NID.get(cb);if(!A||!B)throw new Error('끝 절점을 정하지 못함');if(A===B){if(polyLen(r.xy.map(q=>q[0]),r.xy.map(q=>q[1]))<=tol){r.short=1;bad.short=(bad.short||0)+1;continue}throw new Error('두 끝이 같은 절점')}
+   const nb=nbOf(ca)||nbOf(cb),dia=c.dia||(nb&&nb.dia)||100,C=cEst(c.mat||c.mr,c.yr,(nb&&nb.c)||110),xs=r.xy.map(q=>q[0]),ys=r.xy.map(q=>q[1]),Lg=glen(xs,ys),Lr=polyLen(xs,ys);
+   const T=sortP((tOn.get(ri)||[]).slice()),seg=cut(xs,ys,T),ids=[A,...T.map(q=>q.id),B];
+   seg.forEach((g,k)=>{if(ids[k]===ids[k+1])return;const id=nextId('MG',true);p.addLink(id,1,ids[k],ids[k+1]);const x=lidx(id);p.setPipeData(x,Math.max(Lg>0?Lr*glen(g.xs,g.ys)/Lg:Lr,0.1)/u.lf,dia/u.df,C,0);
+    const vx=g.xs.slice(1,-1),vy=g.ys.slice(1,-1);if(vx.length)try{p.setVertices(x,vx,vy)}catch(_){}tagSet(id,{pipe:c.tmp||c.k||'',kind:c.mat||'',inst_ymd:c.yr||''})});ok++}
+  catch(e){bad.push(nm+': '+(e.message||e))}}
+ return ok}
 /* ── 적용 ── */
-async function apply(){const rs=(M.rows||[]).filter(r=>r.on&&r.st==='go');if(!rs.length){toast('적용할 줄이 없습니다. 왼쪽 칸을 체크하세요.');return}
+async function apply(){if(M.busy){toast('🌊 적용하는 중입니다. 잠시 기다려 주세요.');return}const rs=(M.rows||[]).filter(r=>r.on&&(r.st==='go'||r.st==='ask'));if(!rs.length){toast('적용할 줄이 없습니다. 왼쪽 칸을 체크하세요.');return}
  const cnt=k=>rs.filter(r=>r.kind===k).length;
- if(!confirm(`물길주소 변경 ${rs.length}건을 지금 모델(${S.name||''})에 적용할까요?\n\n${Object.keys(KIND).map(k=>cnt(k)?`${KIND[k]} ${cnt(k)}`:'').filter(Boolean).join(' · ')}\n\n한 번에 ↶ 되돌리기로 되돌릴 수 있습니다.`))return;
- const p=S.prj,u=S.net.u,tol=M.tol;snapUndo(`물길주소 관로 변경 ${rs.length}건`);const su=snapUndo;snapUndo=function(){};let ok=0;const bad=[];
+ if(!confirm(`물길주소 변경 ${rs.length}건을 지금 모델(${S.name||''})에 적용할까요?\n\n${Object.keys(KIND).map(k=>cnt(k)?`${KIND[k]} ${cnt(k)}`:'').filter(Boolean).join(' · ')}${rs.some(r=>r.st==='ask')?`\n\n⚠ 모델에 같은 자리 관로가 이미 있는 ${rs.filter(r=>r.st==='ask').length}건도 넣습니다(겹쳐 들어감).`:''}${(M.rows||[]).some(r=>r.st==='ask'&&!r.on)?`\n· 모델에 이미 있는 관 ${(M.rows||[]).filter(r=>r.st==='ask'&&!r.on).length}건은 넣지 않습니다.`:''}${M.auto?'\n\n적용한 뒤 새 INP 파일로 자동 저장합니다(원본 파일은 그대로).':''}\n\n한 번에 ↶ 되돌리기로 되돌릴 수 있습니다.`))return;
+ if(M.busy)return;M.busy=true;toast(`🌊 적용 준비 중… ${rs.length.toLocaleString()}건 (되돌리기용으로 지금 모델 저장)`,60000);await new Promise(r=>setTimeout(r,40));
+ const p=S.prj,u=S.net.u,tol=M.tol;snapUndo(`물길주소 관로 변경 ${rs.length}건`);const su=snapUndo;snapUndo=function(){};let ok=0;const bad=[];M.busy=true;
  const fresh=()=>{readNet();drawStatic()};
  try{
   // ① 관리번호로 값만 바꾸기 (구조 바뀌기 전)
@@ -6570,27 +6653,24 @@ async function apply(){const rs=(M.rows||[]).filter(r=>r.on&&r.st==='go');if(!rs
     if(oldN.type===0&&!(oldN.base>0)&&!S.net.links.some(o=>o.id!==R.id&&(o.n1===old||o.n2===old)))try{p.deleteNode(old,0)}catch(_){}}
    fresh();const k=lidx(R.id),l3=S.net.links[k-1],fwd=Math.hypot(S.net.nodes[l3.n1-1].x-R.xy[0][0],S.net.nodes[l3.n1-1].y-R.xy[0][1])<=Math.hypot(S.net.nodes[l3.n2-1].x-R.xy[0][0],S.net.nodes[l3.n2-1].y-R.xy[0][1]),vx=(fwd?R.xy:R.xy.slice().reverse()).slice(1,-1);
    try{p.setVertices(k,vx.map(q=>q[0]),vx.map(q=>q[1]))}catch(_){}p.setLinkValue(k,1,Math.max(R.len,0.1)/u.lf);ok++}catch(e){bad.push((r.c.k||R.id)+': 모양 맞춤 '+(e.message||e))}}
-  // ③ 추가 관로: 끝을 붙이고(절점 → 관로 나눔 → 새 절점) 관로 넣기. 두 끝이 다 떨어진 것은 다른 추가 관로가 먼저 들어간 뒤 다시 시도(여러 바퀴)
-  const addOne=r=>{const c=r.c;fresh();const xy=r.xy,P2=[xy[0],xy[xy.length-1]],nid=[null,null];
-   const E=P2.map(q=>endOf(q[0],q[1],tol));if(E[0].t==='f'&&E[1].t==='f')return false;
-   for(let j=0;j<2;j++){const e=j?endOf(P2[1][0],P2[1][1],tol):E[0];if(e.t==='n')nid[j]=S.net.nodes[e.ni].id;else if(e.t==='l'){const q=splitPipe(e.li,e.px,e.py,null);if(!q)throw new Error('붙일 관로를 나누지 못함');nid[j]=q.X;fresh()}}
-   for(let j=0;j<2;j++)if(!nid[j])nid[j]=addJ(P2[j][0],P2[j][1],nearElev(P2[j][0],P2[j][1]));
-   if(nid[0]===nid[1])throw new Error('두 끝이 같은 절점');
-   const ni=new Set(nid.map(id=>nidx(id)));const nb=S.net.links.find(l=>l.type<=1&&(ni.has(l.n1)||ni.has(l.n2)));
-   const dia=c.dia||(nb&&nb.dia)||100,C=cEst(c.mat||c.mr,c.yr,(nb&&nb.c)||110),len=polyLen(xy.map(q=>q[0]),xy.map(q=>q[1]));
-   const id=newId('MG',true);p.addLink(id,1,nid[0],nid[1]);const k=lidx(id);p.setPipeData(k,Math.max(len,0.1)/u.lf,dia/u.df,C,0);
-   const vx=xy.slice(1,-1);if(vx.length)try{p.setVertices(k,vx.map(q=>q[0]),vx.map(q=>q[1]))}catch(e){}
-   tagSet(id,{pipe:c.tmp||c.k||'',kind:c.mat||'',inst_ymd:c.yr||''});return true};
-  let todo=rs.filter(r=>r.c.t==='add'&&!/^이미/.test(r.why));
-  for(let pass=0;todo.length&&pass<50;pass++){const next=[];for(const r of todo){try{if(addOne(r))ok++;else next.push(r)}catch(e){bad.push((r.c.tmp||r.c.k||'추가')+': '+(e.message||e))}}
-   if(next.length===todo.length){next.forEach(r=>bad.push((r.c.tmp||r.c.k||'추가')+': 두 끝 모두 모델과 이어지지 않음'));break}todo=next}
- }finally{snapUndo=su}
+  // ③ 추가 관로 (2026-12-09): 관로 하나마다 관망 전체를 다시 읽고 그리던 것(포항 2.9만 관로에 79건이면 80초 넘게 멈춤 → 크롬 '응답 없는 페이지')을
+  //    한 번 읽고 한꺼번에 넣음(addMany). 붙이는 규칙은 같음: 절점 → 관로 나눔 → 다른 추가 관로 끝·중간 → 새 절점, 모델과 이어진 묶음만.
+  {const todo=rs.filter(r=>r.c.t==='add'&&!/^이미/.test(r.why)&&r.xy&&r.xy.length>=2);if(todo.length){toast(`🌊 적용 중… 추가 관로 ${todo.length.toLocaleString()}건`,60000);await new Promise(r=>setTimeout(r,30));fresh();await new Promise(r=>setTimeout(r,0));ok+=await addMany(todo,tol,bad,s=>toast(`🌊 적용 중… ${s} (추가 관로 ${todo.length.toLocaleString()}건)`,60000));
+   if(!M.short)M.short=new Set();todo.forEach(r=>{if(r.short)M.short.add(r.c.tmp||r.c.k||'')})}}
+ }finally{snapUndo=su;M.busy=false}
  // 나눠서 새로 생긴 토막(원래 태그를 이어받음)도 INP 저장 때 태그가 남게
+ await new Promise(r=>setTimeout(r,0));
  try{const src=new Set();const m=(S.src||'').match(/\[TAGS\][^\n]*\n([\s\S]*?)(?=\n\s*\[|$)/i);if(m)m[1].split('\n').forEach(l=>{const w=l.trim().split(/\s+/);if(/^LINK$/i.test(w[0]))src.add(w[1])});readNet();S.net.links.forEach(l=>{if(S.tags&&S.tags.l.get(l.id)&&!src.has(l.id))M.TD.add(l.id)})}catch(e){}
- const msg=`물길주소 관로 변경 ${ok}건 반영${bad.length?` (못 한 것 ${bad.length}건)`:''}`;afterStruct(msg);
+ const msg=`물길주소 관로 변경 ${ok}건 반영${bad.short?` · 붙이는 거리(${tol}m)보다 짧아 두 끝이 한 절점에 모인 토막 ${bad.short}건은 넣지 않음`:''}${bad.length?` (못 한 것 ${bad.length}건)`:''}`;await new Promise(r=>setTimeout(r,0));afterStruct(msg);
  try{M.ch&&M.ch.postMessage({done:M.v.at,n:ok,model:S.name||''})}catch(e){}
- plan();render();
- toast(`🌊 ${msg}. 다음에 열 때도 남기려면 💾 INP 저장을 누르세요.`,9000);if(bad.length)setTimeout(()=>alert('반영하지 못한 줄:\n\n'+bad.slice(0,30).join('\n')+(bad.length>30?`\n… 외 ${bad.length-30}건`:'')),300)}
+ await new Promise(r=>setTimeout(r,0));plan();render();
+ if(M.auto&&ok){const nm=await mgAutoSave();toast(nm?`🌊 ${msg}. 새 파일 ${nm}(으)로 저장했습니다(원본은 그대로).`:`🌊 ${msg}. 새 파일로 저장하지 못했습니다 — 💾 다른 이름 저장을 누르세요.`,10000)}else toast(`🌊 ${msg}. 다음에 열 때도 남기려면 💾 INP 저장을 누르세요.`,9000);if(bad.length)setTimeout(()=>alert('반영하지 못한 줄:\n\n'+bad.slice(0,30).join('\n')+(bad.length>30?`\n… 외 ${bad.length-30}건`:'')),300)}
+/* 적용 뒤 새 INP 파일 자동 저장 (2026-12-14 사용자 "그리고 자동으로 새로운 파일 생성"): 원본 덮어쓰지 않음 → 이름_새관반영_YYYYMMDD_HHMM.inp 내려받기,
+   이후 Ctrl+S가 원본에 덮어쓰지 않도록 열린 파일 연결(FS.h)을 끊고 이름을 새 파일로 바꿈 */
+async function mgAutoSave(){try{const d=new Date(),z=n=>String(n).padStart(2,'0'),st=`${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`;
+  const W=window.__gwSave;if(!W)throw new Error('저장 기능을 찾지 못함');const base=(S.name||'모델.inp').replace(/\.(inp|txt)$/i,'').replace(/_새관반영_\d{8}_\d{4}$/,''),name=`${base}_새관반영_${st}.inp`,t=W.inpOut();
+  if(EMB)await W.offer(t,name,'text/plain');else{const a=document.createElement('a');a.href=URL.createObjectURL(W.blobOf(t));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+  W.FS.h=null;W.markSaved(t,name);return name}catch(e){console.warn('mgAutoSave',e);return ''}}
 /* ── 수용가 부과량 → 💧 수요 할당 ── */
 function custGo(){const c=M.v&&M.v.cust;if(!c||!((c.pts&&c.pts.length)||(c.nx&&c.nx.length))){toast('수용가 자료가 없습니다.');return}if(!c.pts)c.pts=[];if(!S.net){toast('먼저 모델을 여세요.');return}const P=crs();if(!P){toast('모델 좌표계를 먼저 고르세요.',6000);return}
  const pts=[];let bad=0;c.pts.forEach(a=>{const q=xyOf(P,[a[3],a[2]]);if(!q){bad++;return}pts.push({x:q[0],y:q[1],attr:{관리번호:a[0],소블록:a[1],월평균사용량:a[4]}})});
@@ -6680,7 +6760,7 @@ document.head.appendChild(st);
 const sum=o=>{const n=(o.pipes||[]).length,c=o.cust?(o.cust.pts?o.cust.pts.length:0)+(o.cust.nx?o.cust.nx.length:0):0;return [n?`관로 ${n.toLocaleString()}건`:'',c?`수용가 ${c.toLocaleString()}곳`:'',o.blk?`소블록 경계 ${o.blk.n}개`:'',o.mz?`유량계구역 ${o.mz.n}개`:'',o.stat?`소블록 현황 ${o.stat.rows.length}곳`:''].filter(Boolean).join(' · ')+(o.auto?' (자동)':'')||'빈 자료'};
 function close(){const w=$('mgcW');if(w)w.remove()}
 function render(){const o=M.v;if(!o)return;let w=$('mgcW');if(!w){w=document.createElement('div');w.id='mgcW';document.body.appendChild(w);w.addEventListener('mousedown',e=>{if(e.target===w)close()})}
- const R=M.rows||[],cnt={};R.forEach(r=>cnt[r.st]=(cnt[r.st]||0)+1);const nOn=R.filter(r=>r.on&&r.st==='go').length,c=o.cust;
+ const R=M.rows||[],cnt={};R.forEach(r=>cnt[r.st]=(cnt[r.st]||0)+1);const nOn=R.filter(r=>r.on&&(r.st==='go'||r.st==='ask')).length,nAsk=cnt.ask||0,nAskOn=R.filter(r=>r.on&&r.st==='ask').length,c=o.cust;
  const site=o.site&&(o.site.name||o.site.short)||'';
  let h=`<div class="b" role="dialog" aria-modal="true"><div class="h"><div><b>🌊 물길주소에서 온 변경분</b><small>${esc(site)}${site?' · ':''}${when(o.at)}${o.by?' · '+esc(o.by):''} · ${esc(sum(o))} → 지금 모델: ${esc(S.name||'(없음)')}</small></div><button type="button" data-a="x" aria-label="닫기">✕</button></div><div class="c">`;
  if(!S.net)h+='<p class="w">먼저 이 현장의 관망 모델(.inp)을 여세요.</p>';
@@ -6690,8 +6770,10 @@ function render(){const o=M.v;if(!o)return;let w=$('mgcW');if(!w){w=document.cre
   if((o.pipes||[]).length){h+=`<h5>${o.pipes.every(c=>c.sel)?'☑ 고른 관로':'🛠 고친 관로'} ${R.length.toLocaleString()}건 <span class="n">— ${Object.keys(ST).filter(k=>cnt[k]).map(k=>`${ST[k][0]} ${cnt[k]}`).join(' · ')}</span></h5>
    <div class="bt"><label>끝점 붙이는 거리 <select data-a="tol">${[1,2,3,5,10,20].map(v=>`<option ${v===M.tol?'selected':''}>${v}</option>`).join('')}</select> m</label><button type="button" data-a="all">적용 예정 모두 체크</button><button type="button" data-a="none">모두 해제</button><button type="button" data-a="csv">⬇ 목록 CSV</button>
    <button type="button" class="p" data-a="go" ${nOn?'':'disabled'}>✔ 고른 ${nOn}건 모델에 적용</button></div>
+   ${nAsk?`<div class="bt" style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:6px 8px"><span class="n" style="color:#6d28d9"><b>모델에 이미 같은 자리 관로가 있는 관 ${nAsk.toLocaleString()}건</b> — 넣을지 고르세요 (지금 ${nAskOn.toLocaleString()}건 넣기로 체크)</span><button type="button" data-a="askOn">모두 넣기</button><button type="button" data-a="askOff">모두 빼기</button><button type="button" data-a="askOnly">이 관만 보기</button></div>`:''}
+   <div class="bt"><label class="n"><input type="checkbox" data-a="auto" ${M.auto?'checked':''}> 적용한 뒤 새 INP 파일로 자동 저장 (원본은 그대로 · 이름_새관반영_날짜시각.inp)</label></div>
    <div class="tb"><table><thead><tr><th></th><th>구분</th><th>관리번호</th><th>지금 모델</th><th>바꿀 값</th><th>상태</th><th>메모</th><th></th></tr></thead><tbody>`+
-   R.map((r,i)=>{const c2=r.c,s=ST[r.st];return `<tr><td><input type="checkbox" data-i="${i}" ${r.on?'checked':''} ${r.st==='go'?'':'disabled'}></td><td>${KIND[r.kind]||r.kind}</td><td>${esc(c2.k||c2.tmp||'')}${c2.t==='split'&&c2.pk?`<br><span class="n">원래 ${esc(c2.pk)}</span>`:''}</td><td>${esc(r.bef||'')}</td><td>${esc(r.aft||'')}</td><td class="s" style="color:${s[1]}">${s[0]}</td><td>${esc(r.why||'')}${c2.by?`<br><span class="n">${esc(c2.by)} ${c2.ts?when(c2.ts):''}</span>`:''}</td><td><button type="button" class="lc" data-loc="${i}" title="지도에서 보기">📍</button></td></tr>`}).join('')+'</tbody></table></div>'}
+   R.map((r,i)=>{const c2=r.c,s=ST[r.st];if(M.only==='ask'&&r.st!=='ask')return '';return `<tr><td><input type="checkbox" data-i="${i}" ${r.on?'checked':''} ${r.st==='go'||r.st==='ask'?'':'disabled'}></td><td>${KIND[r.kind]||r.kind}</td><td>${esc(c2.k||c2.tmp||'')}${c2.t==='split'&&c2.pk?`<br><span class="n">원래 ${esc(c2.pk)}</span>`:''}</td><td>${esc(r.bef||'')}</td><td>${esc(r.aft||'')}</td><td class="s" style="color:${s[1]}">${s[0]}</td><td>${esc(r.why||'')}${c2.by?`<br><span class="n">${esc(c2.by)} ${c2.ts?when(c2.ts):''}</span>`:''}</td><td><button type="button" class="lc" data-loc="${i}" title="지도에서 보기">📍</button></td></tr>`}).join('')+'</tbody></table></div>'}
   if(c&&((c.pts&&c.pts.length)||(c.nx&&c.nx.length)))h+=`<h5>👥 수용가 부과량 ${(c.pts||[]).length.toLocaleString()}곳${c.nx&&c.nx.length?` + 위치 못 찾음 ${c.nx.length.toLocaleString()}곳`:''}</h5><p>월평균 합계 <b>${Math.round(c.tot||0).toLocaleString()} ㎥/월</b> (약 ${fmt((c.tot||0)/30,0)} ㎥/일)${c.nx&&c.nx.length?` · 위치 못 찾은 수용가 ${Math.round(c.nxTot||0).toLocaleString()} ㎥/월은 그 소블록 안 관 연장 비례로 자동 배분(수요 할당 창에서 끄기 가능)`:''} · 기준: ${esc(c.basis||'월평균')} · 관리번호·소블록·좌표·부과량만 왔습니다.</p>
    <div class="bt"><button type="button" class="p" data-a="cust">👥 수요 할당 창에 넣고 미리보기</button><span class="n">가까운 관로의 끝 절점에 모읍니다(급수관 SHP가 있으면 급수관 따라). 그 창에서 '기존 수요 지우고 할당'·배율(1 ÷ 유수율)을 고른 뒤 ✔ 수요 적용.</span></div>`;
   h+=bHtml()}
@@ -6699,9 +6781,9 @@ function render(){const o=M.v;if(!o)return;let w=$('mgcW');if(!w){w=document.cre
  w.innerHTML=h;
  w.querySelectorAll('input[data-i]').forEach(b=>b.onchange=()=>{M.rows[+b.dataset.i].on=b.checked;render()});
  w.querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>loc(M.rows[+b.dataset.loc]));
- w.querySelectorAll('[data-a]').forEach(b=>{const a=b.dataset.a;if(a==='tol'){b.onchange=()=>{M.tol=+b.value;lsSet('gw-mgchg-tol',String(M.tol));plan();render()};return}
+ w.querySelectorAll('[data-a]').forEach(b=>{const a=b.dataset.a;if(a==='auto'){b.onchange=()=>{M.auto=b.checked;lsSet('gw-mgchg-auto',M.auto?'1':'0')};return}if(a==='tol'){b.onchange=()=>{M.tol=+b.value;lsSet('gw-mgchg-tol',String(M.tol));plan();render()};return}
   if(a==='bClr'){b.onchange=()=>{M.bClr=b.checked;render()};return}if(a==='showB'||a==='showZ'){b.onchange=()=>{M[a]=b.checked;requestDraw()};return}
-  b.onclick=async()=>{if(a==='x')close();else if(a==='all'){M.rows.forEach(r=>{if(r.st==='go')r.on=true});render()}else if(a==='none'){M.rows.forEach(r=>r.on=false);render()}
+  b.onclick=async()=>{if(a==='x')close();else if(a==='all'){M.rows.forEach(r=>{if(r.st==='go')r.on=true});render()}else if(a==='none'){M.rows.forEach(r=>r.on=false);render()}else if(a==='askOn'||a==='askOff'){M.rows.forEach(r=>{if(r.st==='ask')r.on=a==='askOn'});render()}else if(a==='askOnly'){M.only=M.only==='ask'?'':'ask';render()}
    else if(a==='go')apply();else if(a==='cust')custGo();else if(a==='csv')csv();else if(a==='file')pick();
    else if(a==='bGo')bApply();else if(a==='bUndo')bUndo();else if(a==='stLk')stLk();else if(a==='stCsv')stCsv();else if(a==='bTbl'){close();toolsTab('blk')}
    else if(a==='del'){if(!confirm('보관함에서 이 변경분을 지울까요? (물길주소에서 다시 보낼 수 있습니다)'))return;try{await boxDel(M.k)}catch(e){}M.k=null;close()}}})}
@@ -6723,7 +6805,7 @@ async function check(force){let a=[];try{a=await boxAll()}catch(e){return}if(!a.
 let fromUrl=false;try{const q=new URLSearchParams(location.search);if(q.get('chg')){fromUrl=true;try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}}}catch(e){}
 {let n=0;const t=setInterval(()=>{n++;if(S.net&&S.view){clearInterval(t);setTimeout(async()=>{if(fromUrl){let a=[];try{a=await boxAll()}catch(e){}if(a.length){show(a[0].o,a[0].k);return}}check(false)},900)}else if(n>400)clearInterval(t)},300)}
 try{M.ch=new BroadcastChannel('mulgil-chg');M.ch.onmessage=e=>{const d=e.data||{};if(d.sent){try{M.ch.postMessage({ack:d.sent})}catch(x){}setTimeout(()=>check(true),150)}}}catch(e){}
-M.tol=+lsGet('gw-mgchg-tol')||3;
+M.tol=+lsGet('gw-mgchg-tol')||3;M.auto=lsGet('gw-mgchg-auto')!=='0';
 // INP 저장 때 새로 만든·바꾼 관로 태그(pipe·kind·inst_ymd)도 [TAGS]에 씀
 window.__gwInpHook=function(t){try{if(!S.net||!S.tags||!M.TD.size)return t;const live=new Set(S.net.links.map(l=>l.id)),D=[...M.TD].filter(id=>live.has(id)&&S.tags.l.get(id));if(!D.length)return t;
  const own=new Set(D),blk=new Map(S.net.links.filter(l=>l.blk).map(l=>[l.id,l.blk])),ser=o=>Object.keys(o).filter(x=>x!=='tag'&&o[x]!=null&&String(o[x])!=='').map(x=>x+':'+String(o[x]).replace(/[|\s]+/g,'_')).join('|');
