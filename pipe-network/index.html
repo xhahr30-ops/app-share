@@ -2728,7 +2728,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v76.2 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v77 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -6656,7 +6656,7 @@ async function apply(){if(M.busy){toast('🌊 적용하는 중입니다. 잠시 
  const p=S.prj,u=S.net.u,tol=M.tol;snapUndo(`물길주소 관로 변경 ${rs.length}건`);const su=snapUndo;snapUndo=function(){};let ok=0;const bad=[];M.busy=true;
  /* 물길주소가 알려 준 공업관로 관리번호(cust.ind 등)인 모델 관로에 use:공업관 태그(INP 저장·v74 수요 할당과 같은 기준) */
  try{catPrep();if(M.indK&&M.indK.size)S.net.links.forEach(l=>{if(l.type<=1&&isIndLk(l)){const tg=S.tags&&S.tags.l.get(l.id);if(!tg||tg.use!=='공업관')tagSet(l.id,{use:'공업관'})}})}catch(e){console.warn('ind tag',e)}
- const fresh=()=>{readNet();drawStatic()};
+ const fresh=()=>{readNet();drawStatic()};const pre=new Set(S.net.links.map(l=>l.id));
  try{
   // ① 관리번호로 값만 바꾸기 (구조 바뀌기 전)
   for(const r of rs){const c=r.c,isTmp=c.t==='add'||c.t==='split',fix=isTmp&&/^이미/.test(r.why);if(!(['mod','del','geo'].includes(c.t)||fix))continue;
@@ -6721,7 +6721,9 @@ async function apply(){if(M.busy){toast('🌊 적용하는 중입니다. 잠시 
  // 나눠서 새로 생긴 토막(원래 태그를 이어받음)도 INP 저장 때 태그가 남게
  await new Promise(r=>setTimeout(r,0));
  try{const src=new Set();const m=(S.src||'').match(/\[TAGS\][^\n]*\n([\s\S]*?)(?=\n\s*\[|$)/i);if(m)m[1].split('\n').forEach(l=>{const w=l.trim().split(/\s+/);if(/^LINK$/i.test(w[0]))src.add(w[1])});readNet();S.net.links.forEach(l=>{if(S.tags&&S.tags.l.get(l.id)&&!src.has(l.id))M.TD.add(l.id)})}catch(e){}
- const msg=`물길주소 관로 변경 ${ok}건 반영${bad.short?` · 붙이는 거리(${tol}m)보다 짧아 두 끝이 한 절점에 모인 토막 ${bad.short}건은 넣지 않음`:''}${bad.length?` (못 한 것 ${bad.length}건)`:''}`;await new Promise(r=>setTimeout(r,0));afterStruct(msg);
+ /* 2026-12-14 v77: 새로 넣은 관이 급수원(배수지·탱크) 없이 열린 관으로만 이어진 계통에 들어가면 전체 해석이 EPANET Error 110으로 멈춤 → 그 새 관은 닫아 둠 */
+ let nCl=0;try{const g=window.__gw77&&window.__gw77.groups();if(g)for(const G of g.nosrc)for(const id of G.ids){if(pre.has(id))continue;const k=lidx(id);if(!k)continue;p.setLinkValue(k,4,0);tagSet(id,{note:'급수원 없는 계통이라 닫음(물길주소 적용)'});nCl++}if(nCl)readNet()}catch(e){console.warn('v77 close',e)}
+ const msg=`물길주소 관로 변경 ${ok}건 반영${bad.short?` · 붙이는 거리(${tol}m)보다 짧아 두 끝이 한 절점에 모인 토막 ${bad.short}건은 넣지 않음`:''}${bad.length?` (못 한 것 ${bad.length}건)`:''}${nCl?` · 급수원 없는 계통에 들어간 새 관 ${nCl}건은 닫아 둠(🔍 해석 오류 찾기로 위치 확인)`:''}`;await new Promise(r=>setTimeout(r,0));afterStruct(msg);
  try{M.ch&&M.ch.postMessage({done:M.v.at,n:ok,model:S.name||''})}catch(e){}
  await new Promise(r=>setTimeout(r,0));plan();render();
  if(M.auto&&ok){const nm=await mgAutoSave();toast(nm?`🌊 ${msg}. 새 파일 ${nm}(으)로 저장했습니다(원본은 그대로).`:`🌊 ${msg}. 새 파일로 저장하지 못했습니다 — 💾 다른 이름 저장을 누르세요.`,10000)}else toast(`🌊 ${msg}. 다음에 열 때도 남기려면 💾 INP 저장을 누르세요.`,9000);if(bad.length)setTimeout(()=>alert('반영하지 못한 줄:\n\n'+bad.slice(0,30).join('\n')+(bad.length>30?`\n… 외 ${bad.length-30}건`:'')),300)}
@@ -8152,6 +8154,7 @@ const EX=[ // 리본 단추가 아닌 창 속 기능: [이름, 위치, 할 일, 
  ['단수 구역(사고 관로)','분석 › 추적·단수',()=>rbAct('trace'),'사고 차단 밸브'],['상류 추적','분석 › 추적·단수',()=>rbAct('trace'),'급수원'],['하류 추적','분석 › 추적·단수',()=>rbAct('trace'),'급수구역'],
  ['수질 해석(잔류염소)','해석 › 설정 › 수질',()=>rbAct('sQual'),'염소 체류시간'],['수요 패턴','해석 › 설정 › 패턴',()=>rbAct('sPat'),'시간 계수'],
  ['근접 끝점·고립 점검','해석 › 검증 › 모델 검증',()=>rbAct('verify'),'오류 연결 점검 보정'],
+ ['해석 오류 찾기(Error 110)','해석 실패 때 저절로 열림',()=>window.__gw77&&window.__gw77.open(true),'오류 110 급수원 없는 계통 끊긴 관 관경 0 빨리 찾기'],
 ];
 let IX=null;const KEY=s=>String(s||'').toLowerCase().replace(/\s+/g,'');
 function build(){const out=[],seen=new Set();RTAB.forEach(([k,tn])=>{let h='';try{h=RIB[k]()}catch(e){return}
@@ -9272,6 +9275,61 @@ DM.out=function(){const h=_do.apply(this,arguments);try{const M=mt();if(!M||!M.r
 DM.outBind=function(){_dob&&_dob.apply(this,arguments);const b=$('v76Del');if(b)b.onclick=async()=>{if(!confirm('보관해 둔 물길주소 수용가 자료를 지울까요? (지금 화면의 할당은 그대로)'))return;try{await kv('last',undefined,true)}catch(_){}B.rec=null;const M=mt();if(M)M.src=null;toolsOut();toast('보관을 지웠습니다.')}};
 window.__gw76={B,saveFull,tryRestore,kv};
 })()}catch(e){console.warn('v76',e)}
+/* ════ v77 ════ 해석 오류 빨리 찾기 (2026-12-14 사용자 "오류 빨리 찾기 기능": 새 관망 반영 뒤 EPANET Error 110)
+   해석이 실패하면 저절로 창을 열어 원인 후보를 찾음: ① 급수원(배수지·탱크) 없이 열린 관으로만 이어진 계통(Error 110의 가장 흔한 원인 —
+   닫힌 관·밸브는 끊긴 것으로 봄) ② 관로가 하나도 없는 절점 ③ 관경·연장·조도 0 ④ 두 끝이 같은 절점. 줄을 누르면 지도에서 그 자리로 가 빨갛게 표시,
+   수원 없는 계통은 '닫기'로 그 계통의 열린 관을 닫고 다시 해석(↶ 되돌리기 가능). window.__gw77{diag,groups,open,closeGrp} */
+try{(()=>{
+const D={r:null,hi:-1};
+const isInd=l=>{try{return !!(window.__gw74&&window.__gw74.isIndL(l))}catch(_){return false}};
+/* 열린 관(닫힘 아님)으로 이어진 계통 */
+function groups(){const N=S.net.nodes,L=S.net.links,nn=N.length,par=new Int32Array(nn);for(let i=0;i<nn;i++)par[i]=i;
+ const f=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i};
+ L.forEach(l=>{if(l.init===0||!l.n1||!l.n2)return;const a=f(l.n1-1),b=f(l.n2-1);if(a!==b)par[a]=b});
+ const m=new Map();N.forEach((n,i)=>{const r=f(i);let g=m.get(r);if(!g)m.set(r,g={n:0,src:0,ids:[],len:0,nw:0,ind:0,rep:i,ni:[]});g.n++;if(n.type>0)g.src++;if(g.ni.length<400000)g.ni.push(i)});
+ L.forEach(l=>{if(l.init===0||!l.n1)return;const g=m.get(f(l.n1-1));g.ids.push(l.id);g.len+=l.len||0;if(/^MG/.test(l.id))g.nw++;if(isInd(l))g.ind++});
+ const all=[...m.values()];return{all,nosrc:all.filter(g=>!g.src&&g.ids.length).sort((a,b)=>b.n-a.n)}}
+function diag(){if(!S.net)return null;const N=S.net.nodes,L=S.net.links,G=groups(),items=[];const deg=new Int32Array(N.length);L.forEach(l=>{if(l.n1)deg[l.n1-1]++;if(l.n2)deg[l.n2-1]++});
+ if(!N.some(n=>n.type>0))items.push({k:'nosrc0',msg:'모델에 배수지·탱크가 하나도 없습니다'});
+ G.nosrc.forEach(g=>items.push({k:'nosrc',g,msg:`급수원 없는 계통: 절점 ${g.n.toLocaleString()}개 · 열린 관 ${g.ids.length.toLocaleString()}개 · ${fmt(g.len/1000,2)} km`+(g.nw?` · 물길주소로 넣은 관 ${g.nw}개`:'')+(g.ind?` · 🏭 공업관 ${g.ind}개`:''),ids:g.ids,ni:g.ni}));
+ N.forEach((n,i)=>{if(n.type===0&&!deg[i])items.push({k:'iso',ni:[i],msg:`절점 ${n.id}: 붙은 관로가 없습니다`})});
+ L.forEach((l,i)=>{if(l.n1&&l.n1===l.n2)items.push({k:'self',ids:[l.id],msg:`관로 ${l.id}: 두 끝이 같은 절점(${N[l.n1-1].id})`});if(l.type>1)return;
+  if(!(l.dia>0))items.push({k:'dia0',ids:[l.id],msg:`관로 ${l.id}: 관경 0`});if(!(l.len>0))items.push({k:'len0',ids:[l.id],msg:`관로 ${l.id}: 연장 0`});if(l.c!=null&&!(l.c>0))items.push({k:'c0',ids:[l.id],msg:`관로 ${l.id}: 조도계수 0`})});
+ D.r={items,net:S.net,at:Date.now()};return D.r}
+const KN={nosrc0:['배수지 없음','#dc2626'],nosrc:['급수원 없는 계통','#dc2626'],iso:['혼자 있는 절점','#ea580c'],self:['같은 절점 잇는 관','#ea580c'],dia0:['관경 0','#dc2626'],len0:['연장 0','#ca8a04'],c0:['조도 0','#ca8a04']};
+function where(it){const N=S.net.nodes,li=new Map();S.net.links.forEach((l,i)=>li.set(l.id,i));const xs=[],ys=[];
+ (it.ids||[]).slice(0,20000).forEach(id=>{const l=S.net.links[li.get(id)];if(!l)return;const a=N[l.n1-1],b=N[l.n2-1];xs.push(a.x,b.x);ys.push(a.y,b.y)});(it.ni||[]).slice(0,20000).forEach(i=>{xs.push(N[i].x);ys.push(N[i].y)});return[xs,ys]}
+function go(k){const it=D.r&&D.r.items[k];if(!it)return;D.hi=k;const [xs,ys]=where(it);if(xs.length){const pad=60/geoK();const fx=xs.filter(isFinite),fy=ys.filter(isFinite);zoomTo([Math.min(...fx)-pad,Math.max(...fx)+pad],[Math.min(...fy)-pad,Math.max(...fy)+pad],20)}requestDraw();render()}
+async function closeGrp(list){const p=S.prj;let n=0;snapUndo('급수원 없는 계통 닫기');for(const it of list)for(const id of it.ids){const k=lidx(id);if(!k)continue;try{p.setLinkValue(k,4,0);n++;const t=Object.assign({},S.tags&&S.tags.l.get(id)||{});t.note='급수원 없는 계통이라 닫음';if(!S.tags)S.tags={n:new Map(),l:new Map()};S.tags.l.set(id,t);try{window.__gw47&&window.__gw47.M.TD.add(id)}catch(_){}}catch(_){}}
+ D.hi=-1;afterStruct(`급수원 없는 계통 ${list.length}곳의 열린 관 ${n}개 닫음`);if(!$('edAuto')||!$('edAuto').checked)await run();else{try{const V=window.__gw43&&window.__gw43.V;await new Promise(r=>setTimeout(r,50));if(V&&V.busy)await V.busy.catch(()=>{})}catch(_){}}diag();render();toast(`🔍 급수원 없는 계통 ${list.length}곳 · 관 ${n}개를 닫았습니다${S.res?' — 해석 성공':''}. ↶ 되돌리기로 취소할 수 있습니다.`,8000)}
+function css(){if($('gw77css'))return;const s=document.createElement('style');s.id='gw77css';s.textContent=
+ '#gw77W{position:fixed;right:14px;top:84px;z-index:9100;width:min(460px,calc(100vw - 28px));max-height:70vh;display:flex;flex-direction:column;background:var(--c-pn,#fff);color:var(--c-tx,#0f172a);border:1px solid var(--c-bd,#cbd5e1);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:12.5px}'+
+ '#gw77W .h{display:flex;align-items:center;gap:8px;padding:8px 12px;background:linear-gradient(90deg,#dc2626,#ea580c);color:#fff;border-radius:10px 10px 0 0;cursor:move}#gw77W .h b{flex:1;font-size:13.5px}#gw77W .h button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:6px;padding:2px 8px;cursor:pointer}'+
+ '#gw77W .c{overflow:auto;padding:8px 12px}#gw77W .it{display:flex;gap:6px;align-items:flex-start;padding:5px 6px;border-top:1px solid var(--c-bd,#e2e8f0);cursor:pointer}#gw77W .it:hover,#gw77W .it.on{background:rgba(220,38,38,.08)}#gw77W .it .k{font-weight:700;white-space:nowrap}#gw77W .it .m{flex:1}'+
+ '#gw77W button.s{border:1px solid var(--c-bd,#cbd5e1);background:var(--c-pn,#fff);color:inherit;border-radius:6px;padding:1px 7px;cursor:pointer;white-space:nowrap}#gw77W button.p{background:#dc2626;color:#fff;border-color:#dc2626}#gw77W .n{color:#64748b;font-size:11.5px;margin:4px 0}';document.head.appendChild(s)}
+function render(){const w=$('gw77W');if(!w)return;const r=D.r;if(!r||r.net!==S.net){diag()}const R=D.r,its=R.items,ns=its.filter(it=>it.k==='nosrc');
+ const c=new Map();its.forEach(it=>c.set(it.k,(c.get(it.k)||0)+1));
+ w.querySelector('.c').innerHTML=(its.length?`<div>${[...c].map(([k,v])=>`<span style="display:inline-block;margin:0 4px 4px 0;padding:0 7px;border-radius:9999px;font-weight:700;background:${KN[k][1]}1a;color:${KN[k][1]}">${KN[k][0]} ${v.toLocaleString()}</span>`).join('')}</div>`
+  +(ns.length?`<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><button class="s p" data-a="closeAll">🔒 급수원 없는 계통 ${ns.length}곳 모두 닫고 다시 해석</button></div><p class="n">Error 110(수리 방정식을 풀 수 없음)은 대개 배수지·탱크와 열린 관으로 이어지지 않은 계통 때문입니다. 닫으면 그 계통 절점은 해석에서 빠지고(수압 없음) 나머지는 해석됩니다. 급수원(배수지·연결 관)을 넣은 뒤 다시 여세요.</p>`:'')
+  +its.slice(0,300).map((it,k)=>`<div class="it${k===D.hi?' on':''}" data-k="${k}"><span class="k" style="color:${KN[it.k][1]}">${KN[it.k][0]}</span><span class="m">${esc(it.msg)}</span>${it.k==='nosrc'?`<button class="s" data-c="${k}">🔒 닫기</button>`:''}</div>`).join('')+(its.length>300?`<p class="n">… 외 ${(its.length-300).toLocaleString()}건</p>`:'')
+  :'<p style="color:#15803d;font-weight:700;margin:6px 0">✔ 해석을 막는 연결 문제를 찾지 못했습니다.</p><p class="n">그래도 해석이 안 되면 펌프·밸브 설정, 해석 기간·패턴, 음수 수요를 확인하세요(🔍 관망 점검·보정).</p>');
+ w.querySelectorAll('.it').forEach(e=>e.onclick=ev=>{if(ev.target.closest('button'))return;go(+e.dataset.k)});
+ w.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const it=D.r.items[+b.dataset.c];if(confirm(`${it.msg}\n\n이 계통의 열린 관 ${it.ids.length.toLocaleString()}개를 닫고 다시 해석할까요? (↶ 되돌리기 가능)`))closeGrp([it])});
+ const ca=w.querySelector('[data-a="closeAll"]');if(ca)ca.onclick=()=>{const L=D.r.items.filter(it=>it.k==='nosrc');if(confirm(`급수원 없는 계통 ${L.length}곳의 열린 관 ${L.reduce((s,it)=>s+it.ids.length,0).toLocaleString()}개를 닫고 다시 해석할까요? (↶ 되돌리기 가능)`))closeGrp(L)}}
+function open(why){if(!S.net){toast('먼저 모델을 여세요.');return}css();let w=$('gw77W');if(!w){w=document.createElement('div');w.id='gw77W';w.innerHTML='<div class="h"><b>🔍 해석 오류 찾기</b><button type="button" data-a="re">다시 찾기</button><button type="button" data-a="x">✕</button></div><div class="c"></div>';document.body.appendChild(w);
+  w.querySelector('[data-a="x"]').onclick=()=>{w.remove();D.hi=-1;requestDraw()};w.querySelector('[data-a="re"]').onclick=()=>{diag();D.hi=-1;render();requestDraw()};
+  const h=w.querySelector('.h');h.onpointerdown=e=>{if(e.target.closest('button'))return;const r=w.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;const mv=ev=>{w.style.left=Math.max(0,ev.clientX-dx)+'px';w.style.top=Math.max(0,ev.clientY-dy)+'px';w.style.right='auto'};const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};addEventListener('pointermove',mv);addEventListener('pointerup',up)}}
+ diag();D.hi=-1;render();const ns=D.r.items.filter(it=>it.k==='nosrc');if(why&&D.r.items.length)go(0);else requestDraw();return D.r}
+/* 지도: 고른 줄 빨갛게 */
+const _dt=drawTools;drawTools=function(ctx){_dt.apply(this,arguments);try{if(!$('gw77W')||!D.r||D.r.net!==S.net||D.hi<0)return;const it=D.r.items[D.hi];if(!it)return;const N=S.net.nodes,d=MAP.dpr;ctx.setTransform(d,0,0,d,0,0);ctx.save();
+ if(it.ids&&it.ids.length){const want=new Set(it.ids);ctx.strokeStyle='rgba(220,38,38,.85)';ctx.lineWidth=5;ctx.lineCap='round';ctx.setLineDash([8,5]);ctx.beginPath();let n=0;for(const l of S.net.links){if(!want.has(l.id)||!l.xs)continue;if(++n>60000)break;ctx.moveTo(SX(l.xs[0]),SY(l.ys[0]));for(let j=1;j<l.xs.length;j++)ctx.lineTo(SX(l.xs[j]),SY(l.ys[j]))}ctx.stroke();ctx.setLineDash([])}
+ if(it.ni&&it.ni.length<=5000){ctx.strokeStyle='#dc2626';ctx.lineWidth=2.5;for(const i of it.ni){const n=N[i];if(!n||!isFinite(n.x))continue;ctx.beginPath();ctx.arc(SX(n.x),SY(n.y),it.k==='iso'?10:5,0,7);ctx.stroke()}}
+ ctx.restore()}catch(_){}};
+/* 해석이 실패하면(알림 '해석하지 못했습니다') 저절로 창을 엶 — toast는 const라 감쌀 수 없어 run을 감쌈 */
+const _r77=run;run=async function(){const r=await _r77.apply(this,arguments);try{const t=$('toast');if(S.net&&!S.res&&t&&/^해석하지 못했습니다/.test(t.textContent||'')){t.textContent=t.textContent.replace(/\s*\(배수지 연결[^)]*\)\s*$/,'')+' → 🔍 원인을 찾아 오른쪽 창에 보여 줍니다';open(true)}else if(S.res&&$('gw77W')){diag();D.hi=-1;render();requestDraw()}}catch(e){console.warn('v77',e)}return r};
+window.__gw77={diag,groups,open,closeGrp,D};
+})()}catch(e){console.warn('v77',e)}
+
 AITOOLS.push(...TOOL_AI);Object.assign(TOOLLAB,TOOL_LAB);
 window.__gw={T,winOpen,gpSet,rbAct,run,refresh,AI,AITOOLS,cxSend,draw,fastDraw,fitView,midOf,S,MAP,ED,MS,edClick,setMode,setDual,hit,get SX(){return SX},get SY(){return SY}};
 </script>
