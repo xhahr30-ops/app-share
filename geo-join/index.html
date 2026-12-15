@@ -8449,6 +8449,8 @@ function pipeStyle(f){const a=attrOf(f),by=$('pBy').value;let col='#64748b';
  else if(by==='dia')col=a.dia==null?'#94a3b8':band(DIA_BANDS,a.dia)[2];
  else if(by==='use')col=USE_COL[a.use]||catCol(a.use);
  else if(by==='vel'||by==='flow'){const b=pipeHydBand(a,by);col=b?b[2]:'#cbd5e1'}else if(by==='risk')col=a.rk==null?'#cbd5e1':band(RISK_BANDS,a.rk)[2];else if(by==='bw')col='#000';else col=MAT_COL[a.mat]||catCol(a.mat);
+ /* 공업관로는 색 기준(재질·관경·연수 등)과 상관없이 노랑 — 2026-12-05 'SAA010은 공업관로·황색', 12-15 MA로 공업관 만든 관로가 상수관로처럼 보임 */
+ if(a.use==='공업관'&&!['bw','vel','flow','risk','use'].includes(by))col='#facc15';
  /* 유속·유량 색일 때 굵기 = 유량 (결과 없는 관로는 가늘게) */
  const hq=(by==='vel'||by==='flow')?pipeHyd(a):null,w0=(hq?band(FLOW_BANDS,Math.abs(hq.q))[3]:by==='vel'||by==='flow'?1.2:a.dia==null?1.8:band(DIA_BANDS,a.dia)[3])*(+UI.pw||1);
  /* 📐 조판 '관로 선 굵기'(2026-12-11): 조판 지도 칸을 찍는 동안만 window.PIPE_WX = {fix:px}(종이 mm 고정) 또는 {mul:배율} */
@@ -16340,7 +16342,7 @@ async function cadMaP2(i){const f=P2.feats[i];if(!f)return;if(p2MvSet().has(p2Mv
  const D=P2.diff;if(D&&!D.nw.has(i)&&!confirm(`이 최근 관로는 기존 상수관로와 같은 자리(${D.tol}m 기준)에 있습니다.\n옮기면 같은 자리에 관로가 두 줄이 됩니다. 그래도 옮길까요?`))return;
  const S=cadMaS(),lyr=cadLyr(S),n=await p2MvDo([i],'속성 일치 (MA) 최근 관로 → '+lyr);if(!n){cadSay('옮기지 못했습니다.');return}
  const r=P2MV.last&&P2MV.last[0];if(r){Object.assign(r.add,cadMaVals(S,r.add));pedRefresh(r);await pedSave()}
- PE.sel=CAD.fi;feUi();peDraw();cadSay(`🖌 최근 관로를 상수관로 <b>${esc(lyr)}</b> 레이어로 옮겼습니다 (관경·재질은 그대로 · Ctrl+Z 되돌리기) · 다음 관로 또는 Enter 끝`)}
+ PE.sel=CAD.fi;feUi();peDraw();cadSay(`🖌 최근 관로를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다${/SAA010/i.test(lyr)?' (🏭 공업관 · 노랑)':''} · 편집할 수 있게 상수관로 쪽으로 옮김 · 관경·재질 그대로 · Ctrl+Z 되돌리기 · 다음 관로 또는 Enter 끝`)}
 async function cadMaPick(cp){const o=FE.obj,st=CAD.st;
  if(o==='fac'){cadSay('시설물은 종류가 곧 레이어라 MA(레이어 맞추기)를 쓰지 않습니다. 관로(2)·그리기(4)에서 쓰세요.');return}
  if(o==='pipe'){const fi=peHit(cp,true);
