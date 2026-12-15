@@ -4558,7 +4558,7 @@ function loAtlasView(it,b,o){const A=o||LO.doc.atlas,bb=L.geoJSON({type:'Feature
 function loExt(it,v){const crs=loCRS(),Z=16,pc=crs.latLngToPoint(L.latLng(v.c[0],v.c[1]),Z),gw=it.w/1000*v.sc/vpMpp(Z,v.c[0]),gh=gw*it.h/it.w,
   nw=crs.pointToLatLng(L.point(pc.x-gw/2,pc.y-gh/2),Z),se=crs.pointToLatLng(L.point(pc.x+gw/2,pc.y+gh/2),Z);return{w:nw.lng,e:se.lng,n:nw.lat,s:se.lat}}
 /* ---- 지도 칸 찍기: 지금 켜진 레이어 그대로, 칸 축척이 되는 확대 단계로 지도를 옮겨 mapShotBase ---- */
-async function loShot(it,ctx,dpm){const m=G('map'),mc=m.getContainer(),v=loView(it,ctx),st0=mc.getAttribute('style'),zs0=m.options.zoomSnap,a=it.w/it.h;let big=false,dpr0,mkRs=null,lyRs=null,plRs=null;
+async function loShot(it,ctx,dpm){const m=G('map'),mc=m.getContainer(),v=loView(it,ctx),st0=mc.getAttribute('style'),zs0=m.options.zoomSnap,a=it.w/it.h;let big=false,dpr0,mkRs=null,lyRs=null,plRs=null,cvm=0,dprC;
  try{const R=mc.getBoundingClientRect(),fw0=Math.max(50,Math.min(R.width-16,(R.height-16)*a)),isc=Math.max(.25,Math.min(4,(+it.ics||100)/100)),f=Math.min(3,Math.max(.3,Math.max(fw0,900)/fw0/isc));
   /* 아이콘·글자 크기 배율(it.ics): 지도 칸을 잠깐 줄이거나 키워 찍음 → 같은 땅 범위에 아이콘 px가 상대적으로 커지거나 작아짐 */
   /* 폰·좁은 칸이면 아이콘이 종이에서 커지므로 지도 칸을 잠깐 키워서 찍음(소블록 현황도와 같은 방법) */
@@ -4567,12 +4567,15 @@ async function loShot(it,ctx,dpm){const m=G('map'),mc=m.getContainer(),v=loView(
   let z=Math.log2(156543.03392*Math.cos(v.c[0]*Math.PI/180)*fw/gwm);z=Math.max(m.getMinZoom(),Math.min(m.getMaxZoom()||19,z));
   mkRs=loMkApply(it);lyRs=loLayApply(it);m.options.zoomSnap=0;m.setView(v.c,z,{animate:false});m.fire('moveend');await vpWait(big?2000:1400);
   const z1=m.getZoom(),crs=m.options.crs,gw=gwm/vpMpp(z1,v.c[0]),kk=Math.max(1,Math.min(dpm>12?4:3,it.w*dpm/gw));
-  plRs=loPlApply(gw/it.w);if(plRs)await vpWait(350);
+  /* 선 번짐(2026-12-15 '검정색 주위 색번짐'): 관로 캔버스를 화면 해상도(PC 1배)로 그린 뒤 kk배(3~4)로 늘려 붙여 선 둘레가 흐릿하게 번졌음
+     → 찍는 동안만 Leaflet 캔버스(SHOT_CVM)·시설물/수용가 캔버스(SHOT_DPR)를 kk배 해상도로 다시 그림(캔버스 한 장 2,400만 px 넘지 않게) */
+  cvm=Math.max(1,Math.min(kk,Math.sqrt(24e6/(2.6*Math.max(1,mc.clientWidth*mc.clientHeight)))));if(cvm>1.05){dprC=window.SHOT_DPR;window.SHOT_CVM=cvm;window.SHOT_DPR=Math.max(+dprC||0,Math.min(3,cvm))}else cvm=0;
+  plRs=loPlApply(gw/it.w);if(cvm){m.fire('moveend');try{F('facRender')}catch(_){}try{F('ptRender')}catch(_){}}if(plRs||cvm)await vpWait(cvm?700:350);
   const B=await F('mapShotBase',[],0,null,kk,{dom:true});if(!B)throw new Error('지도 캡처 함수를 찾지 못했습니다');
   const o=crs.latLngToPoint(m.containerPointToLatLng([0,0]),z1),bb=loExt(it,v);let leg=[];try{leg=await vpLegend(bb)}catch(e){console.warn('조판 범례',e)}
   const P=G('PIPE'),secret=!!P&&[P.layer,P.layerS].some(l=>l&&m.hasLayer(l));
   return{cv:B.cv,k:B.k,z:z1,o,leg,secret,attr:B.attr||'',note:B.note||'',masked:B.masked||0,v:{c:v.c.slice(),sc:v.sc,w:it.w,h:it.h},dpm,pl:loPlKey()}}
- finally{if(plRs)try{plRs()}catch(_){}if(mkRs)try{mkRs()}catch(_){}if(lyRs)try{lyRs()}catch(_){}m.options.zoomSnap=zs0;if(big){window.SHOT_DPR=dpr0||0;if(st0==null)mc.removeAttribute('style');else mc.setAttribute('style',st0);m.invalidateSize({pan:false})}}}
+ finally{if(cvm){delete window.SHOT_CVM;window.SHOT_DPR=dprC||0}if(plRs)try{plRs()}catch(_){}if(mkRs)try{mkRs()}catch(_){}if(lyRs)try{lyRs()}catch(_){}m.options.zoomSnap=zs0;if(cvm&&!big)try{m.fire('moveend');F('facRender');F('ptRender')}catch(_){}if(big){window.SHOT_DPR=dpr0||0;if(st0==null)mc.removeAttribute('style');else mc.setAttribute('style',st0);m.invalidateSize({pan:false})}}}
 /* 📐 관로 선 굵기(조판 설정, 조판 전체): plm ''=지도 화면대로 · 'mm'=종이에서 plw mm로 모든 관경 같게 · 'x'=관경 굵기×plw. 찍는 동안만 바꾸고 되돌림(지도 화면·이 기기 설정은 안 바뀜) */
 const loPlKey=()=>{const d=LO.doc||{},w=d.plm&&+d.plw>0?d.plm+':'+(+d.plw):'',c=d.pcm==='one'&&d.pcc?'c'+d.pcc:'';return w+(c?'|'+c:'')};
 function loPlApply(pxmm){const d=LO.doc||{},k=loPlKey();if(!k)return null;const P=G('PIPE'),ps=G('pipeStyle');if(!P||!ps)return null;
@@ -7247,6 +7250,9 @@ let baseOsm=null,map=null,shpL,mkL,lblL,rawFC=null,lyrCtl=null,vwL=[];const pks=
 /* PC 큰 화면 지도 끊김 줄이기: ① PC도 폰처럼 배경 타일은 손 뗀 뒤 받기 ② 큰 화면(약 1280×800 이상)은 지도 캔버스 배율을 낮춰 메모리·다시 그리기 부담을 줄임 (폰은 그대로) */
 function mapBig(){return(innerWidth||0)*(innerHeight||0)>=1e6}
 /* 🖨 지금 화면 출력 '선명': 확대 단계는 그대로, 지도 캔버스만 잠깐 해상도 N배 (window.SHOT_DPR, 2026-11-25) */
+/* 조판 찍기 동안만 Leaflet 캔버스(관로 등) 해상도 배율 window.SHOT_CVM (Leaflet 기본은 retina면 2배·아니면 1배 고정) — 2026-12-15 */
+try{const _cu=L.Canvas.prototype._update;L.Canvas.prototype._update=function(){const M=+window.SHOT_CVM;if(!(M>1))return _cu.call(this);if(this._map._animatingZoom&&this._bounds)return;
+ L.Renderer.prototype._update.call(this);const b=this._bounds,c=this._container,sz=b.getSize();L.DomUtil.setPosition(c,b.min);c.width=Math.round(M*sz.x);c.height=Math.round(M*sz.y);c.style.width=sz.x+'px';c.style.height=sz.y+'px';this._ctx.scale(M,M);this._ctx.translate(-b.min.x,-b.min.y);this.fire('update')}}catch(_){}
 function mapDpr(cap){if(window.SHOT_DPR)return window.SHOT_DPR;const d=window.devicePixelRatio||1;if(mapBig())return d>=2&&innerWidth*innerHeight<1.6e6?Math.min(d,2):1;return cap?Math.min(d,cap):d}
 /* 창 안 단추를 누르면 창이 다시 그려져 누른 단추가 화면에서 빠짐 → Leaflet이 '창 안'인지 못 알아보고 지도 클릭(preclick)으로 넘기던 문제(긴급 점검 📍 찍기가 단추 자리에 바로 찍힘, 2026-12-02): 화면에서 빠진 요소의 클릭은 지도 클릭으로 치지 않음 */
 try{const _icd=L.Map.prototype._isClickDisabled;if(_icd)L.Map.prototype._isClickDisabled=function(el){if(el&&el.isConnected===false)return true;return _icd.call(this,el)}}catch(_){}
