@@ -10386,18 +10386,25 @@ const LYM={el:null,tg:null,at:0};
 const LYM_WIN={sb:'🔀 급수관 묶음 창 (개수·길이·범위 조정)',rs:'📐 적정 관경 창 (조건 조정)',pg:'🧭 관망도 점검 창 (조건 조정)',cw:'🏗 공사 추천 창',rp:'✅ 교체 완료 관로 창'};
 function lymRefresh(){try{facKindsUi()}catch(_){}const d=document.querySelector('#gwLayB .gwl-fk');if(d)d.dispatchEvent(new Event('change',{bubbles:true}))}
 function lymTarget(el){if(!el||!el.closest)return null;const r=el.closest('.fkr');
+ /* 2026-12-15 최근 관로 항목(관로·🆕·❌·🏭) 줄: 우클릭·길게 누르기 → 켜고 끄기 + 💾 이 항목만 SHP */
+ const pk=el.closest('#gwLayB label.gwl-ck');if(pk){const c=pk.querySelector('input[data-p2s]');if(c)return{t:'p2s',k:c.dataset.p2s}}
  if(r&&r.closest('#fKinds,#gwLayB')){const c=r.querySelector('input[data-k]');return c?{t:'fk',k:c.dataset.k}:null}
  const tr=el.closest('#gwLayB tr');if(tr&&!tr.classList.contains('sub')&&!tr.classList.contains('g')){const c=tr.querySelector('input[data-l]');if(c)return{t:'lay',k:c.dataset.l}}return null}
 function lymClose(){if(LYM.el)LYM.el.hidden=true;LYM.tg=null}
 function lymHtml(tg){const B=(a,t,x='')=>`<button type="button" data-a="${a}"${x}>${t}</button>`;
  /* 2026-12-10 🎨 시설물 아이콘 스타일: ⚙ 설정 창까지 안 가도 레이어 창 시설물 줄 메뉴에서 바로 바꿈(⚙ '심볼 모양' 칸과 같은 값) */
  const SYMS=()=>{const f=$('fSym');if(!f)return'';const cur=f.value;return `<div class="lym-g">🎨 아이콘 스타일 (모든 시설물)</div><div class="lym-seg">${[['A','A 색 채움'],['B','B 흰 바탕'],['T','투명'],['badge','배지 (기본)'],['orig','도면식'],['OT','도면식 투명']].map(([v,t])=>B('sym',t,` data-v="${v}"${v===cur?' class="on"':''}`)).join('')}</div>`};
+ if(tg.t==='p2s'){const I=p2xInfo(tg.k);if(!I)return'';const c=document.querySelector(`#gwLayB input[data-p2s="${tg.k}"]`);
+  return `<div class="lym-h"><b>${esc(I.nm)}</b> <small>최근 관로</small></div>`+(c?B('vis',c.checked?'🙈 끄기':'👁 켜기'):'')
+   +(I.list?B('p2x',`💾 이 항목만 SHP로 내보내기 (${I.list.length.toLocaleString()}개)`,I.list.length?'':' disabled'):`<p class="lym-n">${esc(I.why)}</p>`)
+   +`<p class="lym-n">좌표계·한글 인코딩은 💾 SHP 내보내기 창에서 마지막으로 고른 값(처음엔 원래 좌표계·CP949)</p>`}
  if(tg.t==='lay'){const tr=document.querySelector(`#gwLayB input[data-l="${tg.k}"]`),row=tr&&tr.closest('tr');if(!row)return'';const nm=(row.querySelector('label')||{}).textContent||'',on=tr.checked,xb=row.querySelector('.gwl-x');
   const tab={pipe:'pipe',fac:'pipe',hop:'pipe',ind:'pipe',vlv:'pipe',pl:'pipe',ph:'ph',vid:'ph'}[tg.k]||'map';
   return `<div class="lym-h"><b>${esc(nm.trim())}</b></div>`+(tr.disabled?'<p class="lym-n">아직 자료가 없는 레이어입니다</p>':B('vis',on?'🙈 끄기':'👁 켜기'))+(/^(fac|ind|vlv)$/.test(tg.k)&&!tr.disabled?SYMS():'')+(xb&&!xb.hidden?B('lx',xb.getAttribute('aria-expanded')==='true'?'▾ 범례 접기':'▸ 범례 펼치기'):'')
    +(/^(bl|cl|pl|pipe|fac|pt|blk)$/.test(tg.k)?B('lblw','🎨 라벨 색·글꼴·크기 (라벨 탭)'):'')
    /* 2026-11-23: 검토 레이어는 조건(개수·길이·범위)을 바꾸는 자기 창을 바로 엶 */
-   +(LYM_WIN[tg.k]&&window.gwWinOpen?B('win',LYM_WIN[tg.k]):'')+B('ui','⚙️ 설정 창 ('+({map:'지도',pipe:'관로·시설물',ph:'사진'})[tab]+' 탭)',` data-tab="${tab}"`)}
+   +(LYM_WIN[tg.k]&&window.gwWinOpen?B('win',LYM_WIN[tg.k]):'')
+   +(tg.k==='p2'&&!tr.disabled&&typeof P2!=='undefined'&&P2.feats.length?B('p2x',`💾 최근 관로 전체 SHP로 내보내기 (${P2.feats.length.toLocaleString()}개)`,' data-p="al"')+'<p class="lym-n">항목(🆕·❌·🏭)별로는 아래 항목 줄을 우클릭(폰: 길게 누르기)</p>':'')+B('ui','⚙️ 설정 창 ('+({map:'지도',pipe:'관로·시설물',ph:'사진'})[tab]+' 탭)',` data-tab="${tab}"`)}
  const k=tg.k,on=!FAC.hidden.has(k),pc=Math.round(facKS(k)*100);
  if(k[0]==='#'){const nm={'#phm':'📷 사진 있는 시설물 표시','#mtm':'✏️ 유지관리 기록 표시','#bnd':'경계밸브','#ind':'공업밸브','#vil':'마을상수도'}[k]||k;
   return `<div class="lym-h"><b>${esc(nm)}</b></div>`+B('vis',on?'🙈 끄기':'👁 켜기')+(k==='#phm'||k==='#mtm'?'':`<div class="lym-r"><span>🔎 크기</span>${B('sz','−',' data-d="-1"')}<b>${pc}%</b>${B('sz','＋',' data-d="1"')}${B('sz','↺',' data-d="0" title="100%로"')}</div>`)}
@@ -10423,6 +10430,8 @@ function lymAct(e){const b=e.target.closest('button[data-a]');if(!b)return;e.pre
 function lymDo(a,b){const tg=LYM.tg;if(!tg)return;if(a==='x')return lymClose();
  if(a==='lblw'){lymClose();const gm={pl:'pl',pipe:'pl',cl:'cl',pt:'cl',bl:'bl',blk:'bl'};if(tg.t==='lay')lstFocus(gm[tg.k]||'fac','');else lstFocus('fac',tg.k[0]==='#'?'':tg.k);return}
  if(a==='win'){lymClose();try{window.gwWinOpen(tg.k)}catch(_){}return}
+ if(a==='p2x'){const p=b&&b.dataset.p||tg.k;lymClose();p2ShpOut(p);return}
+ if(tg.t==='p2s'){if(a==='vis'){const c=document.querySelector(`#gwLayB input[data-p2s="${tg.k}"]`);if(c){c.checked=!c.checked;c.dispatchEvent(new Event('change',{bubbles:true}))}setTimeout(lymRe,120)}return}
  if(a==='sym'){const f=$('fSym');if(f&&b){f.value=b.dataset.v;f.dispatchEvent(new Event('change'))}setTimeout(lymRe,80);return}
  if(a==='ui'){lymClose();if(window.LBLM){const p=$('lblSet');if(p&&!p.hidden)lblOpen(false)}uiPanel(true,b.dataset.tab||'map');return}
  if(tg.t==='lay'){const c=document.querySelector(`#gwLayB input[data-l="${tg.k}"]`);
@@ -14722,8 +14731,8 @@ async function sxZip(pipes,facs,S,msg,o){o=o||{};
    if(o.shp!==false){const sh=sxShp(ty,gs);z.file(nm+'.shp',sh.shp);z.file(nm+'.shx',sh.shx);z.file(nm+'.dbf',sxDbf(ks,recs,cp,rn));z.file(nm+'.prj',sxPrj(crs));z.file(nm+'.cpg',cp?'949':'UTF-8')}
    rn.forEach((v,k2)=>ren.set(k2,v));const e={};recs.forEach(r=>{if(r.EDIT)e[r.EDIT]=(e[r.EDIT]||0)+1});
    rep.push(`${o.shp===false?name:nm+'.shp'}  ${list.length.toLocaleString()}개  ${crs}${Object.keys(e).length?'  (현장 '+Object.entries(e).map(([a,b])=>a+' '+b).join(', ')+')':''}`)}
-  if(pipes.length){const lc=sxLayerCrs(PIPE.layers),grp=new Map();pipes.forEach(f=>{const P=f.properties||{},k=P._레이어||P['레이어']||'현장추가_관로';let a=grp.get(k);if(!a)grp.set(k,a=[]);a.push(f)});
-   for(const [k,list] of grp)await put('상수관로',k,3,list,f=>lineParts(f.geometry).filter(p=>p.length>1),f=>f.properties,crsOf(lc,k),0)}
+  if(pipes.length){const lc=o.lc||sxLayerCrs(PIPE.layers),grp=new Map(),lyOf=f=>{const P=f.properties||{};return P._레이어||P['레이어']||'현장추가_관로'};pipes.forEach(f=>{const k=o.one||lyOf(f);let a=grp.get(k);if(!a)grp.set(k,a=[]);a.push(f)});
+   for(const [k,list] of grp)await put(o.dir||'상수관로',k,3,list,f=>lineParts(f.geometry).filter(p=>p.length>1),f=>f.properties,crsOf(lc,o.one?lyOf(list[0]):k),0)}
   if(facs.length){const lc=sxLayerCrs(FAC.layers),byK=new Map();[...lc.keys()].forEach(nm=>{const m=nm.match(/SA\d{3}/i);if(m){const k=m[0].toUpperCase();byK.set(k,byK.has(k)?null:nm)}});
    const grp=new Map();facs.forEach(f=>{const pt=!!f.c,k=f.k+(pt?'':'|면');let a=grp.get(k);if(!a)grp.set(k,a=[]);a.push(f)});
    for(const [gk,list] of grp){const [k,face]=gk.split('|'),ln=byK.get(k),name=(ln||`${k}_${facKindInfo(k).name}`)+(face?'_면':'');
@@ -24979,6 +24988,32 @@ window.p2MgOne=p2MgOne;
    옮긴 관 = 🛠 편집 '새 관로 추가'와 같은 현장 수정 기록(PED add, r.p2 = 최근 관로 모양 표시) → 직원 공유(pedit)·↶ 되돌리기·SHP 내보내기·분석에 그대로 들어감.
    옮긴 최근 관로는 자홍·빨강 선과 정보창에서 빠짐(두 번 겹쳐 보이지 않게). 2026-12-15 사용자 A안 선택 → 정보창 단추로 하나씩만(한꺼번에 옮기기 없음).
    되돌리기 = 🛠 편집 ↶ 또는 그 관로 '🗑 추가 취소'. */
+/* ── 2026-12-15 최근 관로 항목별 SHP 내보내기: 레이어 창 '최근 관로' 항목 줄 우클릭(폰 길게 누르기) → 그 항목 관로만 SHP 한 개(zip)
+   al 관로 전체 · nw 🆕 새로 생긴 관 · old ❌ 기존에만 있는 관(②-1 기존 관로 쪽) · ind 🏭 공업관로. SHP 만들기는 💾 SHP 내보내기(sxZip) 그대로.
+   좌표계·인코딩 = 그 창 마지막 설정(geo-shpx), 없으면 원래 좌표계(최근 관로는 넣을 때 판별한 좌표계, 예 EPSG:5181)·CP949 */
+const P2X_NM={al:'관로 전체',nw:'🆕 새로 생긴 관',old:'❌ 기존에만 있는 관',ind:'🏭 공업관로'},P2X_FN={al:'전체',nw:'새로생긴관',old:'기존에만있는관',ind:'공업관로'};
+function p2xInfo(p){if(!P2X_NM[p]||!P2.feats.length)return null;const D=P2.diff,o={nm:P2X_NM[p],list:null,why:''};
+ if(p==='al')o.list=P2.feats.slice();else if(p==='ind')o.list=P2.feats.filter(p2IsInd);
+ else if(!D)o.why='기존관과 비교 전이라 고를 관이 없습니다 (②-1b 창 🔍 기존관과 비교 뒤 다시)';
+ else if(p==='nw')o.list=[...D.nw].sort((a,b)=>a-b).map(i=>P2.feats[i]).filter(Boolean);else o.list=D.old.map(x=>x.f);return o}
+async function p2ShpOut(p){const I=p2xInfo(p);if(!I||!I.list){alert(I?I.why:'최근 관로 자료가 없습니다.');return}if(!I.list.length){alert(I.nm+': 내보낼 관로가 없습니다.');return}
+ if(typeof JSZip==='undefined'){alert('JSZip 라이브러리를 불러오지 못했습니다. 인터넷 연결 확인 후 새로고침하세요.');return}
+ let m={};try{m=JSON.parse(localStorage.getItem('geo-shpx')||'{}')||{}}catch(_){}const S={sxCrs:m.sxCrs||'orig',sxEnc:m.sxEnc||'cp949'};
+ const old=p==='old',v=P2.v||{},base=v.base||'',fn0='최근관로'+(base?'_'+String(base).replace(/[^\d]/g,''):'')+'_'+P2X_FN[p];
+ const msg={set textContent(t){},set innerHTML(t){}};
+ try{try{phToast(`💾 ${I.nm} ${I.list.length.toLocaleString()}개 SHP 만드는 중…`,{ms:2500})}catch(_){}await sleep(30);
+  const cp=S.sxEnc==='cp949'?sxCp():null;if(S.sxEnc==='cp949'&&(!cp||!cp.size)){alert('이 브라우저는 CP949를 지원하지 않습니다. 💾 SHP 내보내기 창에서 UTF-8로 바꾼 뒤 다시 하세요.');return}
+  const{z,rep,ren,defC}=await sxZip(I.list,[],S,msg,{cp,one:fn0,dir:'최근관로',lc:old?null:sxLayerCrs(v.layers)});
+  const D=P2.diff,day=fmtD(Date.now()).replace(/-/g,'');
+  const txt=['최근 관로 항목별 SHP 내보내기',`저장: ${fmtDT(Date.now())}`,`자료: ${v.name||'최근 관로'}${base?' ('+base+' 기준)':''}`,`항목: ${I.nm} ${I.list.length.toLocaleString()}개`+(old?' — ②-1 기존 상수관로 가운데 최근 관로에 없는 관':''),
+   ...(D&&(p==='nw'||p==='old')?[`비교 조건: 거리 ${D.tol}m${D.svc?' · 급수관 포함':' · 기존 급수관 뺌'} (${fmtDT(D.at)} 비교)`]:[]),
+   `좌표계: ${S.sxCrs==='orig'?'원래 좌표계(모르면 '+defC+')':S.sxCrs} · 한글: ${cp?'CP949':'UTF-8'}`,'',...rep,'',
+   '앱은 저장 공간을 줄이려고 이름·비고 칸과 빈칸을 저장하지 않으므로, 원본 SHP와 칸 구성이 조금 다를 수 있습니다.',
+   ...(ren.size?['','칸 이름 바뀜 (SHP 칸 이름은 10바이트 제한):',...[...ren].map(([a,b])=>`  ${a} → ${b}`)]:[])].join('\r\n');
+  z.file('읽어주세요.txt','\ufeff'+txt);
+  const blob=await z.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}}),fn=`${fn0}_SHP_${day}.zip`;dlBlob(blob,fn);
+  try{phToast(`💾 저장했습니다: ${fn} (${(blob.size/1048576).toFixed(1)}MB)`,{ms:4000})}catch(_){}}
+ catch(e){alert('SHP 저장 실패: '+((e&&e.message)||e))}}
 const P2MV={set:null,sk:'',last:null};
 const p2MvSig=f=>f._mvs||(f._mvs=geoSig(f.geometry));
 function p2MvSet(){const R=(typeof PED!=='undefined'&&PED.recs)||[];let n=0,t=0;for(const r of R)if(r.p2){if(!r.rv)n++;if(r.t>t)t=r.t}const k=R.length+'|'+n+'|'+t;
