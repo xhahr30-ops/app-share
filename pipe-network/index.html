@@ -1400,7 +1400,9 @@ function groupsOf(){if(T.grpNet===S.net)return T.grp;const N=S.net.nodes,nn=N.le
 /* ── 공간 색인: 관로 선분 격자 ── */
 function segIndex(cellM){const key=S.net;if(T.sg&&T.sg.net===key&&T.sg.cm===cellM)return T.sg;const c=cellM/geoK(),g=new Map();
  S.net.links.forEach((l,i)=>{if(!l.xs)return;for(let j=0;j<l.xs.length-1;j++){const ax=Math.floor(Math.min(l.xs[j],l.xs[j+1])/c),bx=Math.floor(Math.max(l.xs[j],l.xs[j+1])/c),ay=Math.floor(Math.min(l.ys[j],l.ys[j+1])/c),by=Math.floor(Math.max(l.ys[j],l.ys[j+1])/c);
-  if((bx-ax+1)*(by-ay+1)>400)continue;for(let x=ax;x<=bx;x++)for(let y=ay;y<=by;y++){const k=x+','+y;let a=g.get(k);if(!a)g.set(k,a=[]);a.push(i,j)}}});
+  if((bx-ax+1)*(by-ay+1)>400){/* v77.5: 긴 직선 토막(대각 수백 m)은 예전엔 빠져서 그 관로 옆을 못 찾았음 → 선을 따라 지나는 칸(±1)에만 넣음 */const dx=l.xs[j+1]-l.xs[j],dy=l.ys[j+1]-l.ys[j],n=Math.ceil(Math.hypot(dx,dy)/(c*0.5))+1,seen=new Set();
+   for(let q=0;q<=n;q++){const cx=Math.floor((l.xs[j]+dx*q/n)/c),cy=Math.floor((l.ys[j]+dy*q/n)/c);for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){const k=(cx+u)+','+(cy+v);if(seen.has(k))continue;seen.add(k);let a=g.get(k);if(!a)g.set(k,a=[]);a.push(i,j)}}continue}
+  for(let x=ax;x<=bx;x++)for(let y=ay;y<=by;y++){const k=x+','+y;let a=g.get(k);if(!a)g.set(k,a=[]);a.push(i,j)}}});
  T.sg={net:key,cm:cellM,c,g};return T.sg}
 // (x,y)에서 가장 가까운 관로 선분: {li,j,t,d(m),px,py}
 function nearSeg(x,y,maxM,filt){const sg=segIndex(Math.max(10,maxM||10)),c=sg.c,cx=Math.floor(x/c),cy=Math.floor(y/c),r=Math.ceil((maxM||10)/geoK()/c);let best=null,bd=(maxM||10)/geoK();
@@ -2734,7 +2736,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v77.4 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v77.5 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -6504,7 +6506,21 @@ const lkOk=li=>!EC||((M.lind&&M.lind[li]?'i':'g')===EC.w);const ndOk=i=>{if(!EC|
 function endOf(x,y,tol,skipN,skipL){const N=S.net.nodes,K=geoK();let bi=-1,bd=tol/K;{const G=nodeGrid(),r=bd,x0=Math.floor((x-r)/G.cs),x1=Math.floor((x+r)/G.cs),y0=Math.floor((y-r)/G.cs),y1=Math.floor((y+r)/G.cs);
   for(let gx=x0;gx<=x1;gx++)for(let gy=y0;gy<=y1;gy++){const A=G.g.get(gx+','+gy);if(A)for(const i of A){if((skipN&&skipN.has(i))||!ndOk(i))continue;const n=N[i],d=Math.hypot(n.x-x,n.y-y);if(d<bd||(d===bd&&bi>=0&&i<bi)){bd=d;bi=i}}}}
  const s=nearSeg(x,y,tol,li=>S.net.links[li].type<=1&&!(skipL&&skipL.has(S.net.links[li].id))&&lkOk(li)),dn=bi>=0?bd*K:1/0;
- if(bi>=0&&(dn<=0.5||!s||dn<=s.d+0.3))return{t:'n',ni:bi,d:dn};return s?{t:'l',li:s.li,d:s.d,px:s.px,py:s.py}:{t:'f'}}
+ if(bi>=0&&(dn<=0.5||!s||dn<=s.d+0.3))return{t:'n',ni:bi,d:dn};return s?{t:'l',li:s.li,j:s.j,d:s.d,px:s.px,py:s.py}:{t:'f'}}
+/* v77.5 (2026-12-15 사용자 "150/400 관로가 붙음"): 새 관 끝을 모델에 붙이는 판정 보정 — 붙이는 거리(3m) 안이라는 것만으로 붙이던 것을 고침.
+   ① 다른 새 관 끝과 0.5m 안에서 딱 맞닿고(물길주소에서 이어 그린 관) 모델과는 0.5m 넘게 떨어져 있으면 → 모델에 안 붙이고 새 관끼리 이음
+   ② 모델 관로 '중간'에 붙는데 새 관 끝 토막이 그 관로와 15° 안으로 나란하면 → 옆을 나란히 지나는 다른 관(예: 150과 400)이라 안 붙임
+   P: [{x,y,e,ri,j,xy}] (끝점 목록). e를 바꾼 것 수를 돌려줌 */
+function endFix(P){const K=geoK(),m05=0.5/K,cs=Math.max(m05,1e-9),G=new Map(),gk=(a,b)=>a+','+b;let n=0;
+ P.forEach((p,i)=>{const k=gk(Math.floor(p.x/cs),Math.floor(p.y/cs));let a=G.get(k);if(!a)G.set(k,a=[]);a.push(i)});
+ const COS=Math.cos(15*Math.PI/180);
+ P.forEach((p,i)=>{const e=p.e;if(!e||e.t==='f')return;
+  if(e.d>0.5){const gx=Math.floor(p.x/cs),gy=Math.floor(p.y/cs);let hit=false;for(let a=-1;a<=1&&!hit;a++)for(let b=-1;b<=1&&!hit;b++){const A=G.get(gk(gx+a,gy+b));if(A)for(const k of A){const q=P[k];if(q.ri!==p.ri&&Math.hypot(q.x-p.x,q.y-p.y)<=m05){hit=true;break}}}
+   if(hit){p.e={t:'f',fx:'join'};n++;return}}
+  if(e.t==='l'){const l=S.net.links[e.li];if(!l||!l.xs||e.j==null||!l.xs[e.j+1])return;const mx=l.xs[e.j+1]-l.xs[e.j],my=l.ys[e.j+1]-l.ys[e.j],xy=p.xy;if(!xy||xy.length<2)return;
+   const A=p.j?xy[xy.length-1]:xy[0],B=p.j?xy[xy.length-2]:xy[1],nx=B[0]-A[0],ny=B[1]-A[1],L=Math.hypot(mx,my)*Math.hypot(nx,ny);if(!(L>0))return;
+   if(Math.abs(mx*nx+my*ny)/L>=COS){p.e={t:'f',fx:'par'};n++}}});
+ return n}
 const tagSet=(id,o)=>{if(!S.tags)S.tags={n:new Map(),l:new Map()};const t=Object.assign({},S.tags.l.get(id)||{});Object.keys(o).forEach(k=>{if(o[k]==null||o[k]==='')return;t[k]=String(o[k])});S.tags.l.set(id,t);M.TD.add(id)};
 /* 물길주소 모양(g)과 모델 관로(MG…)의 끝·꼭짓점 비교: 끝이 0.5m 넘게 다르거나 연장이 1m 넘게 다르면 다시 맞춤 */
 function reshapeOf(L,g,P){const xy=g.map(p=>xyOf(P,p));if(xy.length<2||!xy.every(Boolean))return null;const N=S.net.nodes,K=geoK(),a=N[L.n1-1],b=N[L.n2-1],e0=xy[0],e1=xy[xy.length-1];
@@ -6554,6 +6570,9 @@ function evalRow(c,P,tix,li,tol){const r={c,on:true,st:'go',why:'',ids:[],bef:''
  return r}
 function plan(){const o=M.v;M.rows=[];if(!o||!S.net)return;const P=crs();if(!P){M.err='지금 모델의 좌표계(EPSG)를 몰라 물길주소 좌표와 맞출 수 없습니다. 레이어 창(또는 도구 탭)에서 좌표계를 고르세요.';return}M.err='';
  prep();catPrep();const tix=tagIdx(),li=linkIx();M.ntag=tix.size;M.spk=new Set((o.pipes||[]).filter(c=>c.t==='split'&&c.pk).map(c=>c.pk));M.rows=(o.pipes||[]).map(c=>evalRow(c,P,tix,li,M.tol));
+ try{const EP=[];M.rows.forEach((r,ri)=>{if(r.c.t!=='add'||!r.xy||!r.e||r.st!=='go')return;[0,1].forEach(j=>{const q=j?r.xy[r.xy.length-1]:r.xy[0];EP.push({x:q[0],y:q[1],e:r.e[j],ri,j,xy:r.xy,r})})});
+  if(endFix(EP))EP.forEach(p=>{if(p.r.e[p.j]===p.e)return;p.r.e[p.j]=p.e;const r=p.r,f=r.e[0].t==='f'&&r.e[1].t==='f';const tx=e=>e.t==='n'?`절점 ${S.net.nodes[e.ni].id}(${e.d.toFixed(1)}m)`:e.t==='l'?`관로 ${S.net.links[e.li].id} 나눠 붙임(${e.d.toFixed(1)}m)`:e.fx==='par'?'옆 관로와 나란해 안 붙임':e.fx==='join'?'다른 새 관 끝에 이음':'관말(새 절점)';
+   r.why=tx(r.e[0])+' ↔ '+tx(r.e[1]);if(f){r.st='chk';r.on=false}})}catch(e){console.warn('v77.5 endFix',e)}
  // 두 끝이 다 떨어진 추가 관로라도 다른 '적용 예정' 추가 관로 끝과 만나면 이어서 넣음(고른 관로 여러 개가 줄줄이 이어진 경우)
  {const A=M.rows.filter(r=>r.c.t==='add'&&r.xy&&r.e),tu=M.tol/geoK(),ends=r=>[r.xy[0],r.xy[r.xy.length-1]];let ch=true;
   // 2026-12-14 공업관로 안 넘어감: 다른 추가 관로 '중간'에 붙는 관(T자)도 이어서 넣음(예전엔 끝끼리만 봐서 '확인 필요'로 빠졌음. 적용(addMany)은 원래 T를 붙임)
@@ -6597,6 +6616,7 @@ async function addMany(rows,tol,bad,prog){const p=S.prj,u=S.net.u,K=geoK(),N=S.n
  // ① 끝점마다 지금 모델에 붙일 곳(절점·관로 위) — 하나씩 넣던 때와 같은 endOf
  catPrep();const rc=ri=>catOf(rows[ri].c);
  for(let i=0;i<E.length;i++){ecSet(rows[E[i].ri].c);E[i].e=endOf(E[i].x,E[i].y,tol);EC=null;if(i%10===0)await tick(`끝점 찾는 중 ${Math.round(i/E.length*100)}%`)}
+ try{endFix(E.map(e=>Object.assign(e,{xy:rows[e.ri].xy})))}catch(e){console.warn('v77.5 endFix',e)}
  // ② 모델에 못 붙인 끝(f): 0.5m 안 f끼리 한 묶음 → tol 안 가장 가까운 다른 관로 끝(붙은 끝이면 그 절점) → 다른 추가 관로 중간(T). 같은 관로의 두 끝은 묶지 않음
  const par=E.map((_,i)=>i),fd=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i},rowsOf=new Map(E.map((e,i)=>[i,new Set([e.ri])]));
  const un=(a,b)=>{a=fd(a);b=fd(b);if(a===b)return true;const A=rowsOf.get(a),B=rowsOf.get(b);for(const r of A)if(B.has(r))return false;if(rc(E[a].ri)!==rc(E[b].ri))return false;
