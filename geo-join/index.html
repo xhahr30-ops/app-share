@@ -49,7 +49,7 @@
   {k:'addr',n:'주소 매칭·대시보드',d:'① 주소 · 부과량 연동 · 주소찾기 설정 · 변환 시작',css:['.sec:has(#f1)','.bsec','#afBtn'],a:['win:addr','win:bill','af','start','stop']},
   {k:'photo',n:'현장 사진',d:'📷 사진 올리기·편집·갤러리 · 🎬 동영상',css:['.sec.ph:not(#vdSec)>:not(#shBox)','#vdSec','.fmctl .cam','.fmctl .tcam','[data-ck="phed"]','#phZip2','#uiSet .uitabs [data-t="ph"]','.uig:has(+#uiPhSzBox)','#uiPhSzBox'],a:['win:ph','phAdd','tcam','phEd','gal','win:vid','phZip','ui:ph','phAll'],lay:['ph','vid']},
   {k:'share',n:'직원 공유',d:'☁️ 받기·올리기 · 공유 키 칸',css:['#shBox','#uiShBox','.uig:has(+#uiShBox)','[data-ck="ref"]','[data-ck="up"]'],a:['ck:ref','ck:up']},
-  {k:'edit',n:'관로·시설물 편집',d:'🛠 편집 · ☑ 관로 선택 · 소블록 경계 고치기',css:['[data-ck="fe"]','[data-ck="sel"]'],a:['fe','sel:*']},
+  {k:'edit',n:'관로·시설물 편집',d:'🛠 편집 · ☑ 관로 선택 · 소블록 경계 고치기',css:['[data-ck="fe"]','[data-ck="sel"]'],a:['fe','fo:*','sel:*']},
   {k:'shut',n:'단수구역',d:'💧 단수구역 · 안내문 · 연락처',css:['[data-ck="shut"]'],a:['shut','tb'],lay:['tb']},
   {k:'trk',n:'탐사기록',d:'👣 탐사기록 · 👥 팀 탐사',css:['[data-ck="trk"]'],a:['ck:trk','tp'],lay:['tp']},
   {k:'hyd',n:'관망해석 결과',d:'②-3 표고·수압·유속 · 관망해석보기 탭 점·관로 색 · 왼쪽 관망해석 표',css:['.sec:has(#ePanel)','#gwLeft .lt[data-lt="hyd"]'],a:['win:elev','hy:*'],lay:['elev']},
@@ -2669,8 +2669,14 @@ const TABS=[
  {k:'map',n:'지도',g:[
   {n:'보기 설정',b:[['ui:map','gear','지도 설정',1],['ui:pipe','pipe','관로·시설물 설정',1]]},
   {n:'표시',b:[['allOff','eyeoff','표시 모두 끄기',1],['bg','map','배경 지도 끄기'],['pt','user','수용가 점 끄기'],['mapfs','full','지도 전체화면'],['pan','hand','지도 이동'],['lock','lock','화면 고정']]},
-  {n:'편집',b:[['mk','draw','지도 그리기',1],['fe','tool','시설물·관로 편집',1]]},
   {n:'현장 보기',b:[['kv','walk','카카오 로드뷰',1],['ck:fd','food','현장 맛집',1],['shot','img','지도 캡처'],['loc','loc','내 위치']]}]},
+ /* 2026-12-15 사용자 '편집 탭을 별도로 만들어서 지도와 구분해': 지도 탭의 '편집' 묶음(그리기·시설물·관로 편집)을 편집 탭으로 옮기고
+    편집 창 고칠 대상(시설물·관로·소블록·그리기)·사진 편집·여러 관로 속성 한꺼번에·변경 기록을 한곳에 모음 */
+ {k:'edit',n:'편집',g:[
+  {n:'편집 켜기',b:[['fe','tool','시설물·관로 편집',1],['mk','draw','지도 그리기',1],['phEd','phed','사진 편집',1]]},
+  {n:'고칠 대상',b:[['fo:fac','valve','시설물',1],['fo:pipe','pipe','관로',1],['fo:blk','poly','소블록 경계',1],['fo:mk','draw','그리기',1]]},
+  {n:'여러 개 한꺼번에',b:[['sel:tap','touch','관로 고르기',1],['sel:edit','pen','속성 한꺼번에',1]]},
+  {n:'기록',b:[['ck:chg','bell','변경 기록',1]]}]},
  /* 2026-11-16 검토 탭(B안): 지도 › 분석·편집과 파일 › 내보내기의 검토 기능을 세 묶음으로 옮김 */
  {k:'rev',n:'검토',g:[
   {n:'현장 대응',b:[['shut','drop','단수구역',1],['em','warn','긴급 점검',1],['win:st','flag','단계시험',1]]},
@@ -2767,6 +2773,8 @@ function A(k){const d=k.indexOf(':'),h=d>0?k.slice(0,d):k,v=d>0?k.slice(d+1):'';
   lblW:()=>{if(window.LBLM)LBLM.open()},lblOff:()=>{if(window.LBLM)LBLM.off()},
   stop:()=>{const b=$('stopBtn');if(b&&!b.hidden)b.click()},allOff:()=>F('uiAllToggle'),bg:()=>F('bgToggle'),pt:()=>F('ptToggle'),
   fe:()=>{const fe=G('FE');if(fe&&fe.a)fe.a.click()},
+  /* 2026-12-15 편집 탭 › 고칠 대상: 편집이 꺼져 있으면 켜고, 편집 창 위쪽 탭(🔧 시설물·🚰 관로·🗺️ 소블록·🖍️ 그리기)을 대신 누름 */
+  fo:()=>{const fe=G('FE');if(!fe||!fe.a)return;if(!fe.on)fe.a.click();let t=0;const go=()=>{const f=G('FE');if(!f||!f.on)return;if(f.obj===v){setTimeout(sync,0);return}const b=f.bar&&f.bar.querySelector('[data-o="'+v+'"]');if(b){b.click();setTimeout(sync,0);return}if(++t<15)setTimeout(go,80)};go()},
   shot:()=>F('mapShot',document.querySelector('.fmctl .shot')||$('gwRib')),loc:()=>F('fmLocate',document.querySelector('.fmctl .loc')||document.createElement('button'))}[h];
  if(go)return go();if(SRC[h])clk(SRC[h])}
 /* 관망해석보기 탭: 표고·수압 점(②-3 #eShow·#eBy)과 관로 색 기준(#pBy)을 바꾸는 단추 — 설정 창과 같은 값 */
@@ -2787,7 +2795,7 @@ function dis(h){if(h==='stop'){const b=$('stopBtn');return !b||b.hidden}
  const id=SRC[h];if(!id)return false;const e=$(id);return !e||!!e.disabled}
 function isOn(h,v){const html=R.classList;
  switch(h){case 'dark':return html.contains('dark');case 'bg':{const b=G('BG');return !!(b&&b.off)}case 'allOff':{const u=G('UI');return !!(u&&u.allOff)}
-  case 'pt':{const p=G('PT');return !!(p&&p.off)}case 'lock':{const m=G('MLOCK');return !!(m&&m.user)}case 'pan':{const p=G('PANH');return !!(p&&p.on)}case 'fe':{const f=G('FE');return !!(f&&f.on)}
+  case 'pt':{const p=G('PT');return !!(p&&p.off)}case 'lock':{const m=G('MLOCK');return !!(m&&m.user)}case 'pan':{const p=G('PANH');return !!(p&&p.on)}case 'fe':{const f=G('FE');return !!(f&&f.on)}case 'fo':{const f=G('FE');return !!(f&&f.on&&f.obj===v)}
   case 'phEd':{const p=G('PH');return !!(p&&p.ed&&p.ed.on)}case 'fm':return document.body.classList.contains('fm');case 'kv':{const k=G('KV');return !!(k&&k.on)}
   case 'shut':{const s=G('SHUT');return !!(s&&(s.pick||s.on))}case 'mk':{const m=G('MK');return !!(m&&m.on)}case 'em':{const m=G('EM');return !!(m&&m.box&&!m.box.hidden)}case 'tb':{const t=G('SHUT');return !!(t&&t.opt.tbAll)}case 'tp':{const t=G('TP');return !!(t&&t.on)}case 'hy':{const eS=$('eShow'),on=!!eS&&eS.value!=='off';if(v==='pts')return on;if(v==='z'||v==='p')return on&&($('eBy')||{}).value===v;if(v==='vel'||v==='flow')return ($('pBy')||{}).value===v;if(v==='list')return S.on&&!$('gwHyd').hidden;return false}case 'ck':{if(v==='trk'){const t=G('TRK');return !!(t&&t.on)}return false}case 'win':return S.win===v;case 'sel':{const f=G('selIsOn');return !!(f&&f(v))}case 'dock':return S.dock===v&&!$('gwDock').classList.contains('cl');
   case 'mapfs':{const b=$('mapBox');return !!(b&&b.classList.contains('mapfs'))}}return false}
@@ -3104,8 +3112,8 @@ document.addEventListener('keydown',e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.
    마우스를 올리면 브라우저 기본 말풍선 대신 이름 + 단축키 배지를 0.4초 뒤에 보여 줌(마우스 있는 PC만). 한글 자판은 e.code로 받음 */
 const KEYS={report:'Alt+W',allOff:'Alt+H',pt:'Alt+U',af:'Alt+F',ex:'Alt+E',dw:'Alt+D','win:keys':'?'};
 const KT_L='ABCDEFGHIJKLMNOPQRSTUVWXYZ',KT={on:false,els:[],tap:false,box:null};
-/* 2026-12-08 탭이 10개를 넘어 Alt+- = 11번째(유수율보기), Alt+= = 12번째(관망해석보기) 탭 */
-const TABL=['1','2','3','4','5','6','7','8','9','0','-','='],TABC=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal'];
+/* 2026-12-08 탭이 10개를 넘어 Alt+- = 11번째, Alt+= = 12번째 · 2026-12-15 편집 탭이 생겨 14개 → Alt+[ = 13번째, Alt+] = 14번째 */
+const TABL=['1','2','3','4','5','6','7','8','9','0','-','=','[',']'],TABC=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal','BracketLeft','BracketRight'];
 const tabKeyIdx=c=>TABC.indexOf(c);
 const ribTabs=()=>window.FEAT?FEAT.ribTabs(TABS):TABS;
 /* 탭 하나의 글자 순서 = 리본에 그려지는 순서(묶음마다 고르기 칸 → 큰 단추 → 작은 단추) */
