@@ -4574,9 +4574,9 @@ async function loShot(it,ctx,dpm){const m=G('map'),mc=m.getContainer(),v=loView(
   return{cv:B.cv,k:B.k,z:z1,o,leg,secret,attr:B.attr||'',note:B.note||'',masked:B.masked||0,v:{c:v.c.slice(),sc:v.sc,w:it.w,h:it.h},dpm,pl:loPlKey()}}
  finally{if(plRs)try{plRs()}catch(_){}if(mkRs)try{mkRs()}catch(_){}if(lyRs)try{lyRs()}catch(_){}m.options.zoomSnap=zs0;if(big){window.SHOT_DPR=dpr0||0;if(st0==null)mc.removeAttribute('style');else mc.setAttribute('style',st0);m.invalidateSize({pan:false})}}}
 /* 📐 관로 선 굵기(조판 설정, 조판 전체): plm ''=지도 화면대로 · 'mm'=종이에서 plw mm로 모든 관경 같게 · 'x'=관경 굵기×plw. 찍는 동안만 바꾸고 되돌림(지도 화면·이 기기 설정은 안 바뀜) */
-const loPlKey=()=>{const d=LO.doc||{};return d.plm&&+d.plw>0?d.plm+':'+(+d.plw):''};
+const loPlKey=()=>{const d=LO.doc||{},w=d.plm&&+d.plw>0?d.plm+':'+(+d.plw):'',c=d.pcm==='one'&&d.pcc?'c'+d.pcc:'';return w+(c?'|'+c:'')};
 function loPlApply(pxmm){const d=LO.doc||{},k=loPlKey();if(!k)return null;const P=G('PIPE'),ps=G('pipeStyle');if(!P||!ps)return null;
- const w=+d.plw,o=window.PIPE_WX;window.PIPE_WX=d.plm==='mm'?{fix:Math.max(.05,w*pxmm)}:{mul:w};const re=()=>[P.layer,P.layerS].forEach(l=>{if(l&&l.setStyle)l.setStyle(ps)});re();
+ const w=+d.plw,o=window.PIPE_WX;window.PIPE_WX=Object.assign(d.plm==='mm'&&w>0?{fix:Math.max(.05,w*pxmm)}:d.plm==='x'&&w>0?{mul:w}:{},d.pcm==='one'&&d.pcc?{col:d.pcc}:{});const re=()=>[P.layer,P.layerS].forEach(l=>{if(l&&l.setStyle)l.setStyle(ps)});re();
  return()=>{if(o)window.PIPE_WX=o;else delete window.PIPE_WX;re()}}
 const loStale=(it,ctx,dpm)=>{const S=(ctx.shots||LO.shot).get(loSK(it,ctx)),v=loView(it,ctx);return !S||(S.pl||'')!==loPlKey()||S.v.sc!==v.sc||S.v.w!==it.w||S.v.h!==it.h||Math.abs(S.v.c[0]-v.c[0])>1e-7||Math.abs(S.v.c[1]-v.c[1])>1e-7||(dpm&&S.dpm<dpm-.01)};
 const loSig=(it,ctx)=>JSON.stringify([loView(it,ctx),it.w,it.h,ctx.blk?ctx.blk.n:'']);
@@ -5020,7 +5020,7 @@ function loAct(a,btn){const d=LO.doc,it=loIt(LO.sel);
  if(a==='topen'){const s=LO.el.querySelector('[data-lo-tp]');const o=loLS(),t=o.tpl&&o.tpl[s&&s.value];if(!t)return;loPush();LO.doc=loFix(JSON.parse(JSON.stringify(t)));LO.sel=null;LO.shot.clear();loZoomFit();loCommit(true);loSt('📂 양식을 열었습니다: '+t.name);return}
  if(a==='tdel'){const s=LO.el.querySelector('[data-lo-tp]');const o=loLS();if(!o.tpl||!o.tpl[s&&s.value]||!LW().confirm(`양식 '${s.value}'을(를) 지울까요?`))return;delete o.tpl[s.value];loLSset(o);loRender();return}
  if(a.startsWith('al-')){loAlign(a.slice(3));return}if(a==='grp'||a==='ungrp'){loGroup(a==='grp');return}if(/^sty-/.test(a)){loStyAct(a);return}
- if(a.startsWith('plw:')){loPush();d.plw=+a.slice(4);loCommit(true);return}
+ if(a.startsWith('plw:')){loPush();d.plw=+a.slice(4);loCommit(true);return}if(a==='atfit'){loPush();d.atlas.fit='fit';loCommit(true);loSt('📚 다시 장마다 소블록에 꽉 차게(축척 자동) 맞춥니다.');return}if(a.startsWith('pcc:')){loPush();d.pcc=a.slice(4);loCommit(true);return}
  if(a.startsWith('pp:')){const [w,h]=a.slice(3).split('x').map(Number),o=loPS(d);loPush();d.p='U';d.pw=w;d.ph=h;loFitPaper(d,o);loZoomFit();loCommit(true);return}
  if(a==='gdclr'){loPush();d.gd=[];loCommit();return}
  if(a==='rot-'||a==='rot+'){const S=loSelIts().filter(o=>LO_ROT[o.t]||o.t==='sym');if(!S.length)return;loPush();S.forEach(o=>o.rot=((((+o.rot||0)+(a==='rot+'?15:-15))%360)+360)%360);loCommit();return}
@@ -5058,9 +5058,11 @@ function loPropChg(e){const el=e.target,k=el.dataset.p,dk=el.dataset.dp,ak=el.da
  if(el.matches('[data-lo-ly]')){const it=loIt(LO.sel);if(!it)return;loPush();it.lay=it.lay||loLaySnap();it.lay[el.dataset.loLy]=el.checked?1:0;loMkRe(it);return}
  if(el.matches('[data-lo-mkg]')){const it=loIt(LO.sel);if(!it)return;loPush();const s0=new Set(it.mkl||[]);if(el.checked)s0.add(el.dataset.loMkg);else s0.delete(el.dataset.loMkg);it.mkl=[...s0];loMkRe(it);return}
  const val=el.type==='checkbox'?(el.checked?1:0):el.dataset.ty==='num'?(el.value===''?0:+el.value):el.value;
- if(dk){loPush();const o=loPS(d);d[dk]=dk==='dpi'||dk==='grid'?+val:val;if(dk==='p'&&val==='U'&&!d.pw){d.pw=170;d.ph=120}if(dk==='plm')d.plw=val==='mm'?.25:val==='x'?1:0;if(dk==='dpi'&&+val>=600&&loPS(d)[0]*loPS(d)[1]>297*210*1.05)loSt('⚠ 600dpi는 A4보다 큰 용지에서 느리고 메모리를 많이 씁니다. 삽도(작은 용지)에 쓰세요.');if(dk==='p'||dk==='ori'||dk==='pw'||dk==='ph'){loFitPaper(d,o);loZoomFit()}loCommit(dk==='dpi'||dk==='p'||dk==='ori'||dk==='pw'||dk==='ph'||dk==='plm'||dk==='plw');return}
+ if(dk){loPush();const o=loPS(d);d[dk]=dk==='dpi'||dk==='grid'?+val:val;if(dk==='p'&&val==='U'&&!d.pw){d.pw=170;d.ph=120}if(dk==='plm')d.plw=val==='mm'?.25:val==='x'?1:0;if(dk==='dpi'&&+val>=600&&loPS(d)[0]*loPS(d)[1]>297*210*1.05)loSt('⚠ 600dpi는 A4보다 큰 용지에서 느리고 메모리를 많이 씁니다. 삽도(작은 용지)에 쓰세요.');if(dk==='p'||dk==='ori'||dk==='pw'||dk==='ph'){loFitPaper(d,o);loZoomFit()}if(dk==='pcm'&&val==='one'&&!d.pcc)d.pcc='#000000';loCommit(dk==='dpi'||dk==='p'||dk==='ori'||dk==='pw'||dk==='ph'||dk==='plm'||dk==='plw'||dk==='pcm'||dk==='pcc');return}
  if(ak){loPush();d.atlas[ak]=ak==='pad'||ak==='fade'?+val:val;if(ak==='on'&&val&&!loIt(d.atlas.map)){const m0=loMaps()[0];if(m0)d.atlas.map=m0.id}d.atlas.cur=d.atlas.cur|0;loCommit(true);return}
  const it=loIt(LO.sel);if(!it||!k)return;loPush();
+ /* 축척 안 바뀜(2026-12-15): 아틀라스가 '소블록에 꽉 차게'면 넣은 축척을 무시했음 → 축척을 넣으면 '지도 칸 축척 그대로'로 바꿈 */
+ if(it.t==='map'&&k==='sc'&&+val>=100&&d.atlas.on&&d.atlas.map===it.id&&d.atlas.fit!=='fix'){d.atlas.fit='fix';loSt(`📐 축척 1:${(+val).toLocaleString()}로 고정했습니다(아틀라스 지도 맞춤 = 지도 칸 축척 그대로, 소블록은 가운데).`)}
  if(k==='rows'){it.rows=String(val).replace(/\r/g,'').split('\n').map(r=>r.split('\t'));if(it.rows.length>1&&it.rows[it.rows.length-1].join('')==='')it.rows.pop()}
  else if(el.dataset.clr==='1')it[k]='';else it[k]=val;
  if(k==='bgN'){it.bg=val?'':'#ffffff';delete it.bgN}if(k==='fillN'){it.fill=val?'':'#ffffff';delete it.fillN}
@@ -5100,6 +5102,12 @@ function loList(){const d=LO.doc,el=LO.el.querySelector('.lo-list');el.innerHTML
 function loProps(){const d=LO.doc,el=LO.el.querySelector('.lo-pr');LO.tabK=LO.tab+'|'+LO.sel+'|'+LO.ms.size;LO.el.querySelectorAll('[data-lo-tab]').forEach(b=>b.classList.toggle('on',b.dataset.loTab===LO.tab));
  const sel=(a,v,dat)=>`<select ${dat}>${a.map(([x,t])=>`<option value="${x}"${String(x)===String(v)?' selected':''}>${t}</option>`).join('')}</select>`;
  const f=(lab,inner)=>`<div class="lo-f">${lab?`<label>${lab}</label>`:''}${inner}</div>`;
+ /* 관로 선 색·굵기: 조판 탭과 지도 속성 둘 다 같은 값(조판 전체) — 2026-12-15 '조판모드에서 상수관로 색상·굵기 조절' */
+ const plH=()=>`<div class="lo-ph" style="margin-top:8px">🖊 상수관로 선 색·굵기 (조판 전체 · 모든 지도 칸)</div>`
+   +f('굵기 방식',sel([['','지도 화면대로'],['mm','종이에서 mm로 고정 (모든 관경 같게)'],['x','배율 (관경별 굵기 × 값)']],d.plm||'','data-dp="plm"'))
+   +(d.plm?f(d.plm==='mm'?'선 굵기':'배율',`<input data-dp="plw" data-ty="num" type="number" min="0.05" max="${d.plm==='mm'?5:10}" step="0.05" value="${+d.plw||''}"><span>${d.plm==='mm'?'mm':'×'}</span>`)
+     +f('바로 고르기',`<span class="lo-ab">${(d.plm==='mm'?[.1,.18,.25,.35,.5,.7,1]:[.25,.5,.75,1,1.5,2,3]).map(v=>`<button class="lo-b${+d.plw===v?' on':''}" data-lo="plw:${v}">${v}${d.plm==='mm'?'mm':'×'}</button>`).join('')}</span>`)
+     +`<div class="lo-n">${d.plm==='mm'?'종이에 찍혔을 때 관로 선이 이 굵기(mm)가 됩니다. 축척·용지 크기가 바뀌어도 같은 굵기입니다. 0.1mm는 아주 가는 선이라 300dpi 이상을 권합니다.':'지도 화면의 관경별 굵기에 이 값을 곱합니다. 굵은 관은 여전히 굵게 나옵니다.'} 지도 화면과 이 기기 설정은 바뀌지 않습니다.</div>`:'')+f('관로 색',sel([['','지도 화면대로 (재질·관경 등 색 기준)'],['one','한 가지 색으로']],d.pcm||'','data-dp="pcm"'))+(d.pcm==='one'?f('색',`<input type="color" data-dp="pcc" value="${d.pcc||'#000000'}"><span class="lo-ab">${[["#000000", "검정"], ["#1d4ed8", "파랑"], ["#dc2626", "빨강"], ["#475569", "회색"], ["#0f766e", "청록"], ["#7c3aed", "보라"]].map(([c,t])=>`<button class="lo-b${(d.pcc||'#000000')===c?' on':''}" data-lo="pcc:${c}" title="${t}"><span style="display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;background:${c}"></span> ${t}</button>`).join('')}</span>`)+`<div class="lo-n">상수관로(폐관·공업관로 포함)가 모두 이 색으로 찍힙니다. 범례 견본 선은 지도 화면 색 그대로입니다.</div>`:'');
  if(LO.tab==='doc'){const o=loLS(),tp=Object.keys(o.tpl||{});
   el.innerHTML=f('조판 이름',`<input data-dp="name" value="${loEsc(d.name)}">`)+f('용지',sel([['A4','A4'],['A3','A3'],['A2','A2'],['U','📐 삽도 크기 (mm 직접)']],d.p,'data-dp="p"')+(d.p==='U'?'':sel([['l','가로'],['p','세로']],d.ori,'data-dp="ori"')))
    +(d.p==='U'?f('삽도 폭 · 높이',`<input data-dp="pw" data-ty="num" type="number" min="20" max="1200" step="1" value="${loPS(d)[0]}"><input data-dp="ph" data-ty="num" type="number" min="20" max="1200" step="1" value="${loPS(d)[1]}"><span>mm</span>`)
@@ -5107,11 +5115,7 @@ function loProps(){const d=LO.doc,el=LO.el.querySelector('.lo-pr');LO.tabK=LO.ta
      +`<div class="lo-n">보고서(한글)에 넣을 삽도 크기를 mm로 정합니다. PNG·SVG는 이 크기 그대로, 한글은 이 폭(170mm 넘으면 170mm)으로 들어갑니다.</div>`:'')
    +f('',`<label style="width:auto;color:#111827"><input type="checkbox" data-dp="fitP"${d.fitP?' checked':''}> 용지를 바꾸면 항목도 비율대로</label>`)
    +f('해상도',sel([[150,'150dpi (빠름)'],[200,'200dpi (보통)'],[300,'300dpi (인쇄용 선명)'],[600,'600dpi (고해상도 삽도 · 느림)']],d.dpi,'data-dp="dpi"'))
-   +`<div class="lo-ph" style="margin-top:8px">🖊 관로 선 굵기 (삽도용 검정 포함 · 모든 지도 칸)</div>`
-   +f('방식',sel([['','지도 화면대로'],['mm','종이에서 mm로 고정 (모든 관경 같게)'],['x','배율 (관경별 굵기 × 값)']],d.plm||'','data-dp="plm"'))
-   +(d.plm?f(d.plm==='mm'?'선 굵기':'배율',`<input data-dp="plw" data-ty="num" type="number" min="0.05" max="${d.plm==='mm'?5:10}" step="0.05" value="${+d.plw||''}"><span>${d.plm==='mm'?'mm':'×'}</span>`)
-     +f('바로 고르기',`<span class="lo-ab">${(d.plm==='mm'?[.1,.18,.25,.35,.5,.7,1]:[.25,.5,.75,1,1.5,2,3]).map(v=>`<button class="lo-b${+d.plw===v?' on':''}" data-lo="plw:${v}">${v}${d.plm==='mm'?'mm':'×'}</button>`).join('')}</span>`)
-     +`<div class="lo-n">${d.plm==='mm'?'종이에 찍혔을 때 관로 선이 이 굵기(mm)가 됩니다. 축척·용지 크기가 바뀌어도 같은 굵기입니다. 0.1mm는 아주 가는 선이라 300dpi 이상을 권합니다.':'지도 화면의 관경별 굵기에 이 값을 곱합니다. 굵은 관은 여전히 굵게 나옵니다.'} 지도 화면과 이 기기 설정은 바뀌지 않습니다.</div>`:'')
+   +plH()
    +`<div class="lo-ph" style="margin-top:8px">📏 눈금자·안내선</div><div class="lo-n">종이 위·왼쪽 눈금자(mm)를 누르면 안내선이 생깁니다. 안내선은 끌어서 옮기고 종이 밖으로 끌면 지워집니다. 자석이 안내선에 붙고, 출력에는 나오지 않습니다. 지금 ${(d.gd||[]).length}개</div>`+((d.gd||[]).length?f('',`<button class="lo-b" data-lo="gdclr">📏 안내선 모두 지우기</button>`):'')+f('격자 간격',`<input data-dp="grid" data-ty="num" type="number" min="0" step="1" value="${d.grid}"><span>mm</span>`)
    +`<div class="lo-ph" style="margin-top:8px">📂 저장한 양식 (이 기기)</div>`+(tp.length?f('양식',sel(tp.map(n=>[n,n]),d.name,'data-lo-tp data-lo-bq')+`<button class="lo-b" data-lo="topen">열기</button><button class="lo-b" data-lo="tdel">지우기</button>`):'<div class="lo-n">저장한 양식이 없습니다. 위 💾 양식 저장을 누르세요.</div>')
    +`<div class="lo-n">직원과 같은 양식을 쓰려면 📤 양식 파일(.json)을 보내고, 받은 사람은 📥 양식 열기로 엽니다. 양식에는 배치·글자·그림만 들어가고 지도 자료·고객 정보는 들어가지 않습니다.</div>`
@@ -5137,10 +5141,10 @@ function loProps(){const d=LO.doc,el=LO.el.querySelector('.lo-pr');LO.tabK=LO.ta
   +f('이름',`<input data-p="nm" value="${loEsc(it.nm)}">`)+f('위치 X · Y',`<input data-p="x" data-ty="num" type="number" step=".5" value="${Math.round(it.x*10)/10}"><input data-p="y" data-ty="num" type="number" step=".5" value="${Math.round(it.y*10)/10}"><span>mm</span>`)
   +f('크기 폭 · 높이',`<input data-p="w" data-ty="num" type="number" step=".5" value="${it.w}"><input data-p="h" data-ty="num" type="number" step=".5" value="${it.h}"><span>mm</span>`)+chk('lock','🔒 잠금 (끌어도 안 움직임)');
  const t=it.t,A=d.atlas;
- if(t==='map'){const atl=A.on&&A.map===it.id;h+=f('축척 1 :',`<input data-p="sc" data-ty="num" type="number" min="100" step="100" value="${it.sc}"${atl&&A.fit!=='fix'?' disabled title="아틀라스가 장마다 맞춤"':''}>`)
-   +(atl?`<div class="lo-n">📚 아틀라스가 이 지도를 장마다 소블록에 맞춥니다${A.fit!=='fix'?' (축척은 장마다 자동)':''}.</div>`:'')
+ if(t==='map'){const atl=A.on&&A.map===it.id;h+=f('축척 1 :',`<input data-p="sc" data-ty="num" type="number" min="100" step="100" value="${it.sc}"${atl&&A.fit!=='fix'?' title="지금은 아틀라스가 장마다 소블록에 맞춰 축척을 정합니다. 숫자를 넣으면 이 축척으로 고정됩니다."':''}>`)
+   +(atl?`<div class="lo-n">📚 아틀라스가 이 지도를 장마다 소블록에 맞춥니다${A.fit!=='fix'?' (축척은 장마다 자동 · 위 축척 칸에 숫자를 넣으면 그 축척으로 고정)':' · 축척은 위 칸 값으로 고정'}.</div>`+(A.fit==='fix'?f('',`<button class="lo-b" data-lo="atfit">↺ 다시 소블록에 꽉 차게 (축척 자동)</button>`):''):'')
    +f('',`<button class="lo-b" data-lo="pick">🗺 지도에서 범위 고르기</button><button class="lo-b" data-lo="redraw">🔄 다시 그리기</button>`)
-   +num('bd','테두리 굵기','mm',.05)+chk('sec','관로가 보이면 \'대외비\' 글자')
+   +num('bd','테두리 굵기','mm',.05)+chk('sec','관로가 보이면 \'대외비\' 글자')+plH()
    +`<div class="lo-ph" style="margin-top:8px">🖍️ 그리기 묶음</div>`+f('지도 칸에',sel([['all','지도 화면대로 (켜진 묶음)'],['pick','고른 묶음만'],['none','그리기 빼기']],it.mkg||'all','data-p="mkg"'))
    +((it.mkg==='pick')?(()=>{const I=loMkInfo(),on=new Set(it.mkl||[]);return I.length?`<div class="lo-bl">${I.map(g=>`<label><input type="checkbox" data-lo-mkg="${loEsc(g.id)}"${on.has(g.id)?' checked':''}> ${g.pv?'🔒':'👥'} ${loEsc(g.nm||'(이름 없음)')} <span style="color:#64748b">(${g.n})${g.hd?' · 지도에선 숨김':''}${g.id===d.mkG?' · 이 조판에서 보냄':''}</span></label>`).join('')}</div>`:'<div class="lo-n">그리기 묶음이 없습니다.</div>'})():'')
    +`<div class="lo-n">이 지도 칸에만 적용됩니다(지도 화면의 묶음 켜기·끄기는 그대로). 고른 묶음은 지도에서 숨겨 둔 것도 넣을 수 있습니다.</div>`
@@ -8474,7 +8478,9 @@ function pipeStyle(f){const a=attrOf(f),by=$('pBy').value;let col='#64748b';
  /* 유속·유량 색일 때 굵기 = 유량 (결과 없는 관로는 가늘게) */
  const hq=(by==='vel'||by==='flow')?pipeHyd(a):null,w0=(hq?band(FLOW_BANDS,Math.abs(hq.q))[3]:by==='vel'||by==='flow'?1.2:a.dia==null?1.8:band(DIA_BANDS,a.dia)[3])*(+UI.pw||1);
  /* 📐 조판 '관로 선 굵기'(2026-12-11): 조판 지도 칸을 찍는 동안만 window.PIPE_WX = {fix:px}(종이 mm 고정) 또는 {mul:배율} */
- const PX=window.PIPE_WX;let w=w0;if(PX)w=PX.fix||w0*(PX.mul||1);const mx=a=>PX?w:Math.max(w,a);
+ const PX=window.PIPE_WX;let w=w0;if(PX)w=PX.fix||w0*(PX.mul||1);const mx=a=>PX&&(PX.fix||PX.mul)?w:Math.max(w,a);
+ /* 📐 조판 '관로 색'(2026-12-15): PIPE_WX.col = 모든 상수관로 한 색 */
+ if(PX&&PX.col){const pc=PX.col;if(f.properties&&f.properties._폐관)return{color:pc,weight:mx(1.5),opacity:.85,dashArray:'5 6'};return{color:pc,weight:w,opacity:1}}
  if(f.properties&&f.properties._폐관)return by==='bw'?{color:'#000',weight:mx(1.5),opacity:.8,dashArray:'5 6'}:{color:'#dc2626',weight:mx(2),opacity:.6,dashArray:'5 6'};if(SHUT_PL)return{color:'#94a3b8',weight:w,opacity:.75};if(by==='bw')return{color:col,weight:w,opacity:1};{const g=tbAllG(a);if(g)return{color:g===3?'#7c2d12':'#ca8a04',weight:mx(2.6),opacity:.95}}return{color:col,weight:w,opacity:.9}}
 const catMap=new Map();function catCol(k){if(k==='미상')return '#94a3b8';if(!catMap.has(k))catMap.set(k,OTHER_COL[catMap.size%OTHER_COL.length]);return catMap.get(k)}
 function pipePopup(f){const a=attrOf(f),P=f.properties;
