@@ -2735,7 +2735,7 @@ const TABS=[
 const SRC={bkSave:'bkSave',xl:'xl',lkXl:'lkXl',phZip:'phZip2',pdf:'hpr',start:'start',gal:'phGalBtn',kv:'kvBtn',shut:'shutBtn',lock:'lockBtn',pan:'panBtn',phEd:'phEdA',phAdd:'phFile',tcam:'tcBtn',phAll:'shAll',fm:'fmBtn',mk:'mkA',ax:'axA',vdHelp:'vdHelpBtn',ex:'exBtn',af:'afBtn',mapfs:'mapFsBtn'};
 const WIN={bk:()=>$('bkSave'),bill:()=>$('bFile'),addr:()=>$('f1'),blk:()=>$('f2'),pipe:()=>$('pPanel'),fac:()=>$('fPanel'),elev:()=>$('ePanel'),leak:()=>$('lqPrepF'),cw:()=>$('cwWyF'),rs:()=>$('rsRun'),phi:()=>$('phiRun'),pg:()=>$('pgRun'),oc:()=>$('ocRun'),sb:()=>$('sbRun'),st:()=>$('stRun'),wr:()=>{window.wrSetMode&&wrSetMode('w');return $('wrRun')},wrd:()=>{window.wrSetMode&&wrSetMode('w');const b=$('wrDayBox');if(b&&!b.open)b.open=true;return b},wrm:()=>{window.wrSetMode&&wrSetMode('m');return $('wrRun')},rp:()=>$('rpOn'),p2:()=>$('p2On'),ph:()=>$('phGalBtn'),vid:()=>$('vdSec')};
 const WT={bk:'💾 기준자료 백업 · 다른 PC로 옮기기',bill:'📊 유수율 분석 엑셀 (부과량·유수율·공급량 한 칸)',addr:'① 주소 데이터',blk:'② 소블록 폴리곤',pipe:'②-1 상수관로',fac:'②-2 상수도 시설물',leak:'②-4 💧 누수 지점 예측',cw:'🏗 공사 추천 (유수율 낮고 PVC 많은 곳)',rs:'📐 적정 관경 검토 (관망해석 유속)',phi:'📜 관로 이력 (누수·민원·수정·교체·탐사·유지관리)',pg:'🧭 관망도 업데이트 구간 (점검 · 현장 확인 · 보고서)',oc:'🔁 관망도 보완작성 (관망도·시설물 당초 대 변경 보고서)',sb:'🔀 급수관 묶음 → 메인관 검토',st:'🪜 단계시험 계획',wr:'📋 주간공정보고',wrm:'📋 월간공정보고',wrd:'📅 일일 보고 메일',rp:'✅ 노후관 교체 완료 관로',p2:'🟣 ②-1b 상수관로 (별도 관리)',elev:'②-3 표고·수압 (관망해석)',keys:'⌨ 단축키 목록',ph:'📷 현장 사진',vid:'🎬 동영상',help:'❓ 작업 화면 안내'};
-const S={on:false,tab:LS.get('geo-gwT')||'data',ph:[],win:null,winEl:null,winPh:null,dock:LS.get('geo-gwD'),tall:LS.get('geo-gwDT')==='1',ro:null,tm:0,lblLast:'both'};
+const S={on:false,tab:LS.get('geo-gwT')||'data',ph:[],win:null,winEl:null,winPh:null,dock:LS.get('geo-gwD'),tall:LS.get('geo-gwDT')==='1',ro:null,tm:0,lblLast:'ymd'};
 if(S.dock==null)S.dock='';
 
 /* ── 동작 ── */
@@ -2867,7 +2867,7 @@ const LAY=[
  {g:'글자 · 배경'},
  {k:'bl',n:'소블록 이름',s:'#475569',c:()=>null,on:()=>selOn('lblMode'),set:o=>selSet('lblMode',o,'auto'),ok:()=>!!G('polyL')},
  {k:'cl',n:'수용가 라벨',s:'#475569',c:()=>null,on:()=>{const u=G('UI');return !!u&&!!u.cl&&u.cl!=='off'},set:o=>{const u=G('UI');if(u&&u.cl&&u.cl!=='off')S.clLast=u.cl;mir('uiCl',o?(S.clLast||'mg'):'off',()=>{u.cl=o?(S.clLast||'mg'):'off';F('uiSave');F('ptDraw')})},ok:()=>{const p=G('PT');return !!p&&p.n>0}},
- {k:'pl',n:'관로 라벨 (관종·구경·매설년도)',s:'#475569',c:()=>null,on:()=>{const u=G('UI');return !!u&&u.lbl&&u.lbl!=='off'},set:o=>{const e=$('uiLbl'),u=G('UI');if(u&&u.lbl&&u.lbl!=='off')S.lblLast=u.lbl;if(e){e.value=o?S.lblLast:'off';e.dispatchEvent(new Event('change'))}},ok:()=>!$('pPanel').hidden},
+ {k:'pl',n:'관로 라벨 (상수관로·최근관로 매설년도·관종·구경)',s:'#475569',c:()=>null,on:()=>{const u=G('UI');return !!u&&u.lbl&&u.lbl!=='off'},set:o=>{const e=$('uiLbl'),u=G('UI');if(u&&u.lbl&&u.lbl!=='off')S.lblLast=u.lbl;if(e){e.value=o?S.lblLast:'off';e.dispatchEvent(new Event('change'))}},ok:()=>!$('pPanel').hidden},
  {k:'leg',n:'지도 범례',s:'#475569',c:()=>null,on:()=>{const u=G('UI');return !!u&&!!u.leg},set:o=>{const e=$('uiLeg');if(e&&e.checked!==o)e.click()}},
  {k:'bg',n:'배경 지도',s:'#94a3b8',c:()=>null,on:()=>{const b=G('BG');return !!b&&!b.off},set:o=>F('bgToggle',!o),ok:()=>!!G('map')}];
 let layKey='';
@@ -6676,14 +6676,16 @@ const PLB={cv:null,cache:new Map(),key:'',raf:0,n:0,MAX:300};
 const fromM=(x,y)=>[y/110574+LY0,x/(LCOS*111320)+LX0];
 function plblText(a){const raw=String(a.matRaw||'').trim(),mt=a.mat==='미상'?'':(MAT_SHORT[a.mat]||(raw&&raw.length<=8?raw:a.mat)),d=a.dia!=null?'Φ'+a.dia:'',y=a.year?String(a.year):'';
  /* 매설년도(2026-11-14): 관로 설치연도 칸(포항 설치일자·IST_YMD, 의성 매설년도) 앞 4자리. 1940년 전(1900 등 빈값)은 안 씀 */
- return UI.lbl==='mat'?mt:UI.lbl==='dia'?d:UI.lbl==='yr'?y:UI.lbl==='all'?[mt,d,y].filter(Boolean).join(' '):[mt,d].filter(Boolean).join(' ')}
+ return UI.lbl==='mat'?mt:UI.lbl==='dia'?d:UI.lbl==='yr'?y:UI.lbl==='all'?[mt,d,y].filter(Boolean).join(' '):UI.lbl==='ymd'?[y,mt,d].filter(Boolean).join(' '):[mt,d].filter(Boolean).join(' ')}
 function plblInit(){if(!map||PLB.cv)return;const p=map.createPane('plbl');p.style.zIndex=395;p.style.pointerEvents='none';
  PLB.cv=L.DomUtil.create('canvas','plbl-cv',p);PLB.cv.style.display='none';
  map.on('zoomstart',()=>{PLB.cv.style.display='none'});map.on('moveend zoomend resize',plblSoon)}
 function plblSoon(){if(!PLB.cv||PLB.raf)return;PLB.raf=requestAnimationFrame(()=>{PLB.raf=0;try{plblDraw()}catch(e){console.warn('관로 라벨',e)}})}
 function plblDraw(){const cv=PLB.cv;if(!cv||!map)return;PLB.n=0;const lo=lsOf('pl'),fp=+lo.px||+UI.lblPx||11,fk=fp/11;
  const z=map.getZoom(),onM=!!(PIPE.layer&&map.hasLayer(PIPE.layer)),onS=!!(PIPE.layerS&&map.hasLayer(PIPE.layerS));
- if(UI.lbl==='off'||UI.allOff||z<UI.lblZ||!PIPE.grid||!PIPE.feats.length||(!onM&&!onS)){cv.style.display='none';uiLblHint();return}
+ /* 2026-12-15: 🟣 최근관로(②-1b 별도 관리 관로)에도 같은 라벨 — 지도에 보이는 관만 */
+ const okM=!!(PIPE.grid&&PIPE.feats.length&&(onM||onS)),okP2=typeof P2!=='undefined'&&P2.on&&P2.feats.length>0;
+ if(UI.lbl==='off'||UI.allOff||z<UI.lblZ||(!okM&&!okP2)){cv.style.display='none';uiLblHint();return}
  const sz=map.getSize(),dpr=mapDpr(2);
  L.DomUtil.setPosition(cv,map.containerPointToLayerPoint([0,0]));
  cv.width=Math.round(sz.x*dpr);cv.height=Math.round(sz.y*dpr);cv.style.width=sz.x+'px';cv.style.height=sz.y+'px';cv.style.display='';
@@ -6691,13 +6693,14 @@ function plblDraw(){const cv=PLB.cv;if(!cv||!map)return;PLB.n=0;const lo=lsOf('p
  const key=[UI.lbl,$('pMat').value,$('pDia').value,$('pUse').value,$('pCodes').value,PIPE.feats.length].join('|');if(key!==PLB.key){PLB.key=key;PLB.cache.clear()}
  /* 화면 안 격자(100m)만 훑어 관로마다 가장 긴 구간 하나를 고름 */
  const b=map.getBounds(),p0=toM(b.getWest(),b.getSouth()),p1=toM(b.getEast(),b.getNorth()),C=100,best=new Map();
- for(let gx=Math.floor(p0[0]/C);gx<=Math.floor(p1[0]/C);gx++)for(let gy=Math.floor(p0[1]/C);gy<=Math.floor(p1[1]/C);gy++){const a=PIPE.grid.get(gx+','+gy);if(!a)continue;
+ if(okM)for(let gx=Math.floor(p0[0]/C);gx<=Math.floor(p1[0]/C);gx++)for(let gy=Math.floor(p0[1]/C);gy<=Math.floor(p1[1]/C);gy++){const a=PIPE.grid.get(gx+','+gy);if(!a)continue;
   for(const si of a){const s=PIPE.segs[si];if(PIPE.hm&&PIPE.hm[s[4]])continue;const mx=(s[0]+s[2])/2,my=(s[1]+s[3])/2;if(mx<p0[0]||mx>p1[0]||my<p0[1]||my>p1[1])continue;
    const l=(s[2]-s[0])**2+(s[3]-s[1])**2,o=best.get(s[4]);if(!o||l>o[1])best.set(s[4],[si,l])}}
  const cand=[];
  for(const [fi,[si]] of best){let c=PLB.cache.get(fi);if(!c){const a=attrOf(PIPE.feats[fi]);c={t:plblText(a),s:a.use==='급수관',d:a.dia||0};PLB.cache.set(fi,c)}
   if(!c.t||(c.s?!onS:!onM))continue;const s=PIPE.segs[si],A=map.latLngToContainerPoint(fromM(s[0],s[1])),B=map.latLngToContainerPoint(fromM(s[2],s[3])),len=Math.hypot(B.x-A.x,B.y-A.y);
   if(len<24*fk)continue;cand.push({c,A,B,len})}
+ if(okP2)plblP2(cand,b,fk);
  cand.sort((x,y)=>y.c.d-x.c.d||y.len-x.len);/* 굵은 관부터 */
  /* 라벨 글자 크기(⚙️ 크기 설정): 겹침 판정 칸도 글자 크기에 맞춰 늘림 */
  g.font=lsFont(lo,fp,700);g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
@@ -6707,10 +6710,20 @@ function plblDraw(){const cv=PLB.cv;if(!cv||!map)return;PLB.n=0;const lo=lsOf('p
   const cs=Math.cos(an),sn=Math.sin(an),cells=[];
   for(let t=-w/2;t<=w/2;t+=6*fk)for(const h of [-13*fk,-7*fk,-1*fk]){const x=mx+cs*t-sn*h,y=my+sn*t+cs*h;cells.push(Math.floor(x/CS)+','+Math.floor(y/CS))}
   if(cells.some(k=>occ.has(k)))continue;cells.forEach(k=>occ.add(k));
-  g.save();g.translate(mx,my);g.rotate(an);g.lineWidth=3.2*Math.max(1,fk*.9);g.strokeStyle=lsHalo(lo);g.strokeText(o.c.t,0,-7*fk);g.fillStyle=lo.c||'#0f172a';g.fillText(o.c.t,0,-7*fk);g.restore();PLB.n++}
+  g.save();g.translate(mx,my);g.rotate(an);g.lineWidth=3.2*Math.max(1,fk*.9);g.strokeStyle=lsHalo(lo);g.strokeText(o.c.t,0,-7*fk);g.fillStyle=o.p2&&!lo.c?'#86198f':(lo.c||'#0f172a');g.fillText(o.c.t,0,-7*fk);g.restore();PLB.n++}
  uiLblHint()}
+/* 🟣 최근관로 라벨 후보: p2Draw와 같은 보이기 규칙(옮긴 관·공업관 끔·줌 13 / 새로 생긴 관 줌 11), 관마다 화면 안 가장 긴 구간 하나. 글자는 진한 자홍 */
+function plblP2(cand,b,fk){const w=b.getWest(),e=b.getEast(),s=b.getSouth(),n=b.getNorth(),z=map.getZoom(),D=P2.diff,MV=p2MvSet(),zA=z>=13&&P2.al!==false,zD=z>=11;
+ const key=[UI.lbl,P2.feats.length,P2.v&&P2.v.at].join('|');if(key!==PLB.k2){PLB.k2=key;PLB.c2=new Map()}
+ P2.feats.forEach((f,i)=>{const bb=P2.bb[i];if(!bb||bb[2]<w||bb[0]>e||bb[3]<s||bb[1]>n)return;if(MV.size&&MV.has(p2MvSig(f)))return;
+  if(p2IsInd(f)){if(P2.ind===false||!zD)return}else{const isN=D&&P2.nw&&D.nw.has(i);if(!(isN?zD:zA))return}
+  let c=PLB.c2.get(i);if(!c){const a=p2Attr(f);c={t:plblText(a),d:a.dia||0};PLB.c2.set(i,c)}if(!c.t)return;
+  let bs=null,bl=0;for(const q of lineParts(f.geometry))for(let k=1;k<q.length;k++){const p=q[k-1],r=q[k],mx=(p[0]+r[0])/2,my=(p[1]+r[1])/2;if(mx<w||mx>e||my<s||my>n)continue;
+   const l=((r[0]-p[0])*Math.cos(my*Math.PI/180))**2+(r[1]-p[1])**2;if(l>bl){bl=l;bs=[p,r]}}
+  if(!bs)return;const A=map.latLngToContainerPoint([bs[0][1],bs[0][0]]),B=map.latLngToContainerPoint([bs[1][1],bs[1][0]]),len=Math.hypot(B.x-A.x,B.y-A.y);
+  if(len<24*fk)return;cand.push({c,A,B,len,p2:1})})}
 function uiLblHint(){const h=document.getElementById('uiLblHint');if(!h)return;let t='';
- if(UI.lbl!=='off'&&!UI.allOff){if(!PIPE.feats.length)t='상수관로 SHP를 올리면 라벨이 붙습니다.';else if(map&&map.getZoom()<UI.lblZ)t=`지도를 줌 ${UI.lblZ} 이상으로 확대하면 라벨이 보입니다 (현재 ${map.getZoom()}).`;else t=`지금 화면 라벨 ${PLB.n.toLocaleString()}개${PLB.n>=PLB.MAX?' (최대치, 더 확대하면 더 보입니다)':''}`}
+ if(UI.lbl!=='off'&&!UI.allOff){if(!PIPE.feats.length&&!(typeof P2!=='undefined'&&P2.on&&P2.feats.length))t='상수관로 SHP를 올리면 라벨이 붙습니다.';else if(map&&map.getZoom()<UI.lblZ)t=`지도를 줌 ${UI.lblZ} 이상으로 확대하면 라벨이 보입니다 (현재 ${map.getZoom()}).`;else t=`지금 화면 라벨 ${PLB.n.toLocaleString()}개${PLB.n>=PLB.MAX?' (최대치, 더 확대하면 더 보입니다)':''}`}
  h.textContent=t;h.hidden=!t}
 
 /* ---------- 표시 모두 끄기 / 다시 켜기 (Alt+H): 배경 지도와 소블록 경계만 남김, 다시 누르면 끄기 직전 상태로 ---------- */
@@ -6803,7 +6816,7 @@ function uiInit(){if(!map)return;plblInit();
 <div class="uig" style="border:0;margin-top:2px">🚰 상수관로</div>
 <div id="uiPipeBox"></div><p class="uin" id="uiPipeNo">왼쪽 ③ 상수관로에 SHP를 올리면 지도 표시·색상 기준·원거리 기준이 여기 나타납니다.</p>
 <div class="uig">🏷️ 관로 라벨</div>
-<label class="uif">관종 / 구경 / 매설년도<select id="uiLbl" class="msel">${opt([['off','끔'],['mat','관종'],['dia','구경'],['both','관종 + 구경'],['yr','매설년도'],['all','관종 + 구경 + 매설년도']])}</select></label>
+<label class="uif">관종 / 구경 / 매설년도<select id="uiLbl" class="msel">${opt([['off','끔'],['mat','관종'],['dia','구경'],['both','관종 + 구경'],['yr','매설년도'],['all','관종 + 구경 + 매설년도'],['ymd','매설년도 + 관종 + 구경']])}</select></label>
 <label class="uif">보이기 시작<select id="uiLblZ" class="msel">${opt([['16','줌 16부터'],['17','줌 17부터 (권장)'],['18','줌 18부터']])}</select></label>
 <p class="uin" id="uiLblHint" hidden></p>
 <div class="uig">⌒ 관로 교차 반원 <small>(꼭짓점 없이 지나가기만 하는 곳)</small></div>
@@ -18536,7 +18549,7 @@ const LBLM_UI={uiCl:()=>UI.cl||'off',uiClR:()=>UI.clR||'all',uiClZ:()=>String(UI
  uiPhLs:()=>UI.phLsOff?'off':String(PH_SZ.reduce((b,x)=>Math.abs(x-(+UI.phLs||1))<Math.abs(b-(+UI.phLs||1))?x:b)),
  uiLblPx:()=>{const e=$('uiLblPx'),v=+UI.lblPx||11;if(!e||!e.options.length)return String(v);return [...e.options].reduce((b,x)=>Math.abs(+x.value-v)<Math.abs(+b.value-v)?x:b).value}};
 const LBLM_G=[{n:'👥 수용가 라벨',s:'이름·주소·연락처는 넣지 않음',f:[['uiCl','내용'],['uiClR','대상'],['uiClZ','보이기 시작']],h:'uiClHint'},
- {n:'🚰 관로 라벨',s:'관종·구경·매설년도',f:[['uiLbl','내용'],['uiLblZ','보이기 시작']],h:'uiLblHint'},
+ {n:'🚰 관로 라벨',s:'상수관로·최근관로 — 매설년도·관종·구경',f:[['uiLbl','내용'],['uiLblZ','보이기 시작']],h:'uiLblHint'},
  {n:'🔧 시설물 라벨',s:'이름 = 유량계·가압장·배수지·정수장 · 설치년도 = 모든 시설물(줌 17부터)',f:[['fLbl','내용']]},
  {n:'🟩 소블록 이름',f:[['lblMode','표시'],['lblSize','글자 크기']]},
  {n:'📷 사진 라벨',s:'누수탐사·민원 등 사진 번호 글자',f:[['uiPhLbT','내용'],['uiPhLs','크기'],['uiPhLbZ','보이기 시작']]},
@@ -24948,7 +24961,7 @@ function p2Part(p,o){if(!['al','nw','old','ind'].includes(p))return;P2[p]=!!o;if
 function p2Pane(){if(!map.getPane('p2Pane')){const p=map.createPane('p2Pane');p.style.zIndex=392;p.style.pointerEvents='none'}if(!P2.cv)P2.cv=L.canvas({pane:'p2Pane',padding:.3});return P2.cv}
 function p2Draw(force){if(typeof map==='undefined'||!map)return;if(!P2.ev){P2.ev=1;map.on('moveend zoomend',()=>{try{p2Draw()}catch(_){}})}
  const z=map.getZoom(),B=map.getBounds().pad(.3),D=P2.diff,MV=p2MvSet();const key=[P2.on,P2.al,P2.nw,P2.old,P2.ind,P2.feats.length,D?D.at:0,z,B.toBBoxString(),P2MV.sk].join('|');if(!force&&key===P2.key)return;P2.key=key;
- const cv=p2Pane();if(!P2.L)P2.L=L.layerGroup().addTo(map);P2.L.clearLayers();if(!P2.on||!P2.feats.length)return;
+ const cv=p2Pane();if(!P2.L)P2.L=L.layerGroup().addTo(map);P2.L.clearLayers();if(!P2.on||!P2.feats.length){try{plblSoon()}catch(_){}return}
  const w=B.getWest(),e=B.getEast(),s=B.getSouth(),n=B.getNorth(),inV=b=>!(b[2]<w||b[0]>e||b[3]<s||b[1]>n),ll=f=>lineParts(f.geometry).map(q=>q.map(c=>[c[1],c[0]]));
  const all=[],nw=[],old=[],ind=[],zA=z>=13&&P2.al!==false,zD=z>=11;
  P2.feats.forEach((f,i)=>{if(MV.size&&MV.has(p2MvSig(f)))return;if(p2IsInd(f)){if(P2.ind!==false&&zD&&inV(P2.bb[i]))ind.push(...ll(f));return}const isN=D&&P2.nw&&D.nw.has(i);if(!(isN?zD:zA))return;if(!inV(P2.bb[i]))return;(isN?nw:all).push(...ll(f))});
@@ -24956,7 +24969,7 @@ function p2Draw(force){if(typeof map==='undefined'||!map)return;if(!P2.ev){P2.ev
  const wt=Math.max(2,Math.min(5,z-13)),put=(a,o)=>{if(a.length)L.polyline(a,Object.assign({renderer:cv,interactive:false,lineCap:'round'},o)).addTo(P2.L)};
  put(old,{color:'#111827',weight:wt+2.5,opacity:.85,dashArray:'8 6',lineCap:'butt'});put(all,{color:'#d946ef',weight:wt,opacity:.9});put(nw,{color:'#dc2626',weight:wt+2.5,opacity:.9});
  /* 🏭 공업관로: 공업밸브와 같은 노랑(#facc15), 밝은 지도에서도 보이게 진한 황토 테두리 */
- put(ind,{color:'#a16207',weight:wt+4,opacity:.9});put(ind,{color:'#facc15',weight:wt+1.5,opacity:1})}
+ put(ind,{color:'#a16207',weight:wt+4,opacity:.9});put(ind,{color:'#facc15',weight:wt+1.5,opacity:1});try{plblSoon()}catch(_){}}
 /* 정보창: 누른 자리 7px 안 */
 function p2HitAt(ll){if(!P2.on||!P2.feats.length||!map||map.getZoom()<11)return -1;if(!P2.ix)P2.ix=p2Index(P2.feats);const r=156543.03392*Math.cos(ll.lat*Math.PI/180)/2**map.getZoom()*7,p=p2M(ll.lng,ll.lat),i=p2Nearest(P2.ix,p[0],p[1],r);
  if(i<0)return -1;{const MV=p2MvSet();if(MV.size&&MV.has(p2MvSig(P2.feats[i])))return -1}if(p2IsInd(P2.feats[i]))return P2.ind!==false?i:-1;const isN=P2.diff&&P2.nw&&P2.diff.nw.has(i);return(isN||(map.getZoom()>=13&&P2.al!==false))?i:-1}
