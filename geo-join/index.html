@@ -1142,6 +1142,8 @@ html.phls-off .phcd{display:none!important}
 .modetag{position:absolute;z-index:1000;top:54px;left:50%;transform:translateX(-50%);pointer-events:none;display:flex;gap:8px;align-items:center;padding:4px 14px;border-radius:999px;font:700 13px 'Noto Sans KR',sans-serif;color:#fff;box-shadow:0 2px 8px rgba(15,23,42,.35);white-space:nowrap;max-width:calc(100% - 120px);overflow:hidden}
 .modetag.fe{background:#ea580c}.modetag.mk{background:#db2777}.modetag span{font-weight:500}.modetag[hidden]{display:none}
 .leaflet-container.md-fe::after,.leaflet-container.md-mk::after{content:'';position:absolute;inset:0;z-index:690;pointer-events:none;border:4px solid #ea580c}
+/* 2026-12-15 '편집 켜면 관로 고를 때 손바닥 말고 화살표': 편집 중 지도·관로 위 커서 = 화살표 (끄는 중 잡기·✋ 지도 이동·찍기 십자선은 그대로) */
+.leaflet-container.md-fe:not(.leaflet-dragging),.leaflet-container.md-fe:not(.leaflet-dragging) .leaflet-interactive,.leaflet-container.md-fe:not(.leaflet-dragging) .leaflet-marker-icon{cursor:default!important}
 .leaflet-container.md-mk::after{border-color:#db2777}
 @media (max-width:820px){.modetag{font-size:11.5px;padding:3px 10px;max-width:calc(100% - 130px)}}
 @media print{.modetag,.leaflet-container.md-fe::after,.leaflet-container.md-mk::after{display:none!important}}
@@ -8499,7 +8501,9 @@ function pipeRecolor(){if(!map||!PIPE.fc)return;if(!PIPE.layer)return renderPipe
 /* ===== [속도] 관로는 지금 화면 둘레만 지도에 올림 — 9.5만 개를 전부 올리면 시작·확대·축소 때마다 전부 다시 계산하고 메모리도 큼
    관로마다 범위(bbox)를 격자(약 500m)에 넣어 두고, 지도를 옮기면 화면 둘레(여유 50%)에 든 것은 올리고 많이 멀어진 것(여유 100% 밖)·끈 항목은 내림 */
 const PC_C=.005,PC_N=1500;
-function pcHid(f){return !!(PIPE.hidS&&PIPE.hidS.has(pipeCat(attrOf(f),PIPE.hidBy)))||bhPipe(f)}
+function pcHid(f){return !!(PIPE.hidS&&PIPE.hidS.has(pipeCat(attrOf(f),PIPE.hidBy)))||!!(PIPE.lyH&&PIPE.lyH.size&&PIPE.lyH.has(pLyK(f)))||bhPipe(f)}
+/* 관로 레이어 이름(_레이어 칸, 캐드 MA·LOL·LOF 기준). PIPE.lyH = 캐드 LOL·LOF로 끈 레이어(새로고침하면 풀림) */
+function pLyK(f){const P=f&&f.properties||{};return String(P._레이어||P['레이어']||'').trim()||'(레이어 이름 없음)'}
 function pcBox(f){let w=1e9,s=1e9,e=-1e9,n=-1e9;lineParts(f.geometry).forEach(p=>p.forEach(c=>{const x=c[0],y=c[1];if(x<w)w=x;if(x>e)e=x;if(y<s)s=y;if(y>n)n=y}));return[w,s,e,n]}
 function pcPut(pc,i){const b=pc.bb[i];if(!b||b[0]>b[2])return;for(let gx=Math.floor(b[0]/PC_C);gx<=Math.floor(b[2]/PC_C);gx++)for(let gy=Math.floor(b[1]/PC_C);gy<=Math.floor(b[3]/PC_C);gy++){const k=gx+','+gy;let a=pc.grid.get(k);if(!a)pc.grid.set(k,a=[]);a.push(i)}}
 function pcMake(list,opt){const g=L.geoJSON(null,opt),pc={list:list.slice(),bb:[],grid:new Map(),on:new Map(),all:list.length<=3000,raf:0};g._pc=pc;
@@ -8547,7 +8551,7 @@ function pipeShow(){if(!map||!PIPE.layer)return;const m=$('pShow').value,z=map.g
 function pipeCat(a,by){return by==='bw'?'상수관로':by==='yr'?(a.year==null?'미상':band(pyrBands(),a.year)[1]):by==='age'?(a.age==null?'미상':band(AGE_BANDS,a.age)[1]):by==='dia'?(a.dia==null?'미상':band(DIA_BANDS,a.dia)[1]):by==='use'?a.use:by==='vel'||by==='flow'?((b=>b?b[1]:HYD_NO)(pipeHydBand(a,by))):by==='risk'?(a.rk==null?'미상':band(RISK_BANDS,a.rk)[1]):a.mat}
 /* 관로 항목별 켜고 끄기: 색 기준마다 따로 기억 (UI.pHid[색 기준] = 끈 항목). 끈 관로는 그리지 않고 누르기·라벨에서도 뺌 */
 function pipeHidList(){return ((UI.pHid||{})[$('pBy').value])||[]}
-function pipeHidMask(){const by=$('pBy').value,s=new Set(pipeHidList());PIPE.hidS=s.size?s:null;PIPE.hidBy=by;if(!s.size){PIPE.hm=null;return}const m=new Uint8Array(PIPE.feats.length);PIPE.feats.forEach((f,i)=>{if(s.has(pipeCat(attrOf(f),by)))m[i]=1});PIPE.hm=m}
+function pipeHidMask(){const by=$('pBy').value,s=new Set(pipeHidList()),ly=PIPE.lyH&&PIPE.lyH.size?PIPE.lyH:null;PIPE.hidS=s.size?s:null;PIPE.hidBy=by;if(!s.size&&!ly){PIPE.hm=null;return}const m=new Uint8Array(PIPE.feats.length);PIPE.feats.forEach((f,i)=>{if((s.size&&s.has(pipeCat(attrOf(f),by)))||(ly&&ly.has(pLyK(f))))m[i]=1});PIPE.hm=m}
 function pipeHidSet(n,hide){const by=$('pBy').value;UI.pHid=UI.pHid||{};const s=new Set(UI.pHid[by]||[]);hide?s.add(n):s.delete(n);if(s.size)UI.pHid[by]=[...s];else delete UI.pHid[by];uiSave();if(map)map.closePopup();if(PIPE.fc)pipeRecolor();PLB.key='';plblSoon()}
 function pipeLegData(){
  const by=$('pBy').value,cnt=new Map();if(by==='risk'&&typeof lqRiskEnsure==='function')lqRiskEnsure();PIPE.feats.forEach(f=>{const k=pipeCat(attrOf(f),by);cnt.set(k,(cnt.get(k)||0)+(f._len||0))});
@@ -15972,7 +15976,7 @@ function pedInfo(){const box=$('pedBox');if(!box)return;const L=pedLive(),nh=hop
  $('pedSum').innerHTML=`🛠 관로 현장 수정 <b>${L.length.toLocaleString()}</b>개 <small class="mute">(추가·나눔 ${c.a} · 모양 ${c.g} · 폐관 ${c.d} · 속성 ${c.p}${nh?` · 교차 반원 ${nh}곳`:''})</small>${PED.orph.length?` · <span class="c-am">기준자료에서 못 찾음 ${PED.orph.length}</span>`:''}${PED.conf.length?` · <span class="c-am">같은 관로 겹친 수정 ${PED.conf.length} (최신 것 사용)</span>`:''}${sh?(PED.dirty?' · <b class="c-am">⏫ 올리기 필요</b>':' · ✅ 공유 서버와 같음'):''}`}
 /* ---- 편집 화면 (🛠 편집 모드 🚰 관로 탭) ---- */
 function peVerts(fi){const f=PIPE.feats[fi],r=[];if(!f)return r;lineParts(f.geometry).forEach((p,pi)=>p.forEach((c,vi)=>r.push({pi,vi,n:p.length,c,cp:map.latLngToContainerPoint([c[1],c[0]])})));return r}
-function peHit(cp,all){const ll=map.containerPointToLatLng(cp),h=nearestPipe(ll.lng,ll.lat,PE_HIT*feMpp(),all!==false);if(!h)return -1;const f=PIPE.feats[h.fi];return f&&!f.properties._빈?h.fi:-1}
+function peHit(cp,all){const ll=map.containerPointToLatLng(cp),h=nearestPipe(ll.lng,ll.lat,PE_HIT*feMpp(),all!==false);if(!h)return -1;const f=PIPE.feats[h.fi];if(PIPE.hm&&PIPE.hm[h.fi])return -1;/* 끈 레이어·항목 관로는 안 잡힘 */return f&&!f.properties._빈?h.fi:-1}
 /* 놓을 자리: 시설물 점(밸브 등)이 가까우면 시설물, 아니면 관로 선·끝 (ex = 지금 고치는 관로는 빼고)
    facOnly = 가운데 꼭짓점: 시설물에만 붙고 다른 관로 선에는 안 붙음 */
 function peSnapAt(cp,ex,facOnly){const ll=map.containerPointToLatLng(cp);if(!FE.snap)return{lat:ll.lat,lng:ll.lng,raw:1,fi:-1};const m=feMpp();
@@ -16082,10 +16086,10 @@ window.peOpen=fi=>{map.closePopup();if(!FE.on)feSet(true);FE.obj='pipe';PE.tool=
 var CAD={cmd:null,st:'',obj:'',fi:-1,fac:null,base:null,p1:null,buf:'',last:'',ortho:false,mouse:null,offD:1,hist:'',el:null,rb:null,dyn:null,dl:null,esc:0,raf:0,help:false};
 const CAD_EXMAX=200,CAD_JMAX=5;
 const CAD_AL={S:'sel',SEL:'sel',L:'line',LINE:'line',PL:'line',BR:'br',BREAK:'br',E:'erase',ERASE:'erase',M:'move',MOVE:'move',RO:'rotate',ROTATE:'rotate',I:'insert',INSERT:'insert',
- AB:'abandon',CO:'copy',CP:'copy',COPY:'copy',EX:'extend',EXTEND:'extend',TR:'trim',TRIM:'trim',J:'join',JOIN:'join',MA:'match',MATCH:'match',MATCHPROP:'match',F:'fillet',FILLET:'fillet',LEN:'len',LENGTHEN:'len',REV:'rev',REVERSE:'rev',GAP:'gap',O:'offset',OFFSET:'offset',DI:'dist',DIST:'dist',U:'undo',Z:'undo',UNDO:'undo',FULL:'full',FS:'full',
+ AB:'abandon',CO:'copy',CP:'copy',COPY:'copy',EX:'extend',EXTEND:'extend',TR:'trim',TRIM:'trim',J:'join',JOIN:'join',MA:'match',MATCH:'match',MATCHPROP:'match',F:'fillet',FILLET:'fillet',LEN:'len',LENGTHEN:'len',REV:'rev',REVERSE:'rev',LOL:'lol',LAYISO:'lol',LOF:'lof',LAYOFF:'lof',LON:'lon',LAYON:'lon',RE:'re',REGEN:'re',GAP:'gap',O:'offset',OFFSET:'offset',DI:'dist',DIST:'dist',U:'undo',Z:'undo',UNDO:'undo',FULL:'full',FS:'full',
  '1':'o1','2':'o2','3':'o3','4':'o4',OS:'snap',OR:'ortho',CR:'cross',HELP:'help',
  /* 🖍️ 그리기 탭 (2026-12-03 C안) */H:'mhand',HAND:'mhand',P:'mpen',PEN:'mpen',LI:'mln',AR:'mar',ARROW:'mar',RC:'mrc',REC:'mrc',RECT:'mrc',CI:'mci',CIRCLE:'mci',T:'mtx',TX:'mtx',TEXT:'mtx',IC:'mic',ICON:'mic',ER:'mer',PIPE:'pipe'};
-const CAD_NM={abandon:'폐관 표시',sel:'고르기',line:'새 관로',br:'나누기',erase:'지우기',move:'옮기기',rotate:'회전',insert:'시설 추가',copy:'복사',extend:'연장',trim:'잘라내기',join:'합치기',match:'레이어 맞추기',fillet:'모깎기',len:'길이 바꾸기',rev:'방향 뒤집기',gap:'끊긴 끝 잇기',offset:'평행 관로',dist:'거리 재기',undo:'되돌리기',
+const CAD_NM={abandon:'폐관 표시',sel:'고르기',line:'새 관로',br:'나누기',erase:'지우기',move:'옮기기',rotate:'회전',insert:'시설 추가',copy:'복사',extend:'연장',trim:'잘라내기',join:'합치기',match:'레이어 맞추기',fillet:'모깎기',len:'길이 바꾸기',rev:'방향 뒤집기',lol:'레이어만 남기기',lof:'레이어 끄기',lon:'레이어 다시 켜기',re:'다시 그리기',gap:'끊긴 끝 잇기',offset:'평행 관로',dist:'거리 재기',undo:'되돌리기',
  mhand:'그리기 이동',mpen:'펜',mln:'직선',mar:'화살표',mrc:'네모',mci:'원',mtx:'글자',mic:'아이콘',mer:'지우개',mdraw:'캐드식 그리기',pipe:'그린 선 → 관로'};
 const CAD_MKT={mhand:'hand',mpen:'pen',mln:'ln',mar:'ar',mrc:'rc',mci:'ci',mtx:'tx',mic:'ic',mer:'er'},CAD_MKN={pen:'펜 선',ln:'직선',ar:'화살표',rc:'네모',ci:'원',tx:'글자',ic:'아이콘'};
 const CAD_OK={pipe:['sel','line','br','erase','abandon','move','copy','extend','trim','join','match','fillet','len','rev','gap','offset','dist','undo'],fac:['sel','insert','erase','move','copy','rotate','dist','undo'],blk:['sel','dist','undo'],
@@ -16099,7 +16103,11 @@ const CAD_HELP=[['L','새 관로 (LINE) — 점을 누르거나, 마우스로 �
  ['LEN','길이 바꾸기 (LENGTHEN) — 늘일 길이(m, 줄이면 -3) 또는 T50(전체 50m)을 치고 관로 끝 가까이 누름 · 여러 번','관로'],
  ['REV','방향 뒤집기 (REVERSE) — 관로 시작점↔끝점을 바꿈 (고른 관로가 있으면 모두)','관로'],
  ['GAP','끊긴 끝 잇기 — 간격(m, 기본 1m) 안에 떨어진 관로 끝을 찾아 표시 → Enter 한 번에 이어 붙임 (고른 관로가 있으면 그 안, 없으면 지금 화면)','관로'],
- ['Shift+끌기','여러 개 고르기 — 왼쪽→오른쪽 = 다 들어간 것만(창), 오른쪽→왼쪽 = 걸친 것도(걸치기) · Shift+클릭 = 더하기·빼기 · Ctrl+Shift = 빼기 · 고른 뒤 M·CO·E·MA·REV는 모두에 한 번에 (MA는 관로만)','관로·시설'],
+ ['Shift+끌기','여러 개 고르기 — 위→아래 = 다 들어간 것만(창), 아래→위 = 조금이라도 닿은 것도(걸치기) · Shift+클릭 = 더하기·빼기 · Ctrl+Shift = 빼기 · 고른 뒤 M·CO·E·MA·REV는 모두에 한 번에 (MA는 관로만)','관로·시설'],
+ ['LOL','레이어만 남기기 (LAYISO) — 누른 관로·시설의 레이어만 남기고 다른 관로 레이어·시설물 종류·최근 관로는 끔. ☑ 고른 게 있으면 그 레이어들','관로·시설'],
+ ['LOF','레이어 끄기 (LAYOFF) — 누른 관로·시설의 레이어를 끔 · 여러 번 · Enter 끝','관로·시설'],
+ ['LON','레이어 다시 켜기 — LOL·LOF 하기 전으로 되돌림','모두'],
+ ['RE','다시 그리기 (REGEN) — 관로·시설·라벨을 지금 상태로 다시 그림 (꺼진 레이어는 그대로)','모두'],
  ['MA','레이어 맞추기 (MATCHPROP) — 원본을 누르고 바꿀 것을 차례로 누름. 관로 = 원본 레이어로(속성은 그대로, 자홍색 최근 관로는 상수관로로 옮기며), 그림 = 원본 묶음으로','관로·그리기'],['J','합치기 (JOIN) — 끝이 맞닿은 두 관로를 하나로 ('+CAD_JMAX+'m 안)','관로'],
  ['O','평행 관로 (OFFSET) — 간격(m) → 관로 → 만들 쪽','관로'],['DI','거리 재기 (DIST) — 두 점','모두'],['S','고르기','모두'],['U Z','되돌리기 (Z 또는 U 치고 Space) — 선 긋는 중이면 점 하나 취소','모두'],
  ['H P LI AR RC CI','🖍️ 그리기: 이동 · 펜 · 직선 · 화살표 · 네모 · 원 (LI·AR·RC·CI는 캐드식: 점 누르기 → 길이 숫자·직교·자석)','그리기'],
@@ -16148,6 +16156,7 @@ async function cadStart(id){let o=FE.obj;CAD.buf='';
  if(id==='ortho'){CAD.ortho=!CAD.ortho;feUi();cadSay('📐 직교 '+(CAD.ortho?'켜짐 (가로·세로로만)':'꺼짐'));cadRub();return}
  if(id==='undo')return cadUndo();
  if(id==='full'){if(typeof mapFsToggle!=='function'){cadSay('전체 화면 단추를 찾지 못했습니다.');return}const was=document.getElementById('mapBox').classList.contains('mapfs')||!!document.fullscreenElement;mapFsToggle();cadSay(was?'⛶ 전체 화면 끝 (다시 FULL = 전체 화면)':'⛶ 전체 화면 (다시 FULL = 돌아오기)');return}
+ if(id==='re')return cadRe();if(id==='lon')return cadLon();if(id==='lol'||id==='lof')return cadLoStart(id);
  if(!(CAD_OK[o]||[]).includes(id)&&CAD_NM[id]){const to=CAD_OK.pipe.includes(id)?'pipe':CAD_OK.fac.includes(id)?'fac':CAD_OK.mk.includes(id)?'mk':'';if(to&&(to!=='pipe'||PIPE.feats.length)&&cadBtn('[data-o="'+to+'"]'))o=FE.obj}
  if(!(CAD_OK[o]||[]).includes(id)){cadSay(`'${CAD_NM[id]||id}'은(는) ${cadObjNm(o)} 편집에서 쓸 수 없습니다. `+(id==='rotate'?'회전은 시설물(1)에서 씁니다.':['line','br','extend','trim','join','offset','fillet','len','rev','gap'].includes(id)?'관로(2)에서 씁니다.':''));return}
  const cur=cadCur();if(cur==='line'||cur==='br'){if(cur==='line')PE.draw=[];cadBtn('[data-pt="sel"]')}
@@ -16192,6 +16201,8 @@ function cadPrompt(){const cur=cadCur(),st=CAD.st,o=FE.obj,what=o==='pipe'?'관�
  if(cur==='fillet')return st==='a'?'모깎기: 첫 관로의 남길 쪽을 누르세요':'둘째 관로의 남길 쪽을 누르세요 (두 관로가 만나는 점까지 늘이거나 자름)';
  if(cur==='len')return st==='d'?`늘일 길이(m)를 치세요 · 줄이려면 -3 · 전체 길이는 T50 <i>(지금 ${cadLenTxt()})</i> · Enter = 그대로`:`관로 끝 가까이 누르세요 (${cadLenTxt()}) · 숫자를 다시 치면 바뀜 · 여러 번 · Enter 끝`;
  if(cur==='rev')return '방향을 뒤집을 관로를 누르세요 · 여러 번 · Enter 끝';
+ if(cur==='lol')return '남길 레이어의 관로나 시설을 누르세요 (다른 레이어는 꺼짐) · LON = 되돌리기';
+ if(cur==='lof')return '끌 레이어의 관로나 시설을 누르세요 · 여러 번 · Enter 끝 · LON = 되돌리기';
  if(cur==='gap')return st==='d'?`이을 간격(m)을 치세요 <i>(지금 ${CAD.gapD}m)</i> · Enter = 그대로 찾기 · `+(cadManyPipes().length?`고른 관로 ${cadManyPipes().length}개 안에서`:'지금 화면 안에서'):`끊긴 끝 ${(CAD.gap||[]).length}곳 · Enter = 모두 잇기 · Esc 취소`;
  if(cur==='join')return st==='a'?'합칠 첫 관로를 누르세요':'이어 붙일 관로를 누르세요 (끝이 '+CAD_JMAX+'m 안)';
  if(cur==='offset')return st==='d'?`간격(m)을 치고 Enter <i>(지금 ${CAD.offD}m)</i>`:st==='pick'?`평행으로 만들 관로를 누르세요 (간격 ${CAD.offD}m) · Enter 끝`:'어느 쪽에 만들지 누르세요';
@@ -16205,7 +16216,7 @@ function cadBase(cur){if(cur==='line')return PE.draw.length?PE.draw[PE.draw.leng
 function cadClick(cp,e){if(!FE.on)return false;const cur=cadCur();if(!cur||cur==='br'||cur==='sel'||cur==='insert')return false;
  if(cur==='line'){if(FE.cross)return false;const s=cadOrthoS(peSnapAt(cp,-1),PE.draw[PE.draw.length-1]);PE.draw.push(s);feUi();feMsg(`점 ${PE.draw.length}개 · `+(peSnapTxt(s)||'누른 자리'));peDraw();cadUi();return true}
  CAD.shift=!!(e&&e.shiftKey);cadPick(cur,cp).catch(er=>{console.warn('캐드 명령',er);cadSay('<span class="c-rd">실패: '+esc(er.message||er)+'</span>')});return true}
-async function cadPick(cur,cp){const o=FE.obj,st=CAD.st;if(cur==='match')return cadMaPick(cp);if(o==='mk'&&cur!=='dist')return cadMkPick(cur,cp);
+async function cadPick(cur,cp){const o=FE.obj,st=CAD.st;if(cur==='lol'||cur==='lof')return cadLoPick(cur,cp);if(cur==='match')return cadMaPick(cp);if(o==='mk'&&cur!=='dist')return cadMkPick(cur,cp);
  const pickPipe=()=>{const fi=peHit(cp,true);if(fi<0)cadSay(cadP2Why(cp)||'누른 자리 가까이 관로가 없습니다.');return fi};
  const pickFac=()=>{const i=facHitAt(cp);if(i<0){cadSay('누른 자리에 시설이 없습니다.');return null}return FAC.pt[i]};
  if(cur==='abandon'){const fi=pickPipe();if(fi<0)return;PE.sel=fi;PE.v=null;await pedToggleDel(fi);cadEnd();cadSay(PIPE.feats[fi]&&PIPE.feats[fi].properties._폐관?'🚫 폐관 표시했습니다 (다시 AB = 되살리기)':'♻ 되살렸습니다');return}
@@ -16340,7 +16351,7 @@ async function cadMaPick(cp){const o=FE.obj,st=CAD.st;
   cadSay(`🖌 ${esc(cadMkNm(m))}을(를) <b>${esc(cadMkGrpNm(m.g))}</b> 묶음으로 옮겼습니다 (Ctrl+Z 되돌리기) · 다음 그림 또는 Enter 끝`);return}
  cadSay('MA(레이어 맞추기)는 관로·그리기에서 씁니다.')}
 /* ===== 2026-12-15 B안: 여러 개 고르기 + 한꺼번에 M·CO·E·MA·REV, F 모깎기 · LEN 길이 바꾸기 · REV 방향 뒤집기 · GAP 끊긴 끝 잇기 =====
- 관로는 ☑ 관로 선택(SEL.fi)을 그대로 씀(Shift+클릭·Shift+끌기, 편집 중엔 왼쪽→오른쪽 창 / 오른쪽→왼쪽 걸치기).
+ 관로는 ☑ 관로 선택(SEL.fi)을 그대로 씀(Shift+클릭·Shift+끌기, 편집 중엔 위→아래 창 / 아래→위 걸치기).
  시설은 편집 시설물 탭에서 Shift+클릭·Shift+끌기로 CAD.fs에 모음(저장 안 함). 여러 관로 수정은 ↶ 되돌리기 한 번에 모두 돌아감. */
 CAD.fs=new Set();CAD.many=null;CAD.gapD=1;CAD.lenD=1;CAD.lenT=null;CAD.gap=null;CAD.gapL=null;CAD.fsL=null;
 function cadManyPipes(){if(FE.obj!=='pipe'||typeof SEL==='undefined'||!PIPE.feats||!PIPE.feats.length)return [];try{selOk()}catch(_){}return [...SEL.fi].filter(fi=>{const f=PIPE.feats[fi];return f&&f.geometry&&!f.properties._빈})}
@@ -16423,6 +16434,42 @@ async function cadMaMany(){const o=FE.obj;
  const items=CAD.many.filter(fi=>fi!==src).map(fi=>[fi,cadMaVals(S,PIPE.feats[fi].properties||{})]);
  const n=await pedSetPropsMany(items,`레이어 맞추기 (MA) ${items.length}개`);cadEnd();cadSay(`🖌 관로 ${n}개를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다`+(items.length>n?` (이미 같던 ${items.length-n}개)`:'')+' · 속성은 그대로 · Ctrl+Z 한 번에 되돌리기')}
 function cadMaSrcTxtF(f){const P=f.p||{},K=cadMaFacKeys(P,facKindInfo(f.k));return [facKindInfo(f.k).name,P[K.dia]?P[K.dia]+'mm':'',P[K.typ]||''].filter(Boolean).join(' ')}
+/* ===== 레이어 켜고 끄기 (2026-12-15 사용자 'LOL 선택레이어만 남기기, LOF 선택레이어만 끄기, RE 새로고침')
+ 관로 레이어 = _레이어 칸(MA와 같은 기준) → PIPE.lyH(끈 레이어, 새로고침 F5 하면 풀림). 시설물 레이어 = 종류 → FAC.hidden(레이어 창 체크와 같음, 기억됨).
+ 최근 관로(②-1b 자홍색) = P2.on. LON = 처음 LOL·LOF 하기 전 상태로(CAD.loPrev), 없으면 관로 레이어·시설 종류 모두 켬. RE = 다시 그리기(캐드 REGEN) */
+function cadLoSay(t){(typeof FE!=='undefined'&&FE.on?cadSay:nmSay)(t)}
+function cadLoSnap(){if(!CAD.loPrev)CAD.loPrev={ly:[...(PIPE.lyH||[])],fh:[...FAC.hidden],p2:typeof P2!=='undefined'?!!P2.on:null}}
+function cadLoApply(){try{if(map)map.closePopup()}catch(_){}if(PIPE.fc)pipeRecolor();try{PLB.key='';plblSoon()}catch(_){}try{facCfgSave();facAreas();facDraw();facKindsUi()}catch(_){}
+ try{if(FE.on&&FE.obj==='pipe'){if(PE.sel>=0&&PIPE.hm&&PIPE.hm[PE.sel]){PE.sel=-1;PE.v=null}feUi();peDraw()}else if(FE.on&&FE.obj==='fac'){feUi();facDraw()}}catch(_){}}
+function cadLoKeyP(fi){return{t:'p',k:pLyK(PIPE.feats[fi])}}
+function cadLoKeyF(i){return{t:'f',k:FAC.kinds[FAC.k[i]]}}
+function cadLoHit(cp){let fi=-1,fa=-1;const tp=()=>{fi=PIPE.feats&&PIPE.feats.length?peHit(cp,true):-1},tf=()=>{fa=typeof facHitAt==='function'?facHitAt(cp):-1};
+ if(FE.obj==='fac'){tf();if(fa<0)tp()}else{tp();if(fi<0)tf()}
+ if(fi>=0)return cadLoKeyP(fi);if(fa>=0)return cadLoKeyF(fa);
+ try{if(typeof P2!=='undefined'&&P2.on&&p2HitAt(map.containerPointToLatLng(cp))>=0)return{t:'p2'}}catch(_){}return null}
+function cadLoNm(ks){const P=[...new Set(ks.filter(x=>x.t==='p').map(x=>x.k))],F=[...new Set(ks.filter(x=>x.t==='f').map(x=>x.k))];
+ return [...P.map(k=>'관로 <b>'+esc(k)+'</b>'),...F.map(k=>'시설 <b>'+esc(facKindInfo(k).name)+'</b>'),...(ks.some(x=>x.t==='p2')?['<b>최근 관로</b>']:[])].join(', ')}
+function cadLoDo(id,ks){const P=new Set(ks.filter(x=>x.t==='p').map(x=>x.k)),F=new Set(ks.filter(x=>x.t==='f').map(x=>x.k)),p2=ks.some(x=>x.t==='p2');cadLoSnap();
+ if(id==='lol'){const all=new Set();PIPE.feats.forEach(f=>{if(f&&f.properties&&!f.properties._빈)all.add(pLyK(f))});PIPE.lyH=new Set([...all].filter(k=>!P.has(k)));
+  FAC.kinds.forEach(k=>{if(F.has(k))FAC.hidden.delete(k);else FAC.hidden.add(k)});if(typeof P2!=='undefined'&&P2.feats&&P2.feats.length&&!!P2.on!==p2)p2SetOn(p2)}
+ else{PIPE.lyH=PIPE.lyH||new Set();P.forEach(k=>PIPE.lyH.add(k));F.forEach(k=>FAC.hidden.add(k));if(p2&&P2.on)p2SetOn(false)}
+ cadLoApply();return cadLoNm(ks)}
+async function cadLoStart(id){const o=FE.obj;const cur=cadCur();if(cur==='line'||cur==='br'){if(cur==='line')PE.draw=[];cadBtn('[data-pt="sel"]')}
+ cadClr();CAD.cmd=null;CAD.st='';CAD.base=null;CAD.p1=null;CAD.fi=-1;CAD.fac=null;CAD.many=null;CAD.obj=o;CAD.last=id;
+ let ks=o==='pipe'?cadManyPipes().map(cadLoKeyP):o==='fac'?cadManyFacs().map(f=>cadLoKeyF(FAC.pt.indexOf(f))):[];
+ if(!ks.length&&o==='pipe'&&PE.sel>=0&&PIPE.feats[PE.sel])ks=[cadLoKeyP(PE.sel)];
+ if(!ks.length&&o==='fac'&&FE.sel>=0&&FAC.pt[FE.sel])ks=[cadLoKeyF(FE.sel)];
+ if(ks.length){const nm=cadLoDo(id,ks);cadEnd();cadSay(id==='lol'?`🎯 ${nm} 레이어만 남겼습니다 · LON = 되돌리기`:`🙈 ${nm} 레이어를 껐습니다 · LON = 되돌리기`);return}
+ CAD.cmd=id;CAD.st='pick';cadSay(cadPrompt())}
+async function cadLoPick(cur,cp){const h=cadLoHit(cp);if(!h){cadSay('누른 자리 가까이 관로·시설이 없습니다.');return}const nm=cadLoDo(cur,[h]);
+ if(cur==='lol'){cadEnd();cadSay(`🎯 ${nm} 레이어만 남겼습니다 · LON = 되돌리기`);return}cadSay(`🙈 ${nm} 레이어를 껐습니다 · 다음 것 또는 Enter 끝 · LON = 되돌리기`)}
+function cadLon(){const v=CAD.loPrev;CAD.loPrev=null;
+ if(v){PIPE.lyH=new Set(v.ly);FAC.hidden.clear();v.fh.forEach(k=>FAC.hidden.add(k));if(v.p2!=null&&typeof P2!=='undefined'&&!!P2.on!==v.p2)p2SetOn(v.p2)}
+ else{PIPE.lyH=new Set();FAC.kinds.forEach(k=>FAC.hidden.delete(k))}
+ cadLoApply();if(typeof FE!=='undefined'&&FE.on)cadEnd();cadLoSay(v?'👁 LOL·LOF 하기 전으로 레이어를 되돌렸습니다':'👁 관로 레이어·시설물 종류를 모두 켰습니다')}
+function cadRe(){try{map.invalidateSize()}catch(_){}if(PIPE.fc)pipeRecolor();try{facDraw()}catch(_){}try{if(typeof P2!=='undefined'&&P2.on)p2Draw(true)}catch(_){}try{PLB.key='';plblSoon()}catch(_){}
+ try{if(typeof MK!=='undefined')mkDraw(true)}catch(_){}try{if(FE.on){feUi();if(FE.obj==='pipe')peDraw()}}catch(_){}if(typeof FE!=='undefined'&&FE.on&&cadCur()==null)cadEnd();
+ const n=PIPE.lyH&&PIPE.lyH.size||0;cadLoSay('🔄 지도를 다시 그렸습니다 (RE)'+(n?` · 꺼진 관로 레이어 ${n}개 (LON = 다시 켜기)`:'')+' · 앱 전체 새로고침은 F5')}
 /* REV 방향 뒤집기 */
 async function cadRev(fis){const e=[],rs=[];for(const fi of fis){const f=PIPE.feats[fi];if(!f||!f.geometry)continue;const parts=lineParts(f.geometry).map(p=>p.map(c=>[c[0],c[1]]).reverse()).reverse();
   const r=cadRec(fi,e);if(!r)continue;cadSetG(r,fi,parts);rs.push(r)}
@@ -16724,7 +16771,7 @@ async function nmRun(raw){const s0=nmW(raw).trim();if(!s0)return;NM.last=s0;cons
   setTimeout(()=>{try{window.bpPopAct({dataset:{bpa:task.a,n:blk}})}catch(e){nmSay('<span class="c-rd">실패: '+esc(e.message||e)+'</span>');return}},task.a==='quick'?0:600);nmSay(`${task.n} · ${esc(blk)}`);return}
  if(task&&task.a!=='shot'&&task.a!=='shut'&&!t){nmSay(`어느 블록인지 같이 치세요. 예: <b>YD09 ${esc(task.n.replace(/^\S+\s/,''))}</b>`);return}
  /* 편집 명령 글자 (L·M·CO…) → 편집 켜고 실행 */
- const ca=CAD_AL[nmN(s0)]||CAD_AL[cadJ2Q(s0)];if(ca&&/^[A-Z0-9]{1,6}$/.test(cadJ2Q(s0))){feSet(true);await cadStart(ca);return}
+ const ca=CAD_AL[nmN(s0)]||CAD_AL[cadJ2Q(s0)];if(ca&&/^[A-Z0-9]{1,6}$/.test(cadJ2Q(s0))){if(ca==='re')return cadRe();if(ca==='lon')return cadLon();feSet(true);await cadStart(ca);return}
  /* 앱 기능 (비슷한 말 → 리본 단추 이름) */
  const sx=nmStrip(s0);for(const [re,k] of NM_SYN)if(re.test(sx)){const c=(window.gwCmds?window.gwCmds():[]).find(x=>x.k===k);nmDo(k,c?c.n:k);return}
  const f=nmFind(sx);if(f){nmDo(f.k,f.n+(f.tab?' ('+f.tab+' 탭)':''));return}
@@ -24372,14 +24419,14 @@ function selBoxInit(){if(!map||SEL.boxOn)return;SEL.boxOn=1;try{map.boxZoom.disa
   const r=mc.getBoundingClientRect(),P=e2=>L.point(e2.clientX-r.left,e2.clientY-r.top),p0=P(e),dr=map.dragging&&map.dragging.enabled();
   if(dr)map.dragging.disable();let rc=null,moved=false;const sub=e.ctrlKey||e.altKey||e.metaKey;
   const mv=e2=>{const p=P(e2);if(!moved&&p.distanceTo(p0)<6)return;moved=true;const b=L.latLngBounds(map.containerPointToLatLng(p0),map.containerPointToLatLng(p));
-   /* 🛠 편집 중이면 캐드처럼: 왼쪽→오른쪽 = 창(파랑 실선, 다 들어간 것만), 오른쪽→왼쪽 = 걸치기(초록 점선) */
-   const ed=typeof FE!=='undefined'&&FE.on,cr=p.x<p0.x,sty={color:sub?'#dc2626':ed?(cr?'#16a34a':'#2563eb'):'#0891b2',weight:2,dashArray:ed&&!cr?null:'6 4',fillOpacity:.08,interactive:false};
+   /* 🛠 편집 중이면 캐드처럼 (2026-12-15 사용자 지정 방향): 위→아래 = 창(파랑 실선, 다 들어간 것만), 아래→위 = 걸치기(초록 점선, 조금이라도 닿으면) */
+   const ed=typeof FE!=='undefined'&&FE.on,cr=p.y<p0.y,sty={color:sub?'#dc2626':ed?(cr?'#16a34a':'#2563eb'):'#0891b2',weight:2,dashArray:ed&&!cr?null:'6 4',fillOpacity:.08,interactive:false};
    if(!rc)rc=L.rectangle(b,sty).addTo(map);else{rc.setBounds(b);rc.setStyle(sty)}};
   const up=e2=>{document.removeEventListener('pointermove',mv,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',up,true);
    if(dr&&!(MLOCK.user||MLOCK.auto))map.dragging.enable();if(rc)rc.remove();if(!moved)return;SEL.boxAt=Date.now();
    const b=L.latLngBounds(map.containerPointToLatLng(p0),map.containerPointToLatLng(P(e2)));
    const RG=[[b.getWest(),b.getNorth()],[b.getEast(),b.getNorth()],[b.getEast(),b.getSouth()],[b.getWest(),b.getSouth()]],sb=sub||(e2.ctrlKey||e2.altKey||e2.metaKey);
-   if(typeof FE!=='undefined'&&FE.on){const cr=P(e2).x<p0.x,k0=SEL.part;SEL.part=cr;selByRing(RG,cr?'걸치기(오른쪽→왼쪽)':'창(왼쪽→오른쪽)',sb).finally(()=>{SEL.part=k0;try{cadSay(`☑ 고른 관로 ${SEL.fi.size.toLocaleString()}개 · M·CO·E·MA·REV·GAP = 모두에 한 번에 · Esc 풀기`)}catch(_){}});return}
+   if(typeof FE!=='undefined'&&FE.on){const cr=P(e2).y<p0.y,k0=SEL.part;SEL.part=cr;selByRing(RG,cr?'걸치기(아래→위)':'창(위→아래)',sb).finally(()=>{SEL.part=k0;try{cadSay(`☑ 고른 관로 ${SEL.fi.size.toLocaleString()}개 · M·CO·E·MA·REV·GAP = 모두에 한 번에 · Esc 풀기`)}catch(_){}});return}
    selByRing(RG,'Shift+끌기 네모',sb)};
   document.addEventListener('pointermove',mv,true);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true)},true)}
 
