@@ -7014,6 +7014,20 @@ function pcZGet(){let z=85;try{const v=localStorage.getItem('geo-pcz');if(v)z=+v
 function pcZApply(){const H=document.documentElement,z=pcZGet();if(z===85)H.style.removeProperty('--pcz');else H.style.setProperty('--pcz',String(z/100));
  requestAnimationFrame(()=>{try{chipZApply()}catch(_){}try{fsLayPos()}catch(_){}try{zpApply()}catch(_){}try{const cb=document.querySelector('.leaflet-control-container .chipbar');if(cb)cb.dispatchEvent(new Event('scroll'))}catch(_){}try{window.dispatchEvent(new Event('resize'))}catch(_){}try{const m=G('map');if(m)m.invalidateSize({pan:false})}catch(_){}})}
 function pcZSet(z){z=Math.max(50,Math.min(110,Math.round((+z||85)/5)*5));try{localStorage.setItem('geo-pcz',z===85?'':String(z))}catch(_){}pcZApply()}
+/* 크롬 화면 확대 비율 안내 (2026-12-11): Ctrl+휠·Ctrl− 로 크롬 비율이 줄면 메뉴·지도·글씨가 모두 작아지고 지도 타일 틈이 줄로 보임.
+   PC에서 바깥 창 폭 ÷ 안쪽 폭으로 비율을 어림해 100%가 아니면 위쪽 띠로 Ctrl+0 을 알림. ✕ 누르면 그 비율에서는 다시 안 띄움(비율 바뀌면 다시). */
+(function(){if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;let shut=0,tm=0;
+ function est(){const ow=window.outerWidth,iw=window.innerWidth,oh=window.outerHeight,ih=window.innerHeight;if(!ow||!iw||!oh||!ih)return 1;
+  const rw=ow/iw,rh=oh/ih;if(rw<0.88&&rh<1)return rw;/* 줄임: 개발자 도구는 안쪽을 줄여 비율을 키우므로 헷갈리지 않음 */
+  if(Math.min(rw,rh)>1.22)return Math.min(rw,rh);return 1}
+ function chk(){const z=est(),pc=Math.round(z*100/5)*5,id='bzNote';let b=document.getElementById(id);
+  if(z===1||pc===shut){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id=id;b.setAttribute('role','status');b.style.cssText='position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:100000;display:flex;align-items:center;gap:10px;background:#b45309;color:#fff;font:700 14px/1.35 "Noto Sans KR",sans-serif;padding:8px 10px 8px 14px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.35);max-width:92vw';document.body.appendChild(b)}
+  b.style.zoom=String(Math.round(100/z)/100);/* 크롬 비율을 되받아 띠 글씨는 늘 보통 크기로 */
+  b.innerHTML='<span>🔍 크롬 화면 확대가 약 <b>'+pc+'%</b>라서 메뉴·지도 글씨가 '+(z<1?'작게':'크게')+' 보입니다. <b style="background:#fff;color:#b45309;border-radius:5px;padding:1px 6px">Ctrl + 0</b> 을 누르면 100%로 돌아옵니다.</span><button type="button" title="닫기" style="background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:6px;padding:2px 8px;font:700 14px sans-serif;cursor:pointer">✕</button>';
+  b.querySelector('button').onclick=()=>{shut=pc;b.remove()}}
+ window.addEventListener('resize',()=>{clearTimeout(tm);tm=setTimeout(chk,300)});
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(chk,800));else setTimeout(chk,800)})();
 /* 아이콘 줄 칩 크기 (⚙ 설정 › 아이콘 줄, geo-chipz %, 기기별) */
 function chipZGet(){let z=100;try{z=+localStorage.getItem('geo-chipz')||100}catch(_){}return Math.max(80,Math.min(130,Math.round(z/5)*5))}
 function chipZApply(){const H=document.documentElement,z=chipZGet();{const r=document.getElementById('uiChZ'),v=document.getElementById('uiChZv');if(r&&+r.value!==z)r.value=z;if(v)v.textContent=z+'%'}H.classList.toggle('chz',z!==100);H.style.setProperty('--chz',String(z/100));
