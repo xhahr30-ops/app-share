@@ -2725,6 +2725,8 @@ const get=async()=>{const d=await db();return new Promise((ok,no)=>{const q=d.tr
 const set=async v=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,'last');t.oncomplete=ok;t.onerror=()=>no(t.error)})};
 const _lt=loadText;let quiet=false;
 loadText=async function(text,name){const r=await _lt.apply(this,arguments);if(!quiet&&typeof text==='string'&&name&&!/^샘플/.test(name))set({name,text,t:Date.now()}).catch(e=>console.error('저장 실패',e));return r};
+/* v77.4: 물길주소 적용 등으로 바뀐 모델을 '마지막 모델'로 덮어 둠 → 새로고침해도 넣은 관로 유지 (2026-12-15 사용자 "새로고침하면 방금 물길주소에 온 관로 없어지고 초기화 됨") */
+window.__gwLastSet=(text,name)=>set({name,text,t:Date.now()});
 window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=true;try{await _lt(r.text,r.name)}finally{quiet=false}
   setTimeout(()=>toast('이전에 열었던 "'+r.name+'" 파일을 복원했습니다. 다른 파일은 [파일 열기]로 여세요. (편집 내용은 저장되지 않으니 필요하면 INP 저장을 쓰세요)',9000),1200);return}}catch(e){console.error('복원 실패',e)}
  return _lt(SAMPLE,'샘플 배수구역(예시).inp')};
@@ -2732,7 +2734,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v77.3 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v77.4 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -6733,7 +6735,9 @@ async function apply(){if(M.busy){toast('🌊 적용하는 중입니다. 잠시 
  const msg=`물길주소 관로 변경 ${ok}건 반영${bad.short?` · 붙이는 거리(${tol}m)보다 짧아 두 끝이 한 절점에 모인 토막 ${bad.short}건은 넣지 않음`:''}${bad.length?` (못 한 것 ${bad.length}건)`:''}${nCl?` · 급수원 없는 계통에 들어간 새 관 ${nCl}건은 닫아 둠(🔍 해석 오류 찾기로 위치 확인)`:''}`;await new Promise(r=>setTimeout(r,0));afterStruct(msg);
  try{M.ch&&M.ch.postMessage({done:M.v.at,n:ok,model:S.name||''})}catch(e){}
  await new Promise(r=>setTimeout(r,0));plan();render();
- if(M.auto&&ok){const nm=await mgAutoSave();toast(nm?`🌊 ${msg}. 새 파일 ${nm}(으)로 저장했습니다(원본은 그대로).`:`🌊 ${msg}. 새 파일로 저장하지 못했습니다 — 💾 다른 이름 저장을 누르세요.`,10000)}else toast(`🌊 ${msg}. 다음에 열 때도 남기려면 💾 INP 저장을 누르세요.`,9000);if(bad.length)setTimeout(()=>alert('반영하지 못한 줄:\n\n'+bad.slice(0,30).join('\n')+(bad.length>30?`\n… 외 ${bad.length-30}건`:'')),300)}
+ /* v77.4: 새로고침 때 복원하는 '마지막 모델'(IndexedDB gw-store last)도 적용한 모델로 바꿔 둠 — 전엔 처음 연 파일이 복원돼 넣은 관로가 사라졌음 */
+ const keep=async nm=>{try{const W=window.__gwSave;if(ok&&W&&window.__gwLastSet)await window.__gwLastSet(W.inpOut(),nm||S.name||'모델.inp')}catch(e){console.warn('v77.4 keep',e)}};
+ if(M.auto&&ok){const nm=await mgAutoSave();await keep(nm);toast(nm?`🌊 ${msg}. 새 파일 ${nm}(으)로 저장했습니다(원본은 그대로).`:`🌊 ${msg}. 새 파일로 저장하지 못했습니다 — 💾 다른 이름 저장을 누르세요.`,10000)}else {await keep();toast(`🌊 ${msg}. 새로고침해도 이 모델로 다시 열립니다. 파일로 남기려면 💾 INP 저장을 누르세요.`,9000)}if(bad.length)setTimeout(()=>alert('반영하지 못한 줄:\n\n'+bad.slice(0,30).join('\n')+(bad.length>30?`\n… 외 ${bad.length-30}건`:'')),300)}
 /* 적용 뒤 새 INP 파일 자동 저장 (2026-12-14 사용자 "그리고 자동으로 새로운 파일 생성"): 원본 덮어쓰지 않음 → 이름_새관반영_YYYYMMDD_HHMM.inp 내려받기,
    이후 Ctrl+S가 원본에 덮어쓰지 않도록 열린 파일 연결(FS.h)을 끊고 이름을 새 파일로 바꿈 */
 async function mgAutoSave(){try{const d=new Date(),z=n=>String(n).padStart(2,'0'),st=`${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`;
