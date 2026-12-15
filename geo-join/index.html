@@ -10230,7 +10230,8 @@ function facMtSprite(ps,dpr){const key=ps+'@'+dpr;FAC.mtSp=FAC.mtSp||new Map();l
  g.beginPath();g.moveTo(-1.1,7.3);g.lineTo(1.1,7.3);g.lineTo(0,9);g.closePath();g.fillStyle='#1f2937';g.fill();
  body();g.lineWidth=1.1;g.strokeStyle='#92400e';g.stroke();
  FAC.mtSp.set(key,c);return c}
-function facPhOff(i){return !!FAC.phOnly&&!facPhN(i)}
+/* 2026-12-15 '시설물 설치가 안됨'·'기존 시설물도 안 보임' 원인: '사진 있는 것만 보기'가 켜져 있어 사진 없는 시설(새로 넣은 것 포함)이 숨음 → 🛠 편집 중에는 모두 보임 */
+function facPhOff(i){return !!FAC.phOnly&&!(typeof FE!=='undefined'&&FE.on)&&!facPhN(i)}
 function facR(z){return z>=18?7:z>=17?6:z>=16?5:z>=14?4:3.2}
 const facSz=(z,big)=>Math.round((z>=18?22:z>=17?18:z>=16?15:z>=15?13:z>=13?11:9)+(big?6:0));
 /* 실제 그릴 크기 = 줌별 기본 × ⚙️ 시설물 아이콘 배율 × 종류별 배율(목록의 −/＋) */
@@ -14591,7 +14592,7 @@ async function feAct(e,btn){const E=btn.dataset.e,T=btn.dataset.t;if(btn.dataset
  if(btn.closest('.femk')){if(btn.dataset.t&&CAD.cmd)cadEnd();if(MK.bar&&MK.bar.onclick)MK.bar.onclick(e);return}
  if(btn.dataset.o){if(FE.obj==='blk'&&btn.dataset.o!=='blk'&&BE.draft.size&&!confirm(`반영하지 않은 ${beWho()} 경계 수정 ${BE.draft.size}개가 있습니다. 버리고 넘어갈까요?`))return;if(btn.dataset.o!=='blk'){BE.draft.clear();BE.undo=[];BE.sel=-1;BE.v=null}
   if(FE.obj==='mk'&&btn.dataset.o!=='mk')mkFeOff();
-  FE.obj=btn.dataset.o;FE.sel=-1;FE.last=null;PE.sel=-1;PE.v=null;PE.draw=[];feShow(null);if(FE.obj==='mk'&&!MK.on)mkFeOn();feUi();facDraw();peMarks();peDraw();beDraw();return}
+  FE.obj=btn.dataset.o;FE.sel=-1;FE.last=null;try{CAD.hist=''}catch(_){}/* 다른 탭 명령 안내(예: 새 관로)가 남지 않게 */PE.sel=-1;PE.v=null;PE.draw=[];feShow(null);if(FE.obj==='mk'&&!MK.on)mkFeOn();feUi();facDraw();peMarks();peDraw();beDraw();return}
  if(FE.obj==='pipe'&&(btn.dataset.pe||btn.dataset.pt))return peAct(btn);
  if(FE.obj==='blk'&&btn.dataset.be)return beAct(btn);
  if(T){FE.tool=T;FE.sel=-1;feUi();facDraw();return}
@@ -14643,7 +14644,8 @@ function feInit(){if(!map)return;if(!map.getPane('fePane')){const p=map.createPa
   const cp=map.mouseEventToContainerPoint(e);if(cadClick(cp,e))return;if(FE.obj==='mk')return;
   if(FE.obj==='pipe'){if((e.shiftKey||(typeof SEL!=='undefined'&&SEL.tap))&&PE.tool==='sel'&&typeof selTapCp==='function'&&selTapCp(cp))return;peClick(cp);return}
   if(FE.obj==='blk'){beClick(cp);return}
-  if(FE.tool==='add'){if(FE.cross){feMsg('십자선 켜짐: 지도를 움직여 맞춘 뒤 📍 여기에 놓기를 누르세요.');return}feAdd(feSnapAt(cp)).catch(er=>feMsg('<span class="c-rd">추가 실패: '+esc(er.message||er)+'</span>'));return}
+  /* 2026-12-15 '시설물 설치가 안됨'(캡처: 십자선 켜짐): 십자선이 켜져 있으면 지도를 눌러도 안 놓였음 → 마우스(PC)로 누르면 누른 자리에 놓음, 손가락은 예전처럼 📍 여기에 놓기 */
+  if(FE.tool==='add'){if(FE.cross&&!(e.pointerType==='mouse'||!e.pointerType&&CAD_PC())){feMsg('십자선 켜짐: 지도를 움직여 맞춘 뒤 📍 여기에 놓기를 누르세요.');return}feAdd(feSnapAt(cp)).catch(er=>feMsg('<span class="c-rd">추가 실패: '+esc(er.message||er)+'</span>'));return}
   const i=facHitAt(cp);if(e.shiftKey&&FE.tool==='sel'){if(i>=0)cadFsToggle(i,e.ctrlKey||e.altKey||e.metaKey);return}FE.sel=i;feUi();facDraw()},true);
  /* 고른 시설 끌어 옮기기 (마우스·손가락 공통) */
  C.addEventListener('pointerdown',e=>{if(PANH.on)return;if(FE.on&&CAD.cmd)return;if(FE.on&&FE.obj==='pipe'){if(skip(e.target)||e.button>0)return;if(peDown(e,map.mouseEventToContainerPoint(e)))e.stopPropagation();return}
