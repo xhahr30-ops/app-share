@@ -8417,9 +8417,10 @@ const pv=(P,k,r)=>{if(k&&P[k]!=null&&P[k]!=='')return P[k];for(const a of PALIAS
 let PSEL=null;const PA_C=new WeakMap();
 function pSel(){if(!PSEL){PSEL={m:$('pMat').value,y:$('pYmd').value,d:$('pDia').value,u:$('pUse').value,i:$('pId').value};queueMicrotask(()=>{PSEL=null})}return PSEL}
 function attrOf(f){const P=f.properties,ct=PIPE.ct||(PIPE.ct=codeTable()),S=pSel(),m=pv(P,S.m,'mat'),yr=pv(P,S.y,'ymd'),dr=pv(P,S.d,'dia'),ur=pv(P,S.u,'use'),id=pv(P,S.i,'id')??'',ly=P['_레이어']||'';
- const c=PA_C.get(f);if(c&&c.ct===ct&&c.m===m&&c.yr===yr&&c.dr===dr&&c.ur===ur&&c.P===P)return{...c.a,id,layer:ly,rk:f._rk};
- const y=parseYear(yr),a={dia:parseDia(dr),mat:m!=null?normMat(m,ct):'미상',matRaw:m??'',year:y,age:ageOf(y),use:ur!=null?normUse(ur,ct):'미상',id,layer:ly,rk:f._rk};
- PA_C.set(f,{ct,m,yr,dr,ur,P,a});return{...a}}
+ const c=PA_C.get(f);if(c&&c.ct===ct&&c.m===m&&c.yr===yr&&c.dr===dr&&c.ur===ur&&c.P===P&&c.ly===ly)return{...c.a,id,layer:ly,rk:f._rk};
+ /* 레이어가 SAA010(공업관로)이면 용도도 공업관 — 최근 관로(p2Attr)와 같은 규칙. 2026-12-15 사용자 'MA로 신규관로·상수관로를 공업관으로 변경' */
+ const y=parseYear(yr),a={dia:parseDia(dr),mat:m!=null?normMat(m,ct):'미상',matRaw:m??'',year:y,age:ageOf(y),use:/SAA010/i.test(ly)?'공업관':ur!=null?normUse(ur,ct):'미상',id,layer:ly,rk:f._rk};
+ PA_C.set(f,{ct,m,yr,dr,ur,P,ly,a});return{...a}}
 function buildPipeIndex(){const fs=PIPE.feats;let sx=0,sy=0,n=0;
  fs.forEach(f=>lineParts(f.geometry).forEach(p=>p.forEach(c=>{sx+=c[0];sy+=c[1];n++})));LX0=sx/n;LY0=sy/n;LCOS=Math.cos(LY0*Math.PI/180);
  const segs=[],grid=new Map(),C=100;let tot=0;
@@ -16138,7 +16139,7 @@ function cadBtn(q){const b=FE.bar&&FE.bar.querySelector(q);if(b&&!b.disabled){b.
 function cadSay(t){CAD.hist=t;try{feMsg(t)}catch(_){}cadUi()}
 function cadObjNm(o){return o==='pipe'?'관로':o==='fac'?'시설물':'소블록'}
 function cadClr(){if(CAD.dl&&map){map.removeLayer(CAD.dl);CAD.dl=null}}
-function cadEnd(){CAD.p2src=null;CAD.cmd=null;CAD.st='';CAD.base=null;CAD.p1=null;CAD.fi=-1;CAD.fac=null;cadRub();cadUi()}
+function cadEnd(){CAD.p2src=null;cadP2HlClr();CAD.cmd=null;CAD.st='';CAD.base=null;CAD.p1=null;CAD.fi=-1;CAD.fac=null;cadRub();cadUi()}
 async function cadCancel(){const cur=cadCur();CAD.buf='';if(cur==='line'){PE.draw=[];cadBtn('[data-pt="sel"]')}else if(cur==='br')cadBtn('[data-pt="sel"]');cadEnd();if(cur)cadSay('✕ '+CAD_NM[cur]+' 취소')}
 async function cadFinish(){const cur=cadCur();if(cur==='line'){if(PE.draw.length>=2){await peNewDone();cadEnd();return}PE.draw=[];cadBtn('[data-pt="sel"]');cadEnd();return}
  if(cur==='br'){cadBtn('[data-pt="sel"]');cadEnd();return}cadEnd()}
@@ -16322,6 +16323,10 @@ function cadMaFacKeys(P,I){const has=k=>P[k]!=null,pk=re=>Object.keys(P).find(k=
 const cadLyr=P=>String((P||{})._레이어||(P||{})['레이어']||'').trim();
 function cadMkGrpNm(g){try{const G=mkG(g);return G?(G.n||G.name||G.nm||'이름 없는 묶음'):'기본'}catch(_){return '기본'}}
 /* MA 원본 속성: 상수관로 또는 최근 관로(②-1b·🏭 공업관로 노랑) — 2026-12-15 '공업관은 선택이 안됨' */
+/* 원본으로 고른 최근 관로 표시 (2026-12-15 '공업용 선택 안됨': 골라도 표시가 없어 안 골라진 것처럼 보였음) */
+function cadP2HlClr(){if(CAD.p2hl&&typeof map!=='undefined'&&map){map.removeLayer(CAD.p2hl)}CAD.p2hl=null}
+function cadP2Hl(i){cadP2HlClr();const f=P2.feats[i];if(!f||!map)return;const ls=lineParts(f.geometry).map(p=>p.map(c=>[c[1],c[0]]));
+ CAD.p2hl=L.layerGroup([L.polyline(ls,{color:'#06b6d4',weight:14,opacity:.45,interactive:false}),L.polyline(ls,{color:'#0e7490',weight:3,dashArray:'8 6',interactive:false})]).addTo(map)}
 function cadMaS(){if(CAD.p2src!=null){const f=P2.feats[CAD.p2src];return f?{_레이어:p2Attr(f).layer||''}:{}}const f=PIPE.feats[CAD.fi];return f&&f.properties||{}}
 function cadMaSrcTxt(){const o=FE.obj;
  if(o==='pipe'){if(CAD.p2src!=null)return (cadLyr(cadMaS())||'(레이어 이름 없음)')+' (최근 관로)';const f=PIPE.feats[CAD.fi];return f?(cadLyr(f.properties)||'(레이어 이름 없음)'):''}
@@ -16340,7 +16345,7 @@ async function cadMaPick(cp){const o=FE.obj,st=CAD.st;
  if(o==='fac'){cadSay('시설물은 종류가 곧 레이어라 MA(레이어 맞추기)를 쓰지 않습니다. 관로(2)·그리기(4)에서 쓰세요.');return}
  if(o==='pipe'){const fi=peHit(cp,true);
   if(fi<0){const i=typeof p2HitAt==='function'?p2HitAt(map.containerPointToLatLng(cp)):-1;
-   if(i>=0&&st==='src'){if(!cadLyr({_레이어:p2Attr(P2.feats[i]).layer})){cadSay('누른 최근 관로에 레이어 이름이 없습니다.');return}CAD.p2src=i;CAD.fi=-1;PE.sel=-1;PE.v=null;feUi();peDraw();if(CAD.many)return cadMaMany();CAD.st='to';cadSay(cadPrompt());return}
+   if(i>=0&&st==='src'){if(!cadLyr({_레이어:p2Attr(P2.feats[i]).layer})){cadSay('누른 최근 관로에 레이어 이름이 없습니다.');return}CAD.p2src=i;CAD.fi=-1;PE.sel=-1;PE.v=null;feUi();peDraw();cadP2Hl(i);if(CAD.many)return cadMaMany();CAD.st='to';cadSay('✔ 원본으로 최근 관로를 골랐습니다 (하늘색 표시) · '+cadPrompt());return}
    if(i>=0&&st==='to'){if(i===CAD.p2src){cadSay('원본 관로입니다. 레이어를 바꿀 다른 관로를 누르세요.');return}return cadMaP2(i)}cadSay(cadP2Why(cp)||'누른 자리 가까이 관로가 없습니다.');return}
   if(st==='src'){CAD.p2src=null;CAD.fi=fi;PE.sel=fi;PE.v=null;feUi();peDraw();if(CAD.many)return cadMaMany();CAD.st='to';cadSay(cadPrompt());return}
   if(fi===CAD.fi){cadSay('원본 관로입니다. 레이어를 바꿀 다른 관로를 누르세요.');return}
