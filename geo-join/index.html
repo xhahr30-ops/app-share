@@ -16235,7 +16235,7 @@ function cadClick(cp,e){if(!FE.on)return false;const cur=cadCur();if(!cur||cur==
 async function cadPick(cur,cp){const o=FE.obj,st=CAD.st;if(cur==='lol'||cur==='lof')return cadLoPick(cur,cp);if(cur==='match')return cadMaPick(cp);if(o==='mk'&&cur!=='dist')return cadMkPick(cur,cp);
  const pickPipe=()=>{const fi=peHit(cp,true);if(fi<0)cadSay(cadP2Why(cp)||'누른 자리 가까이 관로가 없습니다.');return fi};
  const pickFac=()=>{const i=facHitAt(cp);if(i<0){cadSay('누른 자리에 시설이 없습니다.');return null}return FAC.pt[i]};
- if(cur==='abandon'){const fi=pickPipe();if(fi<0)return;PE.sel=fi;PE.v=null;await pedToggleDel(fi);cadEnd();cadSay(PIPE.feats[fi]&&PIPE.feats[fi].properties._폐관?'🚫 폐관 표시했습니다 (다시 AB = 되살리기)':'♻ 되살렸습니다');return}
+ if(cur==='abandon'){const fi=peHit(cp,true);if(fi<0){const i=typeof p2HitAt==='function'?p2HitAt(map.containerPointToLatLng(cp)):-1;if(i>=0){await p2AbOne(i);cadEnd();return}cadSay('누른 자리 가까이 관로가 없습니다.');return}PE.sel=fi;PE.v=null;await pedToggleDel(fi);cadEnd();cadSay(PIPE.feats[fi]&&PIPE.feats[fi].properties._폐관?'🚫 폐관 표시했습니다 (다시 AB = 되살리기)':'♻ 되살렸습니다');return}
  if(cur==='erase'){if(o==='pipe'){const fi=pickPipe();if(fi<0)return;await cadPedDel([fi]);CAD.st='pick';cadSay((CAD.hist||'')+' · 다음 관로 또는 Enter 끝');return}const f=pickFac();if(!f)return;await cadEraseFac(FAC.pt.indexOf(f));cadEnd();return}
  if(cur==='move'||cur==='copy'){
   if(CAD.many){if(st==='base'){CAD.base=cadPt(cp);CAD.st='to';cadSay(cadPrompt());return}return cadMoveTo(cadOrthoS(cadPt(cp),CAD.base))}
@@ -24482,7 +24482,7 @@ function selCardShow(){if(!map)return;const d=selCardEl();if(!SEL.open){d.hidden
   ${SEL.drawing&&SEL.drawMode==='poly'?`<div class="selr seldw"><span>⬠ 다각형 그리는 중 · 꼭짓점 <b>${SEL.drawN||0}</b>개 — ${(SEL.drawN||0)>=3?'<b>✓ 완성</b>을 눌러야 관로가 골라집니다':'꼭짓점을 3개 이상 찍으세요'}</span><button type="button" data-s="dwOk" class="ok"${(SEL.drawN||0)>=3?'':' disabled'}>✓ 완성</button><button type="button" data-s="dwBack"${SEL.drawN?'':' disabled'}>↶ 점 빼기</button><button type="button" data-s="dwX">✕ 취소</button></div>`:''}
   ${SEL.drawing?'':pc?'<p class="selhint"><b>Shift+클릭</b> 더하기·빼기 · <b>Shift+끌기</b> 네모로 더하기 · <b>Ctrl+Shift+끌기</b> 네모로 빼기</p>':'<p class="selhint">☝ 눌러 고르기를 켜면 관로를 누를 때마다 ➕/➖ 됩니다. 정보창을 보려면 끄세요.</p>'}`;
   if(S.n){h+=`<div class="selsum">${S.p2?`<span class="selt">🟣 최근 관로 <b>${n(S.p2)}</b> · ${selKm(S.p2L)}</span>`:''}${top(S.use,'',3)}${top(S.dia,'mm',4)}</div>
-   <div class="selr sela"><button type="button" data-s="edit">✏ 속성 한꺼번에</button><button type="button" data-s="rp">✅ 교체 완료</button><button type="button" data-s="ax">⬚ 개략공사비·SHP</button><button type="button" data-s="xl">📊 엑셀</button><button type="button" data-s="mg" title="고른 관로를 스마트 물길해석 모델로 보냅니다(모델에 없는 관로는 새로 넣음)">🌊 물길해석으로</button>${S.p2?`<button type="button" data-s="p2mv" title="고른 🟣 최근 관로를 ②-1 상수관로 레이어로 옮깁니다(🛠 편집 '현장 추가' 기록 · 직원 공유 · 되돌리기 가능)">➡ 최근 관로 ${n(S.p2)}개 → 상수관로로</button>`:''}<button type="button" data-s="fit">🔍 모두 보기</button><button type="button" data-s="undo"${SEL.hist.length?'':' disabled'}>↶ 선택 되돌리기</button><button type="button" data-s="clr" class="selx">🗑 선택 지우기</button></div>
+   <div class="selr sela"><button type="button" data-s="edit">✏ 속성 한꺼번에</button><button type="button" data-s="rp">✅ 교체 완료</button><button type="button" data-s="ax">⬚ 개략공사비·SHP</button><button type="button" data-s="xl">📊 엑셀</button><button type="button" data-s="mg" title="고른 관로를 스마트 물길해석 모델로 보냅니다(모델에 없는 관로는 새로 넣음)">🌊 물길해석으로</button>${S.p2?`<button type="button" data-s="p2mv" title="고른 🟣 최근 관로를 ②-1 상수관로 레이어로 옮깁니다(🛠 편집 '현장 추가' 기록 · 직원 공유 · 되돌리기 가능)">➡ 최근 관로 ${n(S.p2)}개 → 상수관로로</button>`:''}<button type="button" data-s="ab" title="고른 관로를 폐관 표시(빨간 점선). 최근 관로는 상수관로 쪽에 폐관 기록으로 넣고, 기존 관로와 같은 자리면 그 기존 관로를 폐관 표시 · 되돌리기 = 🛠 편집 Ctrl+Z">🚫 폐관 표시</button><button type="button" data-s="fit">🔍 모두 보기</button><button type="button" data-s="undo"${SEL.hist.length?'':' disabled'}>↶ 선택 되돌리기</button><button type="button" data-s="clr" class="selx">🗑 선택 지우기</button></div>
    ${S.p2?`<p class="selhint">🟣 최근 관로 ${n(S.p2)}개는 🌊 물길해석·➡ 상수관로로·🔍 모두 보기만 됩니다(✏ 속성·✅ 교체·⬚ 개략공사비·📊 엑셀은 기존 관로 ${n(S.n-S.p2)}개만).</p>`:''}
    <div id="selEd" hidden></div>`}
   else if(!SEL.drawing)h+=`<div class="selr sela"><button type="button" disabled title="관로를 먼저 고르세요">✏ 속성 한꺼번에</button><button type="button" disabled title="관로를 먼저 고르세요">✅ 교체 완료</button><button type="button" disabled title="관로를 먼저 고르세요">⬚ 개략공사비·SHP</button><button type="button" disabled title="관로를 먼저 고르세요">📊 엑셀</button>${SEL.hist.length?'<button type="button" data-s="undo">↶ 선택 되돌리기</button>':''}</div><p class="selhint">위 단추로 관로를 고르면 내보내기(📊 엑셀: 관로·수용가·시설물·삽도 / ⬚ SHP)가 켜집니다.</p>`}
@@ -24673,7 +24673,7 @@ function selCmd(k){if(!map)return;
   case 'clr':{const tn=SEL.fi.size+SEL.p2.size;if(tn&&(tn<20||confirm(`고른 관로 ${tn.toLocaleString()}개 선택을 지울까요?`))){selPush();SEL.fi.clear();SEL.p2.clear();SEL.rg=[];selDraw(true)}break}
   case 'fit':{const Q=selP2Live(),fs=selFeats().map(o=>o.f).concat(Q?[...SEL.p2].map(i=>Q.feats[i]).filter(Boolean):[]);if(fs.length)rpFit(fs);break}
   case 'edit':selEdShow();return;case 'edGo':selEdGo();return;case 'edX':{const e=$('selEd');if(e)e.hidden=true;return}
-  case 'rp':selRpShow();return;case 'rpGo':selRpGo();return;case 'rpDel':selRpDel();return;case 'rpWin':selRp();break;case 'ax':selAx();break;case 'xl':selXl();break;case 'p2mv':selP2Mv();return;case 'mg':{const fis=selFeats().map(o=>o.fi),p2=[...SEL.p2];if(!fis.length&&!p2.length){try{phToast('먼저 관로를 고르세요.',{ms:1800})}catch(_){}return}mgOpen({fis,p2});return}}
+  case 'rp':selRpShow();return;case 'rpGo':selRpGo();return;case 'rpDel':selRpDel();return;case 'rpWin':selRp();break;case 'ax':selAx();break;case 'xl':selXl();break;case 'p2mv':selP2Mv();return;case 'ab':selAbandon();return;case 'mg':{const fis=selFeats().map(o=>o.fi),p2=[...SEL.p2];if(!fis.length&&!p2.length){try{phToast('먼저 관로를 고르세요.',{ms:1800})}catch(_){}return}mgOpen({fis,p2});return}}
  selCardShow();selChip()}
 function selIsOn(v){return v==='tap'?SEL.tap:v==='add'||v==='sub'?SEL.mode===v:v==='card'?SEL.open:false}
 /* ☑ 칩 (위쪽 칩 줄·전체화면) */
@@ -24978,7 +24978,7 @@ function p2Pop(i){const f=P2.feats[i];if(!f)return '';const a=p2Attr(f),P=f.prop
  const st=D?(D.nw.has(i)?`<div style="font-size:11.5px;color:#dc2626;font-weight:700">🆕 기존 관로(②-1)에 없는 자리 (${D.tol}m 기준)</div>`:'<div style="font-size:11.5px;color:#15803d">기존 관로와 같은 자리</div>'):'<div style="font-size:11px;color:#64748b">🔍 기존관과 비교 전</div>';
  const rows=[['자료',P2.v?P2.v.name:''],['레이어',a.layer||'-'],['관리번호',a.id||'-'],['관경',a.dia!=null?a.dia+'mm':'-'],['재질',a.mat],['용도',a.use],['설치연도',a.year??'-'],['연장',(a.len!=null?a.len:Math.round(p2Len(f)*10)/10)+'m'],['소블록',bk||'-']];
  return `<b>${a.use==='공업관'?'🏭 공업관로 (별도 관리)':'🟣 상수관로 (별도 관리)'}</b>${st}<table style="font-size:12px;margin-top:4px">${rows.map(([k,v])=>`<tr><td style="color:#64748b;padding-right:8px">${k}</td><td>${esc(v)}</td></tr>`).join('')}</table>`+
-  `<div style="margin-top:4px"><button type="button" class="btn ol" style="font-size:11.5px;padding:2px 8px" onclick="p2MgOne(${i})" title="${D&&!D.nw.has(i)?'기존 관로와 같은 자리 → 그 기존 관로를 보냄':'이 관을 스마트 물길해석 모델에 넣으러 보냄'}">🌊 물길해석으로</button><button type="button" class="btn ol" style="font-size:11.5px;padding:2px 8px;margin-left:4px" onclick="p2MvOne(${i})" title="이 관을 ②-1 상수관로 레이어로 옮깁니다(현장 추가 기록 · 직원 공유 · 되돌리기 가능)">➡ 상수관로로 옮기기</button></div>`+
+  `<div style="margin-top:4px"><button type="button" class="btn ol" style="font-size:11.5px;padding:2px 8px" onclick="p2MgOne(${i})" title="${D&&!D.nw.has(i)?'기존 관로와 같은 자리 → 그 기존 관로를 보냄':'이 관을 스마트 물길해석 모델에 넣으러 보냄'}">🌊 물길해석으로</button><button type="button" class="btn ol" style="font-size:11.5px;padding:2px 8px;margin-left:4px" onclick="p2MvOne(${i})" title="이 관을 ②-1 상수관로 레이어로 옮깁니다(현장 추가 기록 · 직원 공유 · 되돌리기 가능)">➡ 상수관로로 옮기기</button><button type="button" class="btn ol" style="font-size:11.5px;padding:2px 8px;margin-left:4px;color:#dc2626" onclick="p2AbOne(${i})" title="땅에 남은 안 쓰는 관 → 빨간 점선 폐관 표시 (상수관로 쪽에 폐관 기록 · 직원 공유 · 되돌리기 가능)">🚫 폐관 표시</button></div>`+
   `<details style="margin-top:4px;font-size:11px"><summary>원본 속성</summary>${Object.entries(P).map(([k,v])=>`${esc(k)}: ${esc(v)}`).join('<br>')}</details>`}
 /* 기존 관로 정보창: 별도 관리 관로에 없는 관이면 맨 위에 한 줄 */
 {const o=pipePopFull;pipePopFull=function(f,ll){const h=o.apply(this,arguments);try{if(P2.diff&&P2.diff.oldSet.has(f))return `<div style="font-size:11.5px;color:#111827;font-weight:700;background:#f1f5f9;border-radius:6px;padding:2px 6px;margin-bottom:3px">❌ 별도 관리 관로(${esc(P2.v?P2.v.name:'')})에는 없는 관</div>`+h}catch(_){}return h}}
@@ -25105,15 +25105,36 @@ function p2MvProps(f){const a=p2Attr(f),src=(PIPE.raw||[]).find(x=>x&&x.properti
  if(a.dia!=null)P[pedKey(S,'dia')]=a.dia;if(a.mat&&a.mat!=='미상')P[pedKey(S,'mat')]=a.mat;if(a.use&&a.use!=='미상')P[pedKey(S,'use')]=a.use;if(a.year!=null)P[pedKey(S,'ymd')]=String(a.year);
  let bk=a.blk;if(!bk)try{const m=midXY(f.geometry);if(m&&poly)bk=blkAt(m[0],m[1])||''}catch(_){}if(bk)P['소블록명']=bk;
  P['연장']=Math.round((a.len!=null?a.len:p2Len(f))*100)/100;return P}
-async function p2MvDo(list,label){if(!PIPE.raw||!PIPE.raw.length){alert('②-1 상수관로(기존 관로)를 먼저 넣어 주세요.');return 0}
+async function p2MvDo(list,label,o){if(!PIPE.raw||!PIPE.raw.length){alert('②-1 상수관로(기존 관로)를 먼저 넣어 주세요.');return 0}
  await pedLoad();const mv=p2MvSet(),t=Date.now(),by=pedBy(),b=pedId(),recs=[];
  list.forEach((i,k)=>{const f=P2.feats[i];if(!f||!f.geometry)return;const sg=p2MvSig(f);if(mv.has(sg))return;mv.add(sg);
-  recs.push({id:b+'m'+k.toString(36),t,by,lb:label,add:p2MvProps(f),g:{type:f.geometry.type,coordinates:p2Rd(f.geometry.coordinates)},p:{},op:{},p2:sg})});
+  recs.push({id:b+'m'+k.toString(36),t,by,lb:label,add:p2MvProps(f),g:{type:f.geometry.type,coordinates:p2Rd(f.geometry.coordinates)},p:{},op:{},p2:sg,...(o&&o.del?{del:t}:{})})});
  P2MV.last=recs;if(!recs.length)return 0;PED.recs.push(...recs);
  if(recs.length<=20)recs.forEach(r=>pedRefresh(r));else pedReapply();
  PED.undo.push(recs.map(r=>({id:r.id,b:null})));
  try{chgPedMine(recs,label)}catch(_){}await pedSave();P2MV.set=null;try{peMarks();peDraw()}catch(_){}p2Draw(true);p2Ui();return recs.length}
 /* 정보창 단추: 이 관 하나 */
+/* 🚫 폐관 표시 (2026-12-15 사용자 '선택후 폐관표기 기능 가능하게 해', 최근 관로 정보창 캡처)
+ 최근 관로(P2)는 따로 고칠 수 없어 상수관로 쪽 '현장 추가' 기록에 del(폐관)을 붙여 넣음(p2MvDo o.del → 빨간 점선, 최근 관로 선에서 빠짐, 직원 공유).
+ 기존 상수관로와 같은 자리(비교 결과 🆕 아님)면 겹치지 않게 그 기존 관로(selP2Twin)를 폐관 표시. 되돌리기 = 🛠 편집 ↶/Ctrl+Z */
+function p2AbSplit(list){const D=P2.diff,MV=p2MvSet(),mv=[],tw=new Set();let done=0;
+ list.forEach(i=>{const f=P2.feats[i];if(!f)return;if(MV.has(p2MvSig(f))){done++;return}if(D&&!D.nw.has(i)){const fi=selP2Twin(f,P2);if(fi>=0){tw.add(fi);return}}mv.push(i)});return{mv,tw:[...tw],done}}
+async function pedAbandonMany(fis,label){fis=fis.filter(fi=>{const f=PIPE.feats[fi];return f&&f.properties&&!f.properties._빈&&!f.properties._폐관});if(!fis.length)return 0;
+ const e=[],rs=[];for(const fi of fis){const r=cadRec(fi,e);if(!r)continue;r.del=Date.now();rs.push(r)}return cadCommitMany(e,rs,label)}
+async function p2AbOne(i){i=+i;const f=P2.feats[i];if(!f)return;try{map.closePopup()}catch(_){}
+ if(!PIPE.raw||!PIPE.raw.length){alert('②-1 상수관로(기존 관로)를 먼저 넣어 주세요.');return}
+ const a=p2Attr(f),S=p2AbSplit([i]),nm=`${a.dia!=null?a.dia+'mm ':''}${a.mat&&a.mat!=='미상'?a.mat+' ':''}${Math.round(p2Len(f))}m`;
+ if(S.done){p2MvToast('이미 상수관로 쪽으로 옮긴 관입니다. 🛠 편집에서 그 관로를 골라 폐관 표시(AB)하세요.');return}
+ if(S.tw.length){if(!confirm(`이 관(${nm})은 기존 상수관로와 같은 자리에 있습니다.\n그 기존 상수관로를 폐관 표시(빨간 점선)할까요?`))return;const n=await pedAbandonMany(S.tw,'폐관 표시 (최근 관로와 같은 자리 기존 관로)');p2MvToast(n?'🚫 같은 자리 기존 상수관로를 폐관 표시했습니다. (되돌리기: 🛠 편집 Ctrl+Z)':'이미 폐관 표시된 관입니다.');return}
+ if(!confirm(`이 관(${nm})을 폐관 표시할까요?\n· 상수관로 쪽에 빨간 점선 폐관 관로로 넣고 최근 관로 선에서는 뺍니다\n· 직원 공유·되돌리기(🛠 편집 Ctrl+Z) 가능`))return;
+ const n=await p2MvDo([i],'최근 관로 폐관 표시',{del:1});if(n)p2MvToast('🚫 폐관 표시했습니다 (빨간 점선). 되돌리기: 🛠 편집 Ctrl+Z');try{if(typeof FE!=='undefined'&&FE.on){feUi();peDraw()}}catch(_){}}
+window.p2AbOne=p2AbOne;
+async function selAbandon(){try{selOk()}catch(_){}const fis=[...SEL.fi].filter(fi=>{const f=PIPE.feats[fi];return f&&f.properties&&!f.properties._빈&&!f.properties._폐관});
+ const L=SEL.p2&&SEL.p2.size?[...SEL.p2]:[];if(L.length)try{await p2MgReady()}catch(_){}const S=p2AbSplit(L),all=[...new Set([...fis,...S.tw])];
+ if(!all.length&&!S.mv.length){alert('폐관 표시할 관로가 없습니다.'+(S.done?`\n· 이미 상수관로로 옮긴 최근 관로 ${S.done}개는 🛠 편집에서 폐관 표시(AB)하세요`:''));return}
+ if(!confirm(`고른 관로를 폐관 표시(빨간 점선)할까요?\n· 상수관로 ${all.length.toLocaleString()}개`+(S.tw.length?` (최근 관로와 같은 자리 기존 관로 ${S.tw.length}개 포함)`:'')+(S.mv.length?`\n· 최근 관로 ${S.mv.length.toLocaleString()}개 → 상수관로 쪽에 폐관 관로로 넣음`:'')+'\n\n되돌리기: 🛠 편집 Ctrl+Z'))return;
+ selPush();let n=0,m=0;if(all.length)n=await pedAbandonMany(all,`폐관 표시 (선택 ${all.length}개)`);if(S.mv.length)m=await p2MvDo(S.mv,`최근 관로 폐관 표시 (선택 ${S.mv.length}개)`,{del:1});
+ L.forEach(i=>SEL.p2.delete(i));try{selChanged()}catch(_){}p2MvToast(`🚫 폐관 표시 ${n+m}개${m?` (최근 관로 ${m}개 포함)`:''} · 되돌리기: 🛠 편집 Ctrl+Z`)}
 async function p2MvOne(i){i=+i;const f=P2.feats[i];if(!f)return;try{map.closePopup()}catch(_){}
  if(p2MvSet().has(p2MvSig(f))){p2MvToast('이미 상수관로로 옮긴 관입니다.');return}
  const D=P2.diff,a=p2Attr(f);
