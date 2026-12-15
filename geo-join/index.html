@@ -4576,7 +4576,7 @@ async function loShot(it,ctx,dpm){const m=G('map'),mc=m.getContainer(),v=loView(
 /* 📐 관로 선 굵기(조판 설정, 조판 전체): plm ''=지도 화면대로 · 'mm'=종이에서 plw mm로 모든 관경 같게 · 'x'=관경 굵기×plw. 찍는 동안만 바꾸고 되돌림(지도 화면·이 기기 설정은 안 바뀜) */
 const loPlKey=()=>{const d=LO.doc||{},w=d.plm&&+d.plw>0?d.plm+':'+(+d.plw):'',c=d.pcm==='one'&&d.pcc?'c'+d.pcc:'';return w+(c?'|'+c:'')};
 function loPlApply(pxmm){const d=LO.doc||{},k=loPlKey();if(!k)return null;const P=G('PIPE'),ps=G('pipeStyle');if(!P||!ps)return null;
- const w=+d.plw,o=window.PIPE_WX;window.PIPE_WX=Object.assign(d.plm==='mm'&&w>0?{fix:Math.max(.05,w*pxmm)}:d.plm==='x'&&w>0?{mul:w}:{},d.pcm==='one'&&d.pcc?{col:d.pcc}:{});const re=()=>[P.layer,P.layerS].forEach(l=>{if(l&&l.setStyle)l.setStyle(ps)});re();
+ const w=+d.plw,o=window.PIPE_WX;window.PIPE_WX=Object.assign(d.plm==='mm'&&w>0?{fix:Math.max(.05,w*pxmm)}:d.plm==='x'&&w>0?{mul:w}:{},d.pcm==='one'&&d.pcc?{col:d.pcc}:{});const re=()=>{[P.layer,P.layerS].forEach(l=>{if(l&&l.setStyle)l.setStyle(ps)});try{const P2=G('P2');if(P2&&P2.on)F('p2Draw',true)}catch(_){}};re();
  return()=>{if(o)window.PIPE_WX=o;else delete window.PIPE_WX;re()}}
 const loStale=(it,ctx,dpm)=>{const S=(ctx.shots||LO.shot).get(loSK(it,ctx)),v=loView(it,ctx);return !S||(S.pl||'')!==loPlKey()||S.v.sc!==v.sc||S.v.w!==it.w||S.v.h!==it.h||Math.abs(S.v.c[0]-v.c[0])>1e-7||Math.abs(S.v.c[1]-v.c[1])>1e-7||(dpm&&S.dpm<dpm-.01)};
 const loSig=(it,ctx)=>JSON.stringify([loView(it,ctx),it.w,it.h,ctx.blk?ctx.blk.n:'']);
@@ -25261,6 +25261,9 @@ function p2Draw(force){if(typeof map==='undefined'||!map)return;if(!P2.ev){P2.ev
  P2.feats.forEach((f,i)=>{if(MV.size&&MV.has(p2MvSig(f)))return;if(p2IsInd(f)){if(P2.ind!==false&&zD&&inV(P2.bb[i]))ind.push(...ll(f));return}const isN=D&&P2.nw&&D.nw.has(i);if(!(isN?zD:zA))return;if(!inV(P2.bb[i]))return;(isN?nw:all).push(...ll(f))});
  if(D&&P2.old&&zD)D.old.forEach(o=>{if(inV(o.bb))old.push(...ll(o.f))});
  const wt=Math.max(2,Math.min(5,z-13)),put=(a,o)=>{if(a.length)L.polyline(a,Object.assign({renderer:cv,interactive:false,lineCap:'round'},o)).addTo(P2.L)};
+ /* 📐 조판 관로 색·굵기(2026-12-15 '조판 색상·굵기 적용 안 됨'): 최근 관로(자홍)도 상수관로처럼 PIPE_WX를 따름 */
+ const PX=window.PIPE_WX;if(PX&&(PX.col||PX.fix||PX.mul)){const W=b=>PX.fix||b*(PX.mul||1),o={opacity:1};if(PX.col)o.color=PX.col;
+  put(old,Object.assign({color:'#111827',weight:W(wt),opacity:.85,dashArray:'8 6',lineCap:'butt'},PX.col?{color:PX.col}:{}));put(all,Object.assign({color:'#d946ef',weight:W(wt)},o));put(nw,Object.assign({color:'#dc2626',weight:W(wt)},o));put(ind,Object.assign({color:'#facc15',weight:W(wt)},o));try{plblSoon()}catch(_){}return}
  put(old,{color:'#111827',weight:wt+2.5,opacity:.85,dashArray:'8 6',lineCap:'butt'});put(all,{color:'#d946ef',weight:wt,opacity:.9});put(nw,{color:'#dc2626',weight:wt+2.5,opacity:.9});
  /* 🏭 공업관로: 공업밸브와 같은 노랑(#facc15), 밝은 지도에서도 보이게 진한 황토 테두리 */
  put(ind,{color:'#a16207',weight:wt+4,opacity:.9});put(ind,{color:'#facc15',weight:wt+1.5,opacity:1});try{plblSoon()}catch(_){}}
