@@ -16576,6 +16576,16 @@ function cadXHit(o,cp){if(o==='pipe'){const fi=peHit(cp,true);if(fi<0){cadSay(ca
 function cadXWhat(o){return o==='pipe'?'관로':o==='fac'?'시설':'그림'}
 function cadLayer(){if(document.documentElement.classList.contains('gwOn')&&typeof window.gwDo==='function'&&window.gwDo('lay')){cadLoSay('🗂 레이어 창 보이기·숨기기 (다시 LA = 반대로)');return}
  cadLoSay('🗂 레이어 창은 PC 작업 화면(Alt+W)에 있습니다. 지금은 ⚙ 설정의 보기 칸에서 켜고 끕니다. (LOF·LOL·LON으로도 끌 수 있음)')}
+/* 2026-12-15 사용자 'Z 치고 마우스로 드래그하면 그 지점 확대': Z·ZW 첫 단계에서 지도를 끌면 지도 이동 대신 파란 네모 → 놓으면 그 범위로 확대 */
+function cadZDragInit(){if(CAD.zdi||!map)return;CAD.zdi=1;const mc=map.getContainer();
+ mc.addEventListener('pointerdown',e=>{if(!FE.on||e.button!==0||e.shiftKey)return;const cur=cadCur();if(!(cur==='zoom'||cur==='zwin')||CAD.st!=='p1')return;if(e.target.closest&&e.target.closest('.phed,.leaflet-control,.cadpill,.leaflet-popup'))return;
+  const r=mc.getBoundingClientRect(),p0=L.point(e.clientX-r.left,e.clientY-r.top),dr=map.dragging.enabled();let box=null,moved=false;if(dr)map.dragging.disable();
+  const pt=ev=>L.point(ev.clientX-r.left,ev.clientY-r.top),bd=p=>L.latLngBounds(map.containerPointToLatLng(p0),map.containerPointToLatLng(p));
+  const mv=ev=>{const p=pt(ev);if(!moved&&p.distanceTo(p0)<6)return;moved=true;if(!box)box=L.rectangle(bd(p),{pane:'fePane',interactive:false,color:'#2563eb',weight:1.5,dashArray:'5 4',fillOpacity:.08}).addTo(map);else box.setBounds(bd(p))};
+  const up=ev=>{document.removeEventListener('pointermove',mv,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',up,true);if(dr)map.dragging.enable();if(box)map.removeLayer(box);
+   if(!moved)return;/* 그냥 누르기 = 예전처럼 두 모서리 */const kill=k=>{k.stopPropagation();k.preventDefault()};mc.addEventListener('click',kill,true);setTimeout(()=>mc.removeEventListener('click',kill,true),350);
+   const p=pt(ev);if(p.distanceTo(p0)<10){cadSay('끈 범위가 너무 작습니다. 다시 끌어 주세요.');return}cadEnd();cadZSave();map.fitBounds(bd(p),{animate:false});cadSay('🔍 끈 범위로 확대했습니다 (줌 '+map.getZoom()+') · Z P = 이전 화면')};
+  document.addEventListener('pointermove',mv,true);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true)},true)}
 function cadZSave(){try{CAD.zPrev={c:map.getCenter(),z:map.getZoom()}}catch(_){}}
 function cadZPrev(){const v=CAD.zPrev;if(!v){cadLoSay('이전 화면이 없습니다.');return}cadZSave();map.setView(v.c,v.z,{animate:false});cadLoSay('🔍 이전 화면으로 (다시 Z P = 되돌아감)')}
 function cadZext(){let a=90,b=-90,c=180,d=-180,n=0;const add=(x,y)=>{if(!isFinite(x)||!isFinite(y))return;if(y<a)a=y;if(y>b)b=y;if(x<c)c=x;if(x>d)d=x;n++};
@@ -16583,6 +16593,7 @@ function cadZext(){let a=90,b=-90,c=180,d=-180,n=0;const add=(x,y)=>{if(!isFinit
  if(!n&&typeof FAC!=='undefined')(FAC.pt||[]).forEach(f=>f&&f.c&&add(f.c[0],f.c[1]));
  if(!n){cadLoSay('전체 보기를 할 관로·시설이 없습니다.');return}cadZSave();map.fitBounds([[a,c],[b,d]],{animate:false,padding:[10,10]});cadLoSay(`🔍 전체 보기 (관로·시설 전체 범위, 줌 ${map.getZoom()})`)}
 async function cadXStart(id,o){CAD.cmd=id;CAD.tg=null;CAD.p1=null;CAD.p2=null;CAD.base=null;CAD.many=null;CAD.ap=[];
+ if(id==='zoom'||id==='zwin')cadZDragInit();
  if(id==='zoom'||id==='zwin'||id==='area'||id==='stretch'){CAD.st='p1';cadSay(cadPrompt());return}
  if(id==='mpol'){CAD.st='n';cadSay(cadPrompt());return}
  if(id==='chamfer'){CAD.st='d';PE.sel=-1;PE.v=null;feUi();peDraw();cadSay(cadPrompt());return}
@@ -16594,8 +16605,8 @@ async function cadXStart(id,o){CAD.cmd=id;CAD.tg=null;CAD.p1=null;CAD.p2=null;CA
  CAD.tg=tg;if(id==='explode')return cadXExplode(o,tg);CAD.st={mirror:'m1',scale:'b',cbase:'base'}[id];cadSay(cadPrompt())}
 function cadXPrompt(cur,st){const o=FE.obj,what=cadXWhat(o),n=(CAD.tg||[]).length,tg=n>1?`고른 ${n}개 · `:'',D=CAD.chaD||1;
  switch(cur){
-  case 'zoom':return '줌: <b>E</b> 전체 · <b>W</b> 창 확대 (또는 바로 두 모서리 누르기) · <b>P</b> 이전 화면 · 숫자 = 그 줌 (지금 '+map.getZoom()+') · Enter 끝';
-  case 'zwin':return st==='p1'?'확대할 창의 첫 모서리를 누르세요':'맞은편 모서리를 누르세요';
+  case 'zoom':return '줌: <b>E</b> 전체 · <b>W</b> 창 확대 (또는 바로 <b>마우스로 끌기</b>·두 모서리 누르기) · <b>P</b> 이전 화면 · 숫자 = 그 줌 (지금 '+map.getZoom()+') · Enter 끝';
+  case 'zwin':return st==='p1'?'확대할 범위를 마우스로 끌거나 첫 모서리를 누르세요':'맞은편 모서리를 누르세요';
   case 'area':return `면적: 점을 차례로 누르세요 (지금 ${(CAD.ap||[]).length}개) · Enter = 계산 · U 점 취소`;
   case 'mpol':return st==='n'?`변 수를 치세요 (지금 ${CAD.polN||6}) · Enter = 그대로`:st==='c'?`${CAD.polN||6}각형 가운데를 누르세요`:'꼭짓점 자리를 누르거나 반지름(m)을 치세요';
   case 'stretch':return st==='p1'?'늘릴 부분을 창으로 고릅니다: 첫 모서리를 누르세요 (창 안의 꼭짓점만 움직임)':st==='p2'?'맞은편 모서리를 누르세요':st==='base'?`창 안 점 ${CAD.stN||0}개 · 기준점을 누르세요`:'옮길 곳을 누르거나 거리(m)를 치세요';
@@ -16807,6 +16818,13 @@ function cadUi(){if(!map||!FE.bar)return;const C=map.getContainer();try{modeTag(
   const hw=i=>{if(!/[\uff01-\uff5e\u3000]/.test(i.value))return;const p=i.selectionStart,v=i.value,n=nmW(v);i.value=n;try{const q=Math.max(0,Math.min(n.length,p-(v.length-n.length)));i.setSelectionRange(q,q)}catch(_){}
    if(!NM.fwSaid){NM.fwSaid=1;nmSay('ℹ 넓은 글자(전각)로 입력되고 있어 보통 글자로 바꿨습니다. <b>Win+Space</b>(또는 Shift+Space)를 눌러 바꾸세요.')}};
   d.addEventListener('input',e=>{const i=e.target;if(i.classList&&i.classList.contains('cadin')&&!e.isComposing)hw(i)});
+  /* 2026-12-15 사용자 '명령어 치고 스페이스바 치면 띄어쓰기만 됨': 한글 입력기가 조합 중이면 keydown에서 Space를 못 잡고 칸에 빈칸이 들어감
+     → 칸 끝에 빈칸이 들어오면 실행. 편집 모드는 늘, 일반 모드는 칸 글자가 캐드 명령(L·LOF·Z…) 한 낱말일 때만(YD09 유수율처럼 띄어 쓰는 말은 그대로) */
+  const spRun=i=>{const v=i.value;if(!/[ \u3000]$/.test(v))return;const w=v.replace(/[ \u3000]+$/,'');if(!w||/[ \u3000]/.test(w.trim())&&!FE.on)return;
+   if(FE.on){i.value='';CAD.buf=cadJ2Q(w.trim());cadSubmit().catch(er=>cadSay('<span class="c-rd">실패: '+esc(er.message||er)+'</span>'));return}
+   const q=nmW(w).trim(),up=q.toUpperCase(),jq=cadJ2Q(w.trim()).toUpperCase();/* nmW(NFKC)는 ㅋ을 첫소리 자모로 바꿔 자판 변환이 안 됨 → 원래 글자로 */if(!(CAD_AL[up]||CAD_AL[jq]&&/^[A-Z0-9]{1,6}$/.test(jq)))return;i.value='';nmRun(CAD_AL[up]?q:jq).catch(er=>nmSay('<span class="c-rd">실패: '+esc(er.message||er)+'</span>'))};
+  d.addEventListener('input',e=>{const i=e.target;if(i.classList&&i.classList.contains('cadin')&&!e.isComposing)spRun(i)});
+  d.addEventListener('compositionend',e=>{const i=e.target;if(i.classList&&i.classList.contains('cadin'))setTimeout(()=>spRun(i),0)});
   d.addEventListener('compositionend',e=>{const i=e.target;if(i.classList&&i.classList.contains('cadin'))setTimeout(()=>hw(i),0)});
   d.addEventListener('click',e=>{const tr=!FE.on&&e.target.closest('.cadhelp tr');if(tr){nmHelpPick(tr,e.target.closest('kbd'));return}
    const b=e.target.closest('button');if(!b)return;const c=b.dataset.c,inp=d.querySelector('.cadin');
@@ -17063,7 +17081,7 @@ async function nmRun(raw){const s0=nmW(raw).trim();if(!s0)return;NM.last=s0;cons
   setTimeout(()=>{try{window.bpPopAct({dataset:{bpa:task.a,n:blk}})}catch(e){nmSay('<span class="c-rd">실패: '+esc(e.message||e)+'</span>');return}},task.a==='quick'?0:600);nmSay(`${task.n} · ${esc(blk)}`);return}
  if(task&&task.a!=='shot'&&task.a!=='shut'&&!t){nmSay(`어느 블록인지 같이 치세요. 예: <b>YD09 ${esc(task.n.replace(/^\S+\s/,''))}</b>`);return}
  /* 편집 명령 글자 (L·M·CO…) → 편집 켜고 실행 */
- const ca=CAD_AL[nmN(s0)]||CAD_AL[cadJ2Q(s0)];if(ca&&/^[A-Z0-9]{1,6}$/.test(cadJ2Q(s0))){if(ca==='re')return cadRe();if(ca==='lon')return cadLon();if(ca==='zext')return cadZext();if(ca==='zoom'){nmSay('🔍 줌: <b>ZE</b> 전체 보기 · <b>줌 15</b> · 확대 · 축소 (창 확대 ZW·Z W는 편집에서)');return}if(ca==='layer')return cadLayer();feSet(true);await cadStart(ca);return}
+ const jr=cadJ2Q(String(raw||'').trim()),ca=CAD_AL[nmN(s0)]||CAD_AL[cadJ2Q(s0)]||CAD_AL[jr];if(ca&&(/^[A-Z0-9]{1,6}$/.test(cadJ2Q(s0))||/^[A-Z0-9]{1,6}$/.test(jr))){if(ca==='re')return cadRe();if(ca==='lon')return cadLon();if(ca==='zext')return cadZext();if(ca==='zoom'){nmSay('🔍 줌: <b>ZE</b> 전체 보기 · <b>줌 15</b> · 확대 · 축소 (창 확대 ZW·Z W는 편집에서)');return}if(ca==='layer')return cadLayer();feSet(true);await cadStart(ca);return}
  /* 앱 기능 (비슷한 말 → 리본 단추 이름) */
  const sx=nmStrip(s0);for(const [re,k] of NM_SYN)if(re.test(sx)){const c=(window.gwCmds?window.gwCmds():[]).find(x=>x.k===k);nmDo(k,c?c.n:k);return}
  const f=nmFind(sx);if(f){nmDo(f.k,f.n+(f.tab?' ('+f.tab+' 탭)':''));return}
