@@ -11089,12 +11089,15 @@ setTimeout(()=>{elevRestore().catch(()=>{})},450);
    고객 이름·주소·연락처는 담지 않음(관리번호·소블록·좌표·부과량만). */
 const MGC={db:'mulgil-chg-box',ch:null,wait:0,o:null};
 const mgR7=v=>Math.round(v*1e7)/1e7;
+/* 2026-12-16 사용자 "물길주소에서 이관로 보냈는데 물길해석에서 반영이 안됨"(송수관): 포항 모델은 송수관(trans:PL00422)과 배수관(pipe:PL00422)이 같은 관리번호를 씀(166개)
+   → 관리번호만 보내면 물길해석이 엉뚱한 배수관과 짝을 지음. 용도(u)도 함께 보내 물길해석이 송수관·배수관·급수관을 가려 짝을 맞춤 */
+const mgUse=a=>a&&a.use&&a.use!=='미상'?{u:a.use}:{};
 function mgCoords(f){const c2=[];lineParts(f.geometry).forEach(p=>p.forEach(c=>{const x=mgR7(c[0]),y=mgR7(c[1]),l=c2[c2.length-1];if(l&&l[0]===x&&l[1]===y)return;c2.push([x,y])}));return c2}
 /* 고친 관로 목록: 기준자료(SHP) 값과 지금 값을 견줘 바뀐 것만 */
 function mgPipes(){const L=[],cnt={mod:0,del:0,geo:0,add:0,split:0,same:0,noid:0,orph:(PED.orph||[]).length};if(!PIPE.feats||!PIPE.feats.length)return{L,cnt};
  const byId=new Map(PED.recs.map(r=>[r.id,r]));
  for(const r of pedLive()){const fi=PED.fi.get(r.id);if(fi==null)continue;const f=PIPE.feats[fi];if(!f)continue;const a=attrOf(f),P=f.properties||{};
-  const o={r:r.id,ts:r.t||0,by:r.by||'',lb:r.lb||'',dia:a.dia||null,mat:a.mat&&a.mat!=='미상'?a.mat:'',mr:String(a.matRaw||''),yr:a.year||null};
+  const o={r:r.id,ts:r.t||0,by:r.by||'',lb:r.lb||'',dia:a.dia||null,mat:a.mat&&a.mat!=='미상'?a.mat:'',mr:String(a.matRaw||''),yr:a.year||null,...mgUse(PIPE.raw[fi]&&!r.add?attrOf(PIPE.raw[fi]):a)};
   if(P['교체완료'])o.rp=String(P['교체완료']);if(P['교체공사명'])o.wk=String(P['교체공사명']).slice(0,60);
   if(r.add){o.g=mgCoords(f);o.tmp=String(P._임시번호||'');o.k=String(a.id||'').trim();if(o.g.length<2)continue;
    if(r.from){const pr=byId.get(r.from),pfi=pr?PED.fi.get(pr.id):null;let pk='';if(pfi!=null){const raw=PIPE.raw[pfi];if(raw&&!pr.add)pk=String(attrOf(raw).id||'').trim();else{const pf=PIPE.feats[pfi];pk=pf?String((pf.properties||{})._임시번호||attrOf(pf).id||'').trim():''}}
@@ -11125,7 +11128,7 @@ const mgTs=t=>{const d=new Date(t),z=v=>String(v).padStart(2,'0');return `${d.ge
 /* 고른 관로(정보창 하나 · ☑ 관로 선택 여러 개) → 모델에 없으면 새로 넣고, 있으면 관경만 맞춤 */
 function mgSelPipes(fis,p2s){const L=[];let skip=0;for(const fi of fis){const f=PIPE.feats&&PIPE.feats[fi];if(!f){skip++;continue}const P=f.properties||{};if(P._폐관){skip++;continue}
   const a=attrOf(f),g=mgCoords(f);if(g.length<2){skip++;continue}
-  L.push({r:'sel'+fi,t:'add',sel:1,k:String(a.id||'').trim(),tmp:String(P._임시번호||''),dia:a.dia||null,mat:a.mat&&a.mat!=='미상'?a.mat:'',mr:String(a.matRaw||''),yr:a.year||null,g,...(a.use==='공업관'?{ind:1}:{})})}
+  L.push({r:'sel'+fi,t:'add',sel:1,k:String(a.id||'').trim(),tmp:String(P._임시번호||''),dia:a.dia||null,mat:a.mat&&a.mat!=='미상'?a.mat:'',mr:String(a.matRaw||''),yr:a.year||null,g,...mgUse(a),...(a.use==='공업관'?{ind:1}:{})})}
  /* 🟣 최근 관로(②-1b): 관리번호 체계가 달라(숫자·겹침) 모델 표시는 'N'+관리번호, 같은 번호가 여럿이면 뒤에 -순번 → 다시 보내면 같은 관로로 알아봄 */
  let p2=0;const Q=selP2Live();if(Q&&p2s&&p2s.length){if(!Q.idN){Q.idN=new Map();Q.feats.forEach(f=>{const id=p2Attr(f).id;if(id)Q.idN.set(id,(Q.idN.get(id)||0)+1)})}
   for(const i of p2s){const f=Q.feats[i];if(!f){skip++;continue}const a=p2Attr(f),g=mgCoords(f);if(g.length<2){skip++;continue}

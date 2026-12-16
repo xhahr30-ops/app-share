@@ -2736,7 +2736,7 @@ window.__restoreOrSample=async()=>{try{const r=await get();if(r&&r.text){quiet=t
 }catch(e){console.error(e);window.__errs&&__errs.push("patch6: "+(e&&e.message));setTimeout(()=>{try{toast("⚠️ 편집강화 오류(6): "+(e&&e.message),20000)}catch(_){}},1500)}
 /* ── v4: 진단 표시 · 말풍선 보강 · 도구줄 잠금 버튼 ── */
 try{(()=>{
-const bd=document.createElement('div');bd.textContent='스마트 물길해석 v77.5 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
+const bd=document.createElement('div');bd.textContent='스마트 물길해석 v78 ✔';bd.style.cssText='position:fixed;left:6px;bottom:34px;z-index:99;font:11px sans-serif;padding:1px 7px;border-radius:8px;background:#4f46e5;color:#fff;opacity:.9;pointer-events:none';document.body.appendChild(bd);setTimeout(()=>{bd.style.transition='opacity .6s';bd.style.opacity=0;setTimeout(()=>bd.remove(),700)},8000);
 setTimeout(()=>{try{toast('지도 편집 강화 v8 적용됨 · 요소를 누르면 말풍선에 ⚡ 빠른 편집이 나옵니다.',5000)}catch(e){}},1800);
 // 말풍선이 어떤 경로로 다시 그려져도 빠른 편집을 다시 붙임
 const pop=$('pop');if(pop&&window.MutationObserver){const ob=new MutationObserver(()=>{if(!S.pop||pop.classList.contains('hidden')||pop.querySelector('.qe')||!window.__qeInject)return;ob.disconnect();try{window.__qeInject()}catch(e){console.error(e)}ob.observe(pop,{childList:true})});ob.observe(pop,{childList:true})}
@@ -6489,7 +6489,13 @@ const KIND={mod:'관경·재질',del:'폐관',geo:'모양',add:'추가',split:'�
 const ST={go:['적용 예정','#2563eb'],ask:['모델에 있음 · 넣을지 고르기','#7c3aed'],same:['같음·반영됨','#64748b'],miss:['모델에 없음','#b45309'],chk:['확인 필요','#dc2626'],done:['이미 있음','#16a34a']};
 /* ── 모델 쪽 준비 ── */
 function prep(){if(!S.net)return;if(S.net.links.length&&!S.net.links[0].xs)drawStatic()}
-function tagIdx(){const m=new Map();if(!S.tags||!S.net)return m;const live=new Set(S.net.links.map(l=>l.id));S.tags.l.forEach((o,id)=>{if(!live.has(id)||!o)return;const k=String(o.pipe||o.sply||o.trans||'').trim();if(!k)return;let a=m.get(k);if(!a)m.set(k,a=[]);a.push(id)});return m}
+function tagIdx(){const m=new Map();M.tk=new Map();M.tkU=new Set();if(!S.tags||!S.net)return m;const live=new Set(S.net.links.map(l=>l.id));S.tags.l.forEach((o,id)=>{if(!live.has(id)||!o)return;const k=String(o.pipe||o.sply||o.trans||'').trim();if(!k)return;const w=o.pipe?'pipe':o.sply?'sply':'trans';M.tk.set(id,w);M.tkU.add(w);let a=m.get(k);if(!a)m.set(k,a=[]);a.push(id)});return m}
+/* v78 (2026-12-16 사용자 "물길주소에서 이관로 보냈는데 물길해석에서 반영이 안됨"): 포항 모델은 송수관 [TAGS] trans:PL00422 와 배수관 pipe:PL00422 가
+   같은 관리번호(166개) → 관리번호만으로 짝을 지으면 송수관을 보냈는데 엉뚱한 배수관이 '이미 있음'·'값만 맞춤'(배수관 관경을 바꿈)으로 잡혀 송수관은 안 들어갔음.
+   물길주소가 용도(c.u)를 보내면 송수관 → trans, 배수관 → pipe, 급수관 → sply 태그 관로와만 짝. 모델에 그 태그 종류가 아예 없으면(다른 현장 모델) 가리지 않음 */
+const USEK={'송수관':'trans','배수관':'pipe','급수관':'sply'};
+function kIds(tix,k,u){const a=k?tix.get(k)||[]:[];const w=USEK[u];if(!w||!a.length||!M.tk||!M.tkU||!M.tkU.has(w))return a;return a.filter(id=>(M.tk.get(id)||'pipe')===w)}
+const useTag=c=>c.u==='송수관'&&!c.tmp&&c.k?{trans:c.k}:c.u==='급수관'&&!c.tmp&&c.k?{sply:c.k}:{pipe:c.tmp||c.k||''};
 const linkIx=()=>new Map(S.net.links.map((l,i)=>[l.id,i]));
 function xyOf(P,c){let r=null;try{r=P.fromLL(+c[0],+c[1])}catch(e){}return r&&isFinite(r[0])&&isFinite(r[1])?r:null}
 /* 절점 격자(2026-12-14): endOf가 끝 하나마다 절점 2.6만 개를 다 훑어 수천 건이면 몇 초 멈춤 → 둘레 칸만 */
@@ -6533,13 +6539,13 @@ function endMove(l,j,P0){const K=geoK(),cur=j?l.n2:l.n1,oth=j?l.n1:l.n2,cn=S.net
  return S.net.links.some(o=>o.id!==l.id&&(o.n1===cur||o.n2===cur))?null:{t:'f'}}
 /* 한 줄 판정: c = 물길주소에서 온 변경 하나 */
 function evalRow(c,P,tix,li,tol){const r={c,on:true,st:'go',why:'',ids:[],bef:'',aft:'',kind:c.nw?'nw':c.sel?'sel':c.t};
- const tmpIds=c.tmp&&tix.get(c.tmp)?tix.get(c.tmp):(c.sel&&c.k&&tix.get(c.k))?tix.get(c.k):[];
- if((c.t==='add'||c.t==='split')&&tmpIds.length){const L=S.net.links[li.get(tmpIds[0])];const c2={...c,t:'mod',k:c.tmp&&tix.get(c.tmp)?c.tmp:c.k,chD:c.dia?1:0,chM:!c.sel&&(c.mat||c.yr)?1:0,chY:0,g:null};
+ const tmpIds=c.tmp&&tix.get(c.tmp)?tix.get(c.tmp):(c.sel&&c.k&&kIds(tix,c.k,c.u).length)?kIds(tix,c.k,c.u):[];
+ if((c.t==='add'||c.t==='split')&&tmpIds.length){const L=S.net.links[li.get(tmpIds[0])];const c2={...c,t:'mod',k:c.tmp&&tix.get(c.tmp)?c.tmp:c.k,u:c.tmp&&tix.get(c.tmp)?'':c.u,chD:c.dia?1:0,chM:!c.sel&&(c.mat||c.yr)?1:0,chY:0,g:null};
   const q=evalRow(c2,P,tix,li,tol);q.c=c;q.kind=c.sel?'sel':c.t;
   const rsh=c.g&&tmpIds.length===1&&/^MG/.test(tmpIds[0])?reshapeOf(L,c.g,P):null;
   if(rsh){q.reshape=rsh;q.st='go';q.on=true;q.why='이미 모델에 있음 → 끝 위치·모양을 실제 관망에 맞춤 ('+rsh.msg+')'+(q.bef&&q.bef!==q.aft?' · 관경도':'');return q}
   if(q.st==='same'){q.st='done';q.why='이미 모델에 있음 ('+(c2.k)+')'}else q.why='이미 모델에 있음 → 값만 맞춤'+(q.why?' · '+q.why:'');return q}
- if(c.t==='mod'||c.t==='del'||c.t==='geo'){const ids=tix.get(c.k)||[];r.ids=ids;if(!ids.length){r.st='miss';r.on=false;r.why='모델에 이 관리번호 관로가 없음';return r}
+ if(c.t==='mod'||c.t==='del'||c.t==='geo'){const ids=kIds(tix,c.k,c.u),oth=(tix.get(c.k)||[]).length-ids.length;r.ids=ids;if(!ids.length){r.st='miss';r.on=false;r.why='모델에 이 관리번호 관로가 없음'+(oth?` (관리번호가 같은 다른 용도 관로 ${oth}개는 다른 관이라 뺌 · ${c.u})`:'');return r}
   const L=S.net.links[li.get(ids[0])];
   if(c.t==='del'){r.bef=L.init===0?'닫힘':'열림';r.aft='닫힘 (폐관)';if(ids.every(id=>S.net.links[li.get(id)].init===0)){r.st='same';r.on=false;r.why='이미 닫혀 있음'}}
   else{const b=[],a=[];let ch=false;
@@ -6553,7 +6559,7 @@ function evalRow(c,P,tix,li,tol){const r={c,on:true,st:'go',why:'',ids:[],bef:''
   if(c.rp&&r.st==='go')r.why=(r.why?r.why+' · ':'')+'교체 완료 '+c.rp;return r}
  const xy=(c.g||[]).map(p=>xyOf(P,p));if(xy.length<2||!xy.every(Boolean)){r.st='chk';r.on=false;r.why='좌표를 모델 좌표로 바꾸지 못함';return r}
  r.xy=xy;const len=polyLen(xy.map(q=>q[0]),xy.map(q=>q[1]));r.aft=`${c.dia?c.dia+'mm ':''}${c.mat||''} · ${Math.round(len)}m`.trim();
- if(c.t==='split'){const ids=tix.get(c.pk)||[];r.ids=ids;r.bef=(c.pd?c.pd+'mm ':'')+(c.pm||'');
+ if(c.t==='split'){const ids=kIds(tix,c.pk,c.u);r.ids=ids;r.bef=(c.pd?c.pd+'mm ':'')+(c.pm||'');
   const same=(!c.dia||!c.pd||Math.abs(c.dia-c.pd)<0.5)&&(!c.mat||!c.pm||c.mat===c.pm);
   if(same){r.st='same';r.on=false;r.why='원래 관로('+(c.pk||'-')+')와 관경·재질이 같아 모델은 그대로 둬도 됨';return r}
   if(!ids.length){r.st='miss';r.on=false;r.why='모델에 원래 관로('+(c.pk||'-')+')가 없음';return r}
@@ -6672,7 +6678,7 @@ async function addMany(rows,tol,bad,prog){const p=S.prj,u=S.net.u,K=geoK(),N=S.n
    const nb=nbOf(ca)||nbOf(cb),dia=c.dia||(nb&&nb.dia)||100,C=cEst(c.mat||c.mr,c.yr,(nb&&nb.c)||110),xs=r.xy.map(q=>q[0]),ys=r.xy.map(q=>q[1]),Lg=glen(xs,ys),Lr=polyLen(xs,ys);
    const T=sortP((tOn.get(ri)||[]).slice()),seg=cut(xs,ys,T),ids=[A,...T.map(q=>q.id),B];
    seg.forEach((g,k)=>{if(ids[k]===ids[k+1])return;const id=nextId('MG',true);p.addLink(id,1,ids[k],ids[k+1]);const x=lidx(id);p.setPipeData(x,Math.max(Lg>0?Lr*glen(g.xs,g.ys)/Lg:Lr,0.1)/u.lf,dia/u.df,C,0);
-    const vx=g.xs.slice(1,-1),vy=g.ys.slice(1,-1);if(vx.length)try{p.setVertices(x,vx,vy)}catch(_){}if(r.iso)p.setLinkValue(x,4,0);tagSet(id,{pipe:c.tmp||c.k||'',kind:c.mat||'',inst_ymd:c.yr||'',use:c.ind?'공업관':'',note:r.iso?(c.ind?'공업관 따로 계통(급수원 없음·닫힘)':'모델과 안 이어진 새 관(닫힘)'):''})});ok++}
+    const vx=g.xs.slice(1,-1),vy=g.ys.slice(1,-1);if(vx.length)try{p.setVertices(x,vx,vy)}catch(_){}if(r.iso)p.setLinkValue(x,4,0);tagSet(id,{...useTag(c),kind:c.mat||'',inst_ymd:c.yr||'',use:c.ind?'공업관':'',note:r.iso?(c.ind?'공업관 따로 계통(급수원 없음·닫힘)':'모델과 안 이어진 새 관(닫힘)'):''})});ok++}
   catch(e){bad.push(nm+': '+(e.message||e))}}
  return ok}
 /* ── 적용 ── */
@@ -6700,7 +6706,7 @@ async function apply(){if(M.busy){toast('🌊 적용하는 중입니다. 잠시 
   {let tT=performance.now();const yl=async s=>{if(performance.now()-tT<150)return;toast(`🌊 적용 중… ${s}`,60000);await new Promise(r=>setTimeout(r,0));tT=performance.now()};
    const sp=rs.filter(r=>r.c.t==='split'&&!/^이미/.test(r.why)&&r.xy&&r.xy.length>=2);
    if(sp.length){fresh();const K=geoK(),N=S.net.nodes,tix=tagIdx(),G=new Map();
-    for(const r of sp){const c=r.c,ids=tix.get(c.pk)||[];const s=nearSeg(r.xy[0][0],r.xy[0][1],tol,q=>ids.includes(S.net.links[q].id));if(!s){bad.push((c.tmp||c.pk)+': 나눌 자리를 찾지 못함');continue}
+    for(const r of sp){const c=r.c,ids=kIds(tix,c.pk,c.u);const s=nearSeg(r.xy[0][0],r.xy[0][1],tol,q=>ids.includes(S.net.links[q].id));if(!s){bad.push((c.tmp||c.pk)+': 나눌 자리를 찾지 못함');continue}
      const L=S.net.links[s.li];let g=G.get(L.id);if(!g)G.set(L.id,g={L,pts:[]});g.pts.push({x:s.px,y:s.py,r})}
     const posOn=(xs,ys,x,y)=>{let bj=0,bt=0,bd=1/0;for(let j=0;j<xs.length-1;j++){const dx=xs[j+1]-xs[j],dy=ys[j+1]-ys[j],L2=dx*dx+dy*dy;let t=L2?((x-xs[j])*dx+(y-ys[j])*dy)/L2:0;t=Math.max(0,Math.min(1,t));const d=Math.hypot(xs[j]+t*dx-x,ys[j]+t*dy-y);if(d<bd){bd=d;bj=j;bt=t}}
      let s=0;for(let j=0;j<bj;j++)s+=Math.hypot(xs[j+1]-xs[j],ys[j+1]-ys[j]);s+=bt*Math.hypot(xs[bj+1]-xs[bj],ys[bj+1]-ys[bj]);return{j:bj,t:bt,s,px:xs[bj]+bt*(xs[bj+1]-xs[bj]),py:ys[bj]+bt*(ys[bj+1]-ys[bj])}};
@@ -6722,7 +6728,7 @@ async function apply(){if(M.busy){toast('🌊 적용하는 중입니다. 잠시 
       // 줄마다 나눈 쪽 = 나눈 절점(Q k) 앞뒤 토막 중 다른 끝이 그 줄 마지막 점에 더 가까운 것
       Q.forEach((q,k)=>{for(const r of q.rs){const c=r.c,last=r.xy[r.xy.length-1],dB=Math.hypot(nodes[k].x-last[0],nodes[k].y-last[1]),dA=Math.hypot(nodes[k+2].x-last[0],nodes[k+2].y-last[1]);
        const id=dA<=dB?sid[k+1]:sid[k],x=lidx(id);if(c.dia)p.setLinkValue(x,0,c.dia/u.df);if(c.mat||c.yr)p.setLinkValue(x,2,cEst(c.mat||c.mr,c.yr,L.c));
-       tagSet(id,{pipe:c.tmp||c.k||'',kind:c.mat||'',inst_ymd:c.yr||'',use:c.ind?'공업관':''});ok++}})}
+       tagSet(id,{...useTag(c),kind:c.mat||'',inst_ymd:c.yr||'',use:c.ind?'공업관':''});ok++}})}
      catch(e){pts.forEach(q=>bad.push((q.r.c.tmp||q.r.c.pk)+': '+(e.message||e)))}}
     fresh()}}
   // ④ 이미 넣은 MG 관로: 끝을 실제 자리로 다시 붙이고 꼭짓점·연장 맞춤
