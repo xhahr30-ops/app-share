@@ -4720,9 +4720,52 @@ function loStyAct(a){const o=loLS();o.sty=o.sty||{};const S=loSelIts(),sl=LO.el.
 /* 🗂 지도 칸마다 레이어 따로: 찍는 동안만 레이어 창(GW_LAY)의 켜고 끄기를 바꾸고 되돌림 */
 function loLayApply(it){const LA=window.GW_LAY;if(it.layM!=='own'||!it.lay||!LA)return null;const rs=[];
  LA.forEach(r=>{if(!r.k||!r.set||!(r.k in it.lay))return;let on;try{on=!!r.on()}catch(_){return}const want=!!it.lay[r.k];if(on!==want){try{r.set(want);rs.push([r,on])}catch(_){}}});
- return rs.length?()=>rs.reverse().forEach(([r,on])=>{try{r.set(on)}catch(_){}}):null}
+ /* 2026-12-16 📐 조판 레이어 창: 시설물 종류(it.lsub.fk = 숨길 종류)·관로 항목(it.lsub.ph = {by 색 기준, h 숨길 항목})도 찍는 동안만 바꾸고 되돌림 */
+ const S=it.lsub||{},fn=[];
+ if(S.fk){const FA=G('FAC');if(FA&&FA.hidden){const sv=[...FA.hidden];sv.forEach(x=>{if(x[0]!=='#')FA.hidden.delete(x)});S.fk.forEach(x=>FA.hidden.add(x));try{F('facAreas')}catch(_){}fn.push(()=>{FA.hidden.clear();sv.forEach(x=>FA.hidden.add(x));try{F('facAreas')}catch(_){}try{F('facRender')}catch(_){}})}}
+ const by=(document.getElementById('pBy')||{}).value||'';
+ if(S.ph&&S.ph.by===by){const U=G('UI');if(U){U.pHid=U.pHid||{};const had=by in U.pHid,sv=U.pHid[by];if(S.ph.h.length)U.pHid[by]=S.ph.h.slice();else delete U.pHid[by];try{F('pipeRecolor')}catch(_){}fn.push(()=>{U.pHid=U.pHid||{};if(had)U.pHid[by]=sv;else delete U.pHid[by];try{F('pipeRecolor')}catch(_){}})}}
+ return rs.length||fn.length?()=>{rs.reverse().forEach(([r,on])=>{try{r.set(on)}catch(_){}});fn.reverse().forEach(f=>{try{f()}catch(_){}})}:null}
 function loLayRows(){const LA=window.GW_LAY||[];return LA.filter(r=>{if(!r.k||!r.set)return false;try{const c=r.c?r.c():null;if(r.ok&&!r.ok())return false;return c==null||c>0}catch(_){return false}})}
 function loLaySnap(){const o={};loLayRows().forEach(r=>{try{o[r.k]=r.on()?1:0}catch(_){}});return o}
+/* 2026-12-16 📐 조판 레이어 창(B안, QGIS식): 도구 옆 접는 창. 지도 칸을 골라 그 칸만 레이어·시설물 종류·관로 항목을 켜고 끔(지도 화면 설정은 그대로, 조판 출력에만) */
+const LOLY={x:new Set(['fac']),pc:null,fc:null,html:''};
+function loLyMap(){const M=loMaps();if(!M.length)return null;const s=loIt(LO.sel);if(s&&s.t==='map')LO.lyMap=s.id;return M.find(m=>m.id===LO.lyMap)||M[0]}
+function loLyOwn(it){if(it.layM!=='own'){it.layM='own';it.lay=Object.assign(loLaySnap(),it.lay||{})}else it.lay=it.lay||loLaySnap();return it}
+function loLyFac(){const FA=G('FAC');if(!FA||!FA.feats||!FA.feats.length)return[];const k=FA.feats.length;if(!LOLY.fc||LOLY.fc.k!==k){const c=new Map();FA.feats.forEach(f=>{if(f.k!=null&&!(f.p&&f.p._삭제))c.set(f.k,(c.get(f.k)||0)+1)});LOLY.fc={k,d:[...c].sort((a,b)=>b[1]-a[1]).map(([k,n])=>{let i={};try{i=F('facKindInfo',k)||{}}catch(_){}return{k,n,nm:i.name||k,col:i.col||'#0f766e'}})}}return LOLY.fc.d}
+function loLyPipe(){const P=G('PIPE'),by=(document.getElementById('pBy')||{}).value||'';if(!P||!P.feats||!P.feats.length)return null;const k=by+'|'+P.feats.length;if(!LOLY.pc||LOLY.pc.k!==k){let d=null;try{d=F('pipeLegData')}catch(_){}if(!d)return null;LOLY.pc={k,by,d}}return LOLY.pc}
+function loLyFacHid(it){const S=it&&it.layM==='own'&&it.lsub;if(S&&S.fk)return new Set(S.fk);const FA=G('FAC');return new Set(FA&&FA.hidden?[...FA.hidden].filter(x=>x[0]!=='#'):[])}
+function loLyPipeHid(it,by){const S=it&&it.layM==='own'&&it.lsub;if(S&&S.ph&&S.ph.by===by)return new Set(S.ph.h);let h=[];try{h=F('pipeHidList')||[]}catch(_){}return new Set(h)}
+function loLyRender(){const el=LO.el&&LO.el.querySelector('.lo-lay');if(!el)return;el.classList.toggle('cl',!!LO.lyCl);let h;
+ if(LO.lyCl)h=`<button class="lo-lyo" data-lo-lyc title="레이어 창 펼치기">▶<br>🗂<br>레<br>이<br>어</button>`;
+ else{const M=loMaps(),it=loLyMap(),own=!!it&&it.layM==='own';
+  h=`<div class="lo-lyh">🗂 레이어<span style="flex:1"></span><button class="lo-b" data-lo-lyc title="레이어 창 접기">◀</button></div>`;
+  if(!it)h+=`<div class="lo-n">종이에 🗺 지도 칸을 먼저 넣으세요. 지도 칸마다 보일 레이어를 따로 고를 수 있습니다.</div>`;
+  else{const LA=window.GW_LAY||[],ok=new Set(loLayRows().map(r=>r.k));
+   h+=`<div class="lo-f"><label style="width:40px">지도 칸</label><select data-lo-lym>${M.map((m,i)=>`<option value="${m.id}"${m.id===it.id?' selected':''}>${loEsc(m.nm||('지도 '+(i+1)))}</option>`).join('')}</select></div>
+<div class="lo-lymd"><label><input type="radio" name="loLyMd" data-lo-lymd=""${own?'':' checked'}> 지도 화면대로</label><label><input type="radio" name="loLyMd" data-lo-lymd="own"${own?' checked':''}> 이 칸만 따로</label></div>
+<div class="lo-n" style="padding-top:0">${own?'이 지도 칸만 아래 체크대로 찍습니다.':'지금 지도 화면에 켜진 그대로 찍습니다. 체크를 바꾸면 이 칸만 따로로 바뀝니다.'}</div>
+<div class="lo-lyb"><button class="lo-b" data-lo-lya="all" title="이 칸의 레이어 고르기를 종이의 다른 지도 칸에도 똑같이">⧉ 다른 지도 칸에도</button><button class="lo-b" data-lo-lya="rs" title="이 칸을 지도 화면대로 되돌림">↺ 화면대로</button></div><div class="lo-lyl">`;
+   let g='';const fx=LOLY.x;
+   LA.forEach(r=>{if(r.g){g=r.g;return}if(!ok.has(r.k))return;if(g){h+=`<div class="lo-lyg">${loEsc(g)}</div>`;g=''}let c=null,on=false;try{c=r.c?r.c():null}catch(_){}on=own&&it.lay&&r.k in it.lay?!!it.lay[r.k]:(()=>{try{return !!r.on()}catch(_){return false}})();
+    const sub=r.k==='fac'||r.k==='pipe';
+    h+=`<div class="lo-lyr${on?'':' off'}">${sub?`<button class="lo-lyx" data-lo-lyx="${r.k}" title="세부 항목 ${fx.has(r.k)?'접기':'펼치기'}">${fx.has(r.k)?'▾':'▸'}</button>`:'<i class="lo-lyx"></i>'}<label><input type="checkbox" data-lo-lyp="${r.k}"${on?' checked':''}><span class="lo-lysw" style="background:${r.s||'#64748b'}"></span><span class="lo-lyn" title="${loEsc(r.n)}">${loEsc(r.n)}</span>${c!=null?`<small>${(+c).toLocaleString()}</small>`:''}</label></div>`;
+    if(sub&&fx.has(r.k)){
+     if(r.k==='fac'){const K=loLyFac(),H=loLyFacHid(it);h+=K.length?`<div class="lo-lys">${K.map(x=>{const v=!H.has(x.k);return `<label class="${v?'':'off'}"><input type="checkbox" data-lo-lfk="${loEsc(x.k)}"${v?' checked':''}><span class="lo-lysw" style="background:${x.col};border-radius:50%"></span><span class="lo-lyn" title="${loEsc(x.nm)}">${loEsc(x.nm)}</span><small>${x.n.toLocaleString()}</small></label>`}).join('')}</div>`:''}
+     else{const P=loLyPipe();if(P){const H=loLyPipeHid(it,P.by),T=((G('PBY_NM')||{})[P.by])||'';h+=`<div class="lo-lys"><div class="lo-n" style="padding:1px 4px">색 기준: ${loEsc(T)} (지도 화면의 색 기준을 바꾸면 이 체크는 처음대로)</div>${P.d.items.map(([n,col])=>{const v=!H.has(n),km=((P.d.cnt.get(n)||0)/1000).toFixed(1);return `<label class="${v?'':'off'}"><input type="checkbox" data-lo-lph="${loEsc(n)}"${v?' checked':''}><span class="lo-lysw" style="background:${col};height:4px;margin:0 2px"></span><span class="lo-lyn" title="${loEsc(n)}">${loEsc(n)}</span><small>${km}km</small></label>`}).join('')}</div>`}}}});
+   h+=`</div>`}}
+ if(h===LOLY.html)return;const sc=el.querySelector('.lo-lyl'),st=sc?sc.scrollTop:0;el.innerHTML=h;LOLY.html=h;const s2=el.querySelector('.lo-lyl');if(s2)s2.scrollTop=st}
+function loLyChg(e){const t=e.target,d=t.dataset;if(d.loLym!=null){LO.lyMap=t.value;const m=loIt(t.value);if(m){LO.sel=m.id;LO.ms.clear();LO.tab='it'}loRender();return}
+ const it=loLyMap();if(!it)return;
+ if(d.loLymd!=null){if(!t.checked)return;loPush();if(d.loLymd==='own')loLyOwn(it);else it.layM='';loMkRe(it);return}
+ if(d.loLyp!=null){loPush();loLyOwn(it);it.lay[d.loLyp]=t.checked?1:0;loMkRe(it);return}
+ if(d.loLfk!=null){loPush();const H=loLyFacHid(it);loLyOwn(it);t.checked?H.delete(d.loLfk):H.add(d.loLfk);it.lsub=Object.assign({},it.lsub,{fk:[...H]});loMkRe(it);return}
+ if(d.loLph!=null){const P=loLyPipe();if(!P)return;loPush();const H=loLyPipeHid(it,P.by);loLyOwn(it);t.checked?H.delete(d.loLph):H.add(d.loLph);it.lsub=Object.assign({},it.lsub,{ph:{by:P.by,h:[...H]}});loMkRe(it);return}}
+function loLyClick(e){const c=e.target.closest('[data-lo-lyc]');if(c){LO.lyCl=!LO.lyCl;try{localStorage.setItem('geo-lo-lyc',LO.lyCl?'1':'')}catch(_){}loLyRender();return}
+ const x=e.target.closest('[data-lo-lyx]');if(x){const k=x.dataset.loLyx;LOLY.x.has(k)?LOLY.x.delete(k):LOLY.x.add(k);loLyRender();return}
+ const a=e.target.closest('[data-lo-lya]');if(a){const it=loLyMap();if(!it)return;loPush();
+  if(a.dataset.loLya==='rs'){it.layM='';delete it.lsub;loMkRe(it);loSt('↺ 이 지도 칸을 지도 화면대로 되돌렸습니다.');return}
+  const O=loMaps().filter(m=>m.id!==it.id);if(!O.length){loSt('다른 지도 칸이 없습니다.');return}O.forEach(m=>{m.layM=it.layM||'';m.lay=it.lay?Object.assign({},it.lay):undefined;if(it.lsub)m.lsub=JSON.parse(JSON.stringify(it.lsub));else delete m.lsub;LO.bad.delete(m.id);[...LO.shot.keys()].forEach(k=>{if(k.split('|')[0]===m.id)LO.shot.delete(k)})});loMkRe(it);loSt(`⧉ 레이어 고르기를 다른 지도 칸 ${O.length}개에도 똑같이 했습니다.`)}}
 /* SVG 저장: 캔버스 그리기 명령을 SVG로 옮겨 적는 붓 → 화면·PNG·SVG가 같은 loDraw 그림 (지도 칸은 그림으로 들어가고 글자·선·도형은 벡터) */
 class LoSvg{constructor(W,H,wmm,hmm){this.W=W;this.H=H;this.wmm=wmm;this.hmm=hmm;this.o=[];this.stk=[];this.defs=[];this.n=0;this.d='';this.m=[1,0,0,1,0,0];this.s={fs:'#000',ss:'#000',lw:1,lc:'butt',lj:'miter',font:'10px sans-serif',ta:'start',tb:'alphabetic',ga:1,dash:[],g:0};this.mc=document.createElement('canvas').getContext('2d');this.st=!1}
  set fillStyle(v){this.s.fs=v}get fillStyle(){return this.s.fs}set strokeStyle(v){this.s.ss=v}get strokeStyle(){return this.s.ss}set lineWidth(v){this.s.lw=v}get lineWidth(){return this.s.lw}
@@ -4881,6 +4924,17 @@ function loBuild(){const W=document.createElement('div');W.id='loW';W.className=
 #loW .lo-tools{width:64px;flex:none;background:#f1f5f9;border-right:1px solid #cbd5e1;padding:8px 6px;display:flex;flex-direction:column;gap:5px;overflow:auto}
 #loW .lo-tl{border:1px solid #cbd5e1;background:#fff;border-radius:6px;text-align:center;padding:4px 0;font-size:11px;line-height:1.25;cursor:pointer}#loW .lo-tl i{display:block;font-style:normal;font-size:17px}
 #loW .lo-tl.on{border-color:#2563eb;background:#dbeafe}
+#loW .lo-lay{width:236px;flex:none;background:#fff;border-right:1px solid #cbd5e1;display:flex;flex-direction:column;min-height:0;overflow:hidden}#loW .lo-lay.cl{width:26px;background:#f1f5f9}
+#loW .lo-lyo{border:0;background:none;cursor:pointer;font-size:12px;line-height:1.35;padding:8px 0;width:100%;color:#1e40af;font-weight:700}
+#loW .lo-lyh{background:#f3f4f6;border-bottom:2px solid #2563eb;padding:5px 8px;font-weight:700;display:flex;align-items:center;gap:4px}#loW .lo-lyh .lo-b{padding:1px 7px}
+#loW .lo-lay .lo-f>label{width:40px}#loW .lo-lymd{display:flex;gap:8px;padding:2px 10px;font-size:12px}#loW .lo-lymd label{display:flex;gap:3px;align-items:center;cursor:pointer;white-space:nowrap}#loW .lo-lay input[type=radio],#loW .lo-lay input[type=checkbox]{flex:none;width:auto;margin:0 2px}
+#loW .lo-lyb{display:flex;gap:4px;padding:2px 8px 4px}#loW .lo-lyb .lo-b{padding:2px 6px;font-size:11.5px}
+#loW .lo-lyl{flex:1;overflow:auto;border-top:1px solid #e2e8f0}#loW .lo-lyg{background:#f8fafc;color:#1e3a8a;font-weight:700;font-size:11.5px;padding:3px 8px;border-bottom:1px solid #e2e8f0}
+#loW .lo-lyr{display:flex;align-items:center;padding:1px 4px 1px 2px;border-bottom:1px solid #f1f5f9;font-size:12px}#loW .lo-lyr label,#loW .lo-lys label{display:flex;align-items:center;gap:4px;flex:1;min-width:0;cursor:pointer}
+#loW .lo-lyr.off .lo-lyn,#loW .lo-lys label.off .lo-lyn{color:#94a3b8}#loW .lo-lyn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#loW .lo-lyr small,#loW .lo-lys small{color:#64748b;font-size:10.5px;flex:none}
+#loW .lo-lyx{width:16px;flex:none;border:0;background:none;padding:0;cursor:pointer;color:#475569;font-size:11px;font-style:normal}#loW .lo-lysw{width:12px;height:12px;flex:none;border-radius:2px;display:inline-block}
+#loW .lo-lys{padding:1px 4px 3px 24px;background:#fbfdff;border-bottom:1px solid #f1f5f9}#loW .lo-lys label{font-size:11.5px;padding:1px 0}
+@media (max-width:1100px){#loW .lo-lay:not(.cl){width:200px}}
 #loW .lo-sy{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:0 10px}#loW .lo-sy .lo-b{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;margin:0;font-size:10.5px;line-height:1.15;min-width:0}#loW .lo-sy img{width:22px;height:22px;object-fit:contain}#loW .lo-sy span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#loW .lo-sy .lo-b.on{border-color:#2563eb;background:#dbeafe;font-weight:700}
 #loW .lo-cv{flex:1;overflow:auto;position:relative;background:#9ca3af;padding:0 24px}
 #loW .lo-pg{position:relative;margin:30px auto 24px;box-shadow:0 4px 18px #0005;background:#fff}#loW .lo-pg canvas{position:absolute;left:0;top:0}
@@ -4918,7 +4972,7 @@ function loBuild(){const W=document.createElement('div');W.id='loW';W.className=
 <button class="lo-b" data-lo="grid" title="격자 보기">▦ 격자</button><button class="lo-b" data-lo="snap" title="격자·다른 항목 가장자리에 붙이기">🧲 자석</button><button class="lo-b" data-lo="pan" title="지도 칸 안에서 끌면 지도만 움직이고, 휠로 축척을 바꿉니다">✋ 지도 칸 안 끌기·확대</button><button class="lo-b" data-lo="rd" title="켜진 레이어·자료가 바뀌었으면 지도 칸을 다시 찍습니다">🔄 지도 다시 그리기</button><span class="lo-sep"></span>
 <button class="lo-b" data-lo="zo">－</button><button class="lo-b" data-lo="zf">⤢ 종이 맞춤</button><button class="lo-b" data-lo="zi">＋</button><span data-lo-st></span>
 <button class="lo-b" data-lo="bk" title="종이 지도 칸에서 소블록을 눌러 고르고, 고른 블록만 출력합니다(고른 블록 밖은 흐리게)">🧩 소블록 골라 출력</button><select data-lo-rng title="아틀라스가 켜져 있을 때 출력 범위"><option value="all">전체 장</option><option value="cur">이 장만</option></select><button class="lo-b p" data-lo="pdf">🖨 PDF</button><button class="lo-b" data-lo="png">🖼 PNG</button><button class="lo-b" data-lo="svg" title="SVG: 글자·선·도형은 벡터(확대해도 선명), 지도 칸은 그림 · 일러스트레이터·인크스케이프·한글에서 열기">✒ SVG</button><button class="lo-b" data-lo="hwpx">📝 한글</button><button class="lo-b" data-lo="stop" hidden>⏹ 멈춤</button></div>
-<div class="lo-wr"><div class="lo-tools">${tl}</div><div class="lo-cv"><div class="lo-pg"><canvas></canvas><canvas class="lo-rl x" title="누르면 세로 안내선"></canvas><canvas class="lo-rl y" title="누르면 가로 안내선"></canvas><div class="lo-ov"></div></div></div>
+<div class="lo-wr"><div class="lo-tools">${tl}</div><div class="lo-lay"></div><div class="lo-cv"><div class="lo-pg"><canvas></canvas><canvas class="lo-rl x" title="누르면 세로 안내선"></canvas><canvas class="lo-rl y" title="누르면 가로 안내선"></canvas><div class="lo-ov"></div></div></div>
 <div class="lo-side"><div class="lo-ph">항목 목록 <span style="font-weight:400;font-size:11px;color:#64748b">(위가 앞)</span><button class="lo-alls" data-lo-alls hidden title="숨긴 항목을 모두 종이에 다시 보이게 합니다">👁 숨긴 항목 N개 모두 보이기</button></div><div class="lo-list"></div>
 <div class="lo-tabs"><button data-lo-tab="doc">조판</button><button data-lo-tab="it" class="on">항목 속성</button><button data-lo-tab="bk">🧩 소블록</button><button data-lo-tab="at">📚 아틀라스</button></div><div class="lo-pr"></div></div></div>
 <div class="lo-at" hidden><b>📚 아틀라스</b><button class="lo-b" data-lo="ap">◀</button><select data-lo-asel></select><button class="lo-b" data-lo="an">▶</button><span data-lo-an></span><button class="lo-b" data-lo="bk">🧩 다시 고르기</button><span style="opacity:.75">· 같은 양식으로 소블록마다 한 장씩 · [@소블록] 글자가 장마다 바뀜</span></div>
@@ -4938,6 +4992,7 @@ function loBuild(){const W=document.createElement('div');W.id='loW';W.className=
    if(e.shiftKey){if(!LO.ms.size&&LO.sel)LO.ms.add(LO.sel);LO.ms.has(id)?LO.ms.delete(id):LO.ms.add(id)}else LO.ms.clear();LO.sel=id;LO.tab='it';loRender();if(it.hide)loSt('🚫 숨긴 항목이라 종이에 안 보입니다. 목록 왼쪽 눈 아이콘을 누르면 다시 보입니다.');return}
   const tk=e.target.closest('code[data-tk]');if(tk){const ta=LO.el.querySelector('[data-p="s"]');if(ta){const p=ta.selectionStart??ta.value.length;ta.value=ta.value.slice(0,p)+tk.dataset.tk+ta.value.slice(p);ta.dispatchEvent(new Event('change',{bubbles:true}))}}});
  W.querySelector('.lo-pr').addEventListener('change',loPropChg);
+ {const ly=W.querySelector('.lo-lay');ly.addEventListener('change',loLyChg);ly.addEventListener('click',loLyClick);try{LO.lyCl=localStorage.getItem('geo-lo-lyc')==='1'}catch(_){}}
  W.querySelector('[data-lo-asel]').addEventListener('change',e=>{LO.doc.atlas.cur=+e.target.value;loRender();loQueue([LO.doc.atlas.map])});
  W.querySelector('[data-lo-fi]').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text()),d=o.doc||o;if(!d||!Array.isArray(d.items))throw new Error('조판 양식 파일이 아닙니다');if(o.sty&&typeof o.sty==='object'){const L0=loLS();L0.sty=Object.assign(L0.sty||{},o.sty);loLSset(L0)}loPush();LO.doc=loFix(d);LO.sel=null;LO.shot.clear();loZoomFit();loCommit(true);loSt('📥 양식을 열었습니다: '+(d.name||f.name))}catch(err){LW().alert('양식 파일을 읽지 못했습니다: '+(err.message||err))}});
  W.querySelector('[data-lo-ii]').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const it=loIt(LO.sel);if(!f||!it||it.t!=='img')return;try{loPush();it.src=await loImgData(f);if(!it.nm||/^그림 \d+$/.test(it.nm))it.nm=f.name.replace(/\.[^.]+$/,'').slice(0,20);loCommit()}catch(err){LW().alert('그림을 읽지 못했습니다')}});
@@ -5150,7 +5205,7 @@ function loLegKeys(it){return loLegBase(it).rows.map(r=>r.key)}
 /* 보이기 표시: 👁 이모지가 일부 PC(윈도 크롬)에서 빈칸으로 나와 숨김(🚫)만 보이던 문제 → SVG 눈 아이콘 (2026-12-15) */
 const LO_EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
  LO_EYE_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" opacity=".45"/><circle cx="12" cy="12" r="3" opacity=".45"/><line x1="3" y1="3" x2="21" y2="21"/></svg>';
-function loList(){const d=LO.doc,el=LO.el.querySelector('.lo-list');el.innerHTML=d.items.slice().reverse().map(it=>`<div class="lo-li${it.id===LO.sel||LO.ms.has(it.id)?' on':''}${it.hide?' hd':''}" data-id="${it.id}"><button data-la="h" class="lo-eye${it.hide?' off':''}" title="${it.hide?'숨김: 종이에 안 나옴 · 누르면 보이기':'보임 · 누르면 숨기기(종이·출력에서 빠짐)'}">${it.hide?LO_EYE_OFF:LO_EYE}</button><button data-la="l" title="잠금">${it.lock?'🔒':'🔓'}</button><span>${LO_T[it.t][0]} ${loEsc(it.nm||LO_T[it.t][1])}${(it.t==='leg'||it.t==='scale'||it.t==='north'||it.t==='idx')&&loIt(it.map)?' → '+loEsc(loIt(it.map).nm):''}${d.atlas.on&&d.atlas.map===it.id?' ← 📚':''}${it.hide?'<em>숨김</em>':''}</span><button data-la="u" title="앞으로">▲</button><button data-la="d" title="뒤로">▼</button></div>`).join('')||'<div class="lo-n">왼쪽 도구로 항목을 넣으세요.</div>';
+function loList(){loLyRender();const d=LO.doc,el=LO.el.querySelector('.lo-list');el.innerHTML=d.items.slice().reverse().map(it=>`<div class="lo-li${it.id===LO.sel||LO.ms.has(it.id)?' on':''}${it.hide?' hd':''}" data-id="${it.id}"><button data-la="h" class="lo-eye${it.hide?' off':''}" title="${it.hide?'숨김: 종이에 안 나옴 · 누르면 보이기':'보임 · 누르면 숨기기(종이·출력에서 빠짐)'}">${it.hide?LO_EYE_OFF:LO_EYE}</button><button data-la="l" title="잠금">${it.lock?'🔒':'🔓'}</button><span>${LO_T[it.t][0]} ${loEsc(it.nm||LO_T[it.t][1])}${(it.t==='leg'||it.t==='scale'||it.t==='north'||it.t==='idx')&&loIt(it.map)?' → '+loEsc(loIt(it.map).nm):''}${d.atlas.on&&d.atlas.map===it.id?' ← 📚':''}${it.hide?'<em>숨김</em>':''}</span><button data-la="u" title="앞으로">▲</button><button data-la="d" title="뒤로">▼</button></div>`).join('')||'<div class="lo-n">왼쪽 도구로 항목을 넣으세요.</div>';
  const nh=d.items.filter(o=>o.hide).length,ab=LO.el.querySelector('[data-lo-alls]');if(ab){ab.hidden=!nh;ab.textContent=`👁 숨긴 항목 ${nh}개 모두 보이기`}}
 function loProps(){const d=LO.doc,el=LO.el.querySelector('.lo-pr');LO.tabK=LO.tab+'|'+LO.sel+'|'+LO.ms.size;LO.el.querySelectorAll('[data-lo-tab]').forEach(b=>b.classList.toggle('on',b.dataset.loTab===LO.tab));
  const sel=(a,v,dat)=>`<select ${dat}>${a.map(([x,t])=>`<option value="${x}"${String(x)===String(v)?' selected':''}>${t}</option>`).join('')}</select>`;
@@ -10365,7 +10420,9 @@ function facRender(){if(!map||!FAC.cv)return;const sz=map.getSize(),pad=.25,W=Ma
  if(!FAC.hidden.has('#mtm')){by.forEach((a,k)=>{const s0=facSzK(z,KI[k],FAC.kinds[k]),sb=facSzK(z,KI[k],'#bnd'),si=facSzK(z,KI[k],'#ind'),sv=facSzK(z,KI[k],'#vil');for(let j=0;j<a.length;j+=3){const i=a[j+2];if(FAC.dl[i]||!facMtOn(FAC.pt[i].p))continue;
    const x=a[j],y=a[j+1],s=facBndI(i)?sb:facIndI(i)?si:facVilI(i)?sv:s0,h=Math.max(6,s*.6)+2,ps=Math.round(Math.max(12,Math.min(18,s*.85))),sp=facMtSprite(ps,dpr);g.drawImage(sp,x-ps/2,y-h-ps+3,ps,ps)}})}
  if(FE&&FE.on)feMarks(g,by);
- facLabels(g,z,by,KI,W,H)};
+ facLabels(g,z,by,KI,W,H);
+ /* 2026-12-16 '라벨 겹침': 표고·수압 숫자가 시설물보다 먼저 그려지면 시설물 아이콘·이름 자리(FAC.obs)를 못 보고 겹침 → 시설물을 그린 뒤 그 자리로 숫자를 다시 그림 */
+ try{if(ELEV.n&&ELEV.obU!=null&&FAC.obs&&ELEV.obU!==FAC.obs.key)elevDraw()}catch(_){}};
  paint(g,by);if(FAC.ctxT&&byT.some(a=>a.length))paint(FAC.ctxT,byT)}
 /* 시설 이름 라벨: 정수장·배수지·가압장은 이름 칸, 유량계는 이름 칸이 없어 소블록명→블록명→중블록명→관리번호 순으로 씀.
    글자 크기는 ⚙️ 관로 라벨 글자 크기를 따르고, 겹치면 왼쪽에 다시 놓아 보고 그래도 겹치면 뺌(큰 시설 먼저) */
@@ -10914,7 +10971,7 @@ function elevDraw(){if(!ELEV.cv||ELEV.raf)return;ELEV.raf=requestAnimationFrame(
 function elevRender(){if(!map||!ELEV.cv)return;const sz=map.getSize(),pad=.25,W=Math.round(sz.x*(1+2*pad)),H=Math.round(sz.y*(1+2*pad)),dpr=mapDpr(2),cv=ELEV.cv;
  const tl=map.containerPointToLayerPoint([-sz.x*pad,-sz.y*pad]).round();L.DomUtil.setPosition(cv,tl);
  if(cv.width!==W*dpr||cv.height!==H*dpr){cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px'}
- const g=ELEV.ctx;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);const z=map.getZoom(),SE=+window.SHOT_ELBL||0;if(!elevOn(z)&&SE!==1)return;
+ ELEV.obU=null;const g=ELEV.ctx;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);const z=map.getZoom(),SE=+window.SHOT_ELBL||0;if(!elevOn(z)&&SE!==1)return;
  const b=map.getBounds().pad(pad),sc=map.getZoomScale(z,0),po=map.getPixelOrigin(),ax=-po.x-tl.x,ay=-po.y-tl.y,cs=ELEV.dcs,r=z>=17?4.6:z>=16?3.8:z>=14?2.8:1.9,txt=SE===1?true:SE===-1?false:z>=17/* 조판 찍기: SHOT_ELBL 1=값 글자 늘·-1=빼기(2026-12-15 '관망해석 라벨 값 안 보임' = 출력 축척이 줌 17 아래) */,lab=[],byP=elevByP(),I=byP?ELEV.hi:ELEV,PA=byP?hydPArr():null;
  g.lineWidth=1;g.strokeStyle='#1e293b';g.lineJoin='round';
  for(let a=Math.floor(b.getWest()/cs);a<=Math.floor(b.getEast()/cs);a++)for(let c=Math.floor(b.getSouth()/cs);c<=Math.floor(b.getNorth()/cs);c++){const q=I.dg.get(a+','+c);if(!q)continue;
@@ -10924,7 +10981,7 @@ function elevRender(){if(!map||!ELEV.cv)return;const sz=map.getSize(),pad=.25,W=
   const CS=48,G2=new Map(),add=R=>{for(let gx=Math.floor(R[0]/CS);gx<=Math.floor(R[2]/CS);gx++)for(let gy=Math.floor(R[1]/CS);gy<=Math.floor(R[3]/CS);gy++){const k=gx+','+gy;let a=G2.get(k);if(!a)G2.set(k,a=[]);a.push(R)}},
    hit=R=>{for(let gx=Math.floor(R[0]/CS);gx<=Math.floor(R[2]/CS);gx++)for(let gy=Math.floor(R[1]/CS);gy<=Math.floor(R[3]/CS);gy++){const a=G2.get(gx+','+gy);if(a)for(const b of a)if(R[0]<b[2]&&R[2]>b[0]&&R[1]<b[3]&&R[3]>b[1])return true}return false};
   const rp=r+1;for(let j=0;j<lab.length;j+=3)add([lab[j]-rp,lab[j+1]-rp,lab[j]+rp,lab[j+1]+rp]);
-  try{const O=G('FAC'),k0=map.getZoom()+'|'+map.getPixelOrigin().x+','+map.getPixelOrigin().y+'|'+map.getSize().x;if(O&&O.obs&&O.obs.key===k0)O.obs.r.forEach(add)}catch(_){}
+  try{const O=FAC,k0=map.getZoom()+'|'+map.getPixelOrigin().x+','+map.getPixelOrigin().y+'|'+map.getSize().x;ELEV.obU='';if(O&&O.obs&&O.obs.key===k0){O.obs.r.forEach(add);ELEV.obU=k0}}catch(_){}
   const bh=fp+4,ORD=[];for(let j=0;j<lab.length;j+=3)ORD.push(j);if(byP)ORD.sort((p,q)=>PA[lab[p+2]]-PA[lab[q+2]]);/* 수압은 낮은 값(저압) 먼저 자리 잡음 */
   /* 가까운(70px 안) 곳에 이미 비슷한 값(±1m)이 적혀 있으면 뺌 — 범례 색으로 읽으면 됨 (2026-12-15 '비슷한 값은 표현 안 해도 됨') */
   const VC=70,VG=new Map(),near=(x,y,v)=>{for(let gx=Math.floor(x/VC)-1;gx<=Math.floor(x/VC)+1;gx++)for(let gy=Math.floor(y/VC)-1;gy<=Math.floor(y/VC)+1;gy++){const a=VG.get(gx+','+gy);if(a)for(const q of a)if(Math.abs(q[2]-v)<=1&&Math.hypot(q[0]-x,q[1]-y)<=VC)return true}return false};
