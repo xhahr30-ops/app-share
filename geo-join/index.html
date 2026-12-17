@@ -7583,7 +7583,7 @@ function initSearch(){
   if(r.k==='row'){if(pin){map.removeLayer(pin);pin=null}map.setView([r.lat,r.lng],Math.max(map.getZoom(),18));setTimeout(()=>{ptPick(r.i)},250);gsFlash([r.lat,r.lng],'#dc2626','📍 '+r.t);return}
   if(pin)map.removeLayer(pin);
   const blk=typeof blkAt==='function'?blkAt(r.lng,r.lat):'',xy=r.lat.toFixed(6)+', '+r.lng.toFixed(6);
-  pin=L.marker([r.lat,r.lng],{icon:L.divIcon({className:'gs-pin',html:'<span></span>',iconSize:[22,22],iconAnchor:[11,26],popupAnchor:[0,-24]}),zIndexOffset:1000}).addTo(map);
+  pin=L.marker([r.lat,r.lng],{icon:L.divIcon({className:'gs-pin',html:'<span></span>',iconSize:[22,22],iconAnchor:[11,26],popupAnchor:[0,-24]}),zIndexOffset:1000}).addTo(map);pin._shotTx=[r.t,r.s].filter(Boolean);
   pin.bindPopup(`<div style="font-size:12.5px;line-height:1.5"><b>📍 ${esc(r.t)}</b>${r.s?`<br><span style="color:#64748b">${esc(r.s)}</span>`:''}<br>소블록: <b>${blk?esc(blk):(poly?'블록 밖':'(SHP 미등록)')}</b><br>좌표: ${xy} <a href="#" onclick="navigator.clipboard&&navigator.clipboard.writeText('${xy}');this.textContent='복사됨';return false">복사</a><div class="acts" style="margin-top:6px">${navBtn(r.lat,r.lng,r.t)}</div><a href="#" onclick="window.__gsClear&&window.__gsClear();return false">핀 지우기</a></div>`,{maxWidth:300}).openPopup();
   map.setView([r.lat,r.lng],Math.max(map.getZoom(),17));gsFlash([r.lat,r.lng],'#dc2626','📍 '+r.t)}
 
@@ -14242,9 +14242,29 @@ async function shutShotShare(){const s=SHUT.shot;if(!s)return;const f=shutShotFi
 /* 🖼️ 지도 화면 캡처 (현장 모드 버튼): 지금 보이는 지도 그대로(같은 배경·관로·시설물·수용가 점·핀·사진 아이콘·그리기·정보창) 사진 한 장으로.
    수용가(👤)·전화번호 정보창은 가림, 조작 버튼·칩 줄은 넣지 않음 */
 const MSHOT={busy:false,s:null};
+/* 2026-12-17 🖼 지도 캡처에 빨간 핀(길게 누르기 '이 지점 주소'·🔍 주소찾기 핀) 자리 주소를 글 상자로 넣음 (사용자 요청 "화면 캡쳐시 위치 주소 보이게").
+   정보창은 그림에 안 들어가므로(SHOT_NOPOP) 주소만 핀 위에 따로 그림. 주소를 아직 못 받았으면 캡처 때 한 번 더 찾아봄 */
+async function mapShotPinAddr(S){const {g,k,W,Hm,R}=S,mc=map.getContainer(),pins=[];
+ map.eachLayer(l=>{if(l&&l.getLatLng&&(l===LPA.pin||l._shotTx))pins.push(l)});
+ for(const m of pins){const ll=m.getLatLng(),pt=map.latLngToContainerPoint(ll);if(pt.x<0||pt.y<0||pt.x>R.width||pt.y>R.height)continue;
+  let L1=[];if(m._shotTx)L1=m._shotTx.slice(0,2);
+  else{let r=m._shotAddr;if(!r)try{r=await lpaAddr(ll)}catch(_){r=null}
+   if(r&&r.d)L1.push(r.d+(r.bn?' ('+r.bn+')':''));if(r&&r.j)L1.push((r.d?'지번 ':'')+r.j)}
+  if(!L1.length)continue;
+  const F=(w,sz)=>`${w} ${sz*k}px "Noto Sans KR","Malgun Gothic",sans-serif`,lh=17*k,pad=7*k,maxW=W-16*k;
+  g.save();g.textBaseline='middle';g.textAlign='left';
+  const ws=L1.map((t,i)=>{g.font=F(i?500:800,i?11.5:13);return Math.min(g.measureText((i?'':'📍 ')+t).width,maxW-2*pad)});
+  const bw=Math.max(...ws)+2*pad,bh=L1.length*lh+2*pad-3*k,px=pt.x*k,py=pt.y*k,tip=30*k;
+  let x=Math.max(8*k,Math.min(W-8*k-bw,px-bw/2)),up=py-tip-bh-8*k>=40*k,y=up?py-tip-bh-8*k:py+12*k;if(!up&&y+bh>Hm-36*k)y=Math.max(8*k,Hm-36*k-bh);
+  g.fillStyle='rgba(255,255,255,.96)';g.strokeStyle='#dc2626';g.lineWidth=2*k;g.shadowColor='rgba(0,0,0,.28)';g.shadowBlur=6*k;
+  g.beginPath();if(g.roundRect)g.roundRect(x,y,bw,bh,7*k);else g.rect(x,y,bw,bh);g.fill();g.shadowBlur=0;g.stroke();
+  /* 꼬리: 상자에서 핀 쪽으로 */
+  const tx=Math.max(x+12*k,Math.min(x+bw-12*k,px));g.beginPath();if(up){g.moveTo(tx-6*k,y+bh);g.lineTo(tx,y+bh+7*k);g.lineTo(tx+6*k,y+bh)}else{g.moveTo(tx-6*k,y);g.lineTo(tx,y-7*k);g.lineTo(tx+6*k,y)}g.closePath();g.fillStyle='#dc2626';g.fill();
+  L1.forEach((t,i)=>{g.font=F(i?500:800,i?11.5:13);g.fillStyle=i?'#334155':'#111827';g.fillText((i?'':'📍 ')+t,x+pad,y+pad+lh*i+lh/2-2*k,bw-2*pad)});
+  g.restore()}}
 async function mapShot(btn){if(MSHOT.busy||!map)return;MSHOT.busy=true;const t0=btn&&btn.innerHTML;if(btn){btn.disabled=true;btn.textContent='⏳'}
  try{const bh=30,B=await mapShotBase([],k=>Math.round(bh*k),null,null,{dom:true}),{g,k,W,Hm}=B,secret=[PIPE.layer,PIPE.layerS].some(l=>l&&map.hasLayer(l));
-  mapShotDeco(B,secret);const ctr=map.getCenter();let blk='';try{blk=blkAt(ctr.lng,ctr.lat)}catch(_){}
+  mapShotDeco(B,secret);await mapShotPinAddr(B);const ctr=map.getCenter();let blk='';try{blk=blkAt(ctr.lng,ctr.lat)}catch(_){}
   const F=(w,sz)=>`${w} ${sz*k}px "Noto Sans KR","Malgun Gothic",sans-serif`,y=Hm+bh*k/2+1.5*k;
   g.fillStyle='#fff';g.fillRect(0,Hm,W,g.canvas.height-Hm);g.fillStyle='#0f766e';g.fillRect(0,Hm,W,3*k);g.textBaseline='middle';
   g.textAlign='left';g.fillStyle='#111827';g.font=F(700,13);g.fillText(`${fmtDT(Date.now())}${blk?' · 소블록 '+blk:''}`,10*k,y,W*.58);
@@ -14682,6 +14702,7 @@ async function lpaShow(ll){if(!map||lpaBusy())return;LPA.at=Date.now();lpaClear(
  const p=LPA.pin=L.marker(ll,{icon:L.divIcon({className:'gs-pin',html:'<span></span>',iconSize:[22,22],iconAnchor:[11,26],popupAnchor:[0,-24]}),zIndexOffset:1000}).addTo(map);
  p.bindPopup(lpaBody(ll,null),{maxWidth:300,autoPan:true}).openPopup();
  let r=null,err='';try{r=await lpaAddr(ll)}catch(e){err=e.message||String(e)}
+ p._shotAddr=r;/* 2026-12-17 🖼 지도 캡처에 핀 주소 넣기 */
  if(LPA.pin===p)p.setPopupContent(lpaBody(ll,r,err))}
 (function(){if(!map)return;const C=map.getContainer();let lp=0,sx=0,sy=0,fired=0;const stop=()=>{clearTimeout(lp);lp=0};
  map.on('contextmenu',e=>{if(lpaBusy())return;if(Date.now()-LPA.at<900)return;lpaShow(e.latlng)});
