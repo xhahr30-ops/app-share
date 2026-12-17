@@ -7920,7 +7920,7 @@ $('f2').onchange=async e=>{const f=e.target.files[0];if(!f)return;
  const hadOld=!!rawFC;blkFile=f.name;
  if(typeof shp==='undefined'){$('shpMsg').textContent='shpjs 라이브러리를 불러오지 못했습니다. 인터넷 연결 확인 후 새로고침하세요.';return}
  $('shpMsg').textContent='SHP 변환 중...';
- const r=new FileReader();r.onload=ev=>shpR(ev.target.result).then(g=>{const gl=[].concat(g),pn=ly=>String(ly.fileName||'').split('/').pop(),isP=ly=>(ly.features||[]).some(f=>f.geometry&&/Polygon/.test(f.geometry.type)),keep=gl.filter(ly=>isP(ly)&&!WN_SKIP_POLY.test(pn(ly)));rawFC={type:'FeatureCollection',features:(keep.length&&keep.length<gl.filter(isP).length?keep:gl).flatMap(x=>x.features)};BLK_HIST=BLK_HIST.concat([{at:Date.now(),kind:hadOld?'전체 교체':'전체 등록',file:f.name,n:rawFC.features.length}]).slice(-200);buildPoly();blkPersist()})
+ const r=new FileReader();r.onload=ev=>shpR(ev.target.result).then(g=>{const gl=[].concat(g),pn=ly=>String(ly.fileName||'').split('/').pop(),isP=ly=>(ly.features||[]).some(f=>f.geometry&&/Polygon/.test(f.geometry.type)),keep=gl.filter(ly=>isP(ly)&&!WN_SKIP_POLY.test(pn(ly)));rawFC={type:'FeatureCollection',features:(keep.length&&keep.length<gl.filter(isP).length?keep:gl).flatMap(x=>x.features)};if(keep.length)gl.filter(isP).forEach(ly=>{const bk=bndKindOf(pn(ly));if(bk)setTimeout(()=>bndAdopt(bk,ly.features||[],pn(ly)).catch(()=>{}),600)});BLK_HIST=BLK_HIST.concat([{at:Date.now(),kind:hadOld?'전체 교체':'전체 등록',file:f.name,n:rawFC.features.length}]).slice(-200);buildPoly();blkPersist()})
   .catch(err=>{$('shpMsg').textContent='SHP 로드 실패: ZIP에 .shp·.dbf(·.prj)가 있는지 확인하세요. '+((err&&err.message)||'')});r.readAsArrayBuffer(f)};
 
 function clean(a){return String(a??'').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF\u00AD]/g,'').replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D~～]/g,'-').replace(/\s*-\s*(?=\d)/g,'-').replace(/(\d)\s*번지/g,'$1').replace(/<[^>]*>/g,'').replace(/\([^)]*\)/g,'').replace(/\[[^\]]*\]/g,'').replace(/외\s*\d*\s*필지/g,'').replace(/\S*\d+블[럭록](\s*\d+(-\d+)?(\s*(로트|롯트))?)?/g,'').replace(/\d+\s*(로트|롯트)/g,'').replace(/\S+지구(?=\s|$)/g,'').replace(/(^|\s)(일원|일대|부근|인근|주변)(?=\s|$)/g,' ').replace(/((?:읍|면)\s+)([가-힣]{1,4})\d+(?=\s+(?:산\s*)?\d)/g,'$1$2리').replace(/([가-힣])\d+(리|동)(?![가-힣])/g,'$1$2').replace(/([가-힣\d]+(?:로|길))(\d+(?:-\d+)?)(?![\d가-힣])/g,'$1 $2')/* 2026-12-16 '학천리 535미라클'(번지에 상호가 붙음) → 번지를 못 읽어 리 중심(산속)에 찍혔음: 번지 뒤 글자를 띄움 */.replace(/([가-힣](?:리|동|가|로|길)\s+(?:산\s*)?\d+(?:-\d+)?)(?=[가-힣A-Za-z])(?!번길|길|번지|가(?:\s|$))/g,'$1 ').replace(/\s+/g,' ').trim()}
@@ -10348,7 +10348,7 @@ async function facParse(buf,msg){msg.textContent='시설물 SHP 읽는 중… (�
  const layers=await facRead(buf),all=[],info=[],bad=[],mt=[];let skip=0;
  for(const ly of layers){skip+=ly.nul||0;const fs=ly.feats.filter(f=>/Point|Polygon/.test(f.g.type));if(!fs.length)continue;
   /* 워터넷 통째 zip: 경계 면 레이어(소블록·중블록·시군 등)는 시설물이 아니므로 건너뜀 */
-  if(layers.length>1&&/Polygon/.test(fs[0].g.type)&&fs[0].p&&fs[0].p.WN_LAYER&&(WN_SKIP_POLY.test(ly.name)||/블록경계|소블록/.test(ly.name))){info.push(`${ly.name} 건너뜀(경계 면)`);continue}
+  if(layers.length>1&&/Polygon/.test(fs[0].g.type)&&fs[0].p&&fs[0].p.WN_LAYER&&(WN_SKIP_POLY.test(ly.name)||/블록경계|소블록/.test(ly.name))){const bk=bndKindOf(ly.name);if(bk){try{bndAdopt(bk,fs.map(f=>({type:'Feature',properties:f.p||{},geometry:f.g})),ly.name)}catch(_){}info.push(`${ly.name} → ${bk==='mb'?'🟪 관리블록':'💧 유량계구역'} 경계 칸(비어 있을 때)`)}else info.push(`${ly.name} 건너뜀(경계 면)`);continue}
   const used=detectCrs(fs.map(f=>({geometry:f.g})),$('fCrs').value);if(!used){bad.push(ly.name);continue}
   const k=facKindOf(ly.name,fs);let n=0;
   for(const f of fs){const t=f.g.type;if(f.p&&f.p._cno){const P={...f.p};f.cno=P._cno;delete P._cno;f.p=P}
@@ -10715,7 +10715,7 @@ async function facSavedShow(v){const box=$('fSaveBox');if(!v){box.hidden=true;$(
  $('fSaved').innerHTML=`💾 <b>상수도 시설물 기준자료</b> · ${esc(v.base)} 기준 · ${v.feats.length.toLocaleString()}개${lastChange(v.hist)}<br><small class="mute">${esc(v.name)} · 저장 ${fmtDT(v.at)}</small>`;
  let has=false;try{has=!!(await IDB.get('facs_prev'))}catch(_){}$('fUndo').hidden=!has;
  $('fHistBox').innerHTML=(v.hist||[]).slice().reverse().slice(0,30).map(histRow).join('<br>')||'이력 없음'}
-function facSet(feats,layers){FAC.feats=feats;FAC.layers=layers||[];$('fPanel').hidden=!feats.length;facIndex()}
+function facSet(feats,layers){FAC.feats=feats;FAC.layers=layers||[];$('fPanel').hidden=!feats.length;facIndex();try{bndFromFacSoon()}catch(_){}}
 async function facRestore(force){if(FAC.feats.length&&!force)return;let v=null;try{v=await IDB.get('facs')}catch(_){return}if(!v||!v.feats||!v.feats.length)return;stoKeep();
  facSet(v.feats,v.layers);$('fMsg').innerHTML=`💾 저장된 기준자료로 지도에 표시했습니다: 시설물 ${v.feats.length.toLocaleString()}개 (종류 ${FAC.kinds.length}개)`;facSavedShow(v)}
 async function facLoad(buf,file){const msg=$('fMsg'),t0=Date.now();
@@ -17637,7 +17637,7 @@ async function mzUi(){const r=MZ.rec,sel=$('mzField');if(!sel)return;
  if(!r){sel.innerHTML='';sel.disabled=true;$('mzEdit').disabled=true;$('mzForget').hidden=true;$('mzUndoB').hidden=true;return}
  const ks=r.fc.features.length?Object.keys(r.fc.features[0].properties||{}):[];sel.innerHTML=ks.map(k=>`<option${k===r.field?' selected':''}>${esc(k)}</option>`).join('');sel.disabled=!ks.length;
  $('mzEdit').disabled=false;$('mzForget').hidden=false;let pv=false;try{pv=!!(await IDB.get('mzone_prev'))}catch(_){}$('mzUndoB').hidden=!pv;
- const lc=(r.hist||[]).slice(-1)[0];mzMsg(`💧 ${esc(r.name||'유량계구역')} · 구역 <b>${r.fc.features.length}</b>개 · ${fmtDT(r.at)}${lc?` · 마지막: ${esc(lc.kind)}`:''}`)}
+ const lc=(r.hist||[]).slice(-1)[0];mzMsg(`💧 ${esc(r.name||'유량계구역')} · 구역 <b>${r.fc.features.length}</b>개 · ${fmtDT(r.at>1?r.at:(lc&&lc.at)||r.at)}${lc?` · 마지막: ${esc(lc.kind)}`:''}`)}
 async function mzRestore(){let v=null;try{v=await IDB.get('mzone')}catch(_){}if(!v||!v.fc)return mzUi();if(MZ.rec&&MZ.rec.at>=v.at)return;await mzSet(v,false)}
 /* 소블록 경계 기록(백업·공유 받기)에 실린 유량계구역: 더 새것일 때만 바꿈. 기록에 없으면 이 기기 것을 다시 실어 둠 */
 async function mzFromBlocks(v){if(!v)return;let cur=MZ.rec;if(!cur){try{cur=await IDB.get('mzone')}catch(_){}}
@@ -17720,7 +17720,7 @@ async function mbUi(){const r=MB.rec,sel=$('mbField');if(!sel)return;
  if(!r){sel.innerHTML='';sel.disabled=true;$('mbEdit').disabled=true;$('mbForget').hidden=true;$('mbUndoB').hidden=true;return}
  const ks=r.fc.features.length?Object.keys(r.fc.features[0].properties||{}):[];sel.innerHTML=ks.map(k=>`<option${k===r.field?' selected':''}>${esc(k)}</option>`).join('');sel.disabled=!ks.length;
  $('mbEdit').disabled=false;$('mbForget').hidden=false;let pv=false;try{pv=!!(await IDB.get('mblock_prev'))}catch(_){}$('mbUndoB').hidden=!pv;
- const lc=(r.hist||[]).slice(-1)[0];mbMsg(`🟪 ${esc(r.name||'관리블록')} · 블록 <b>${r.fc.features.length}</b>개 · ${fmtDT(r.at)}${lc?` · 마지막: ${esc(lc.kind)}`:''}`)}
+ const lc=(r.hist||[]).slice(-1)[0];mbMsg(`🟪 ${esc(r.name||'관리블록')} · 블록 <b>${r.fc.features.length}</b>개 · ${fmtDT(r.at>1?r.at:(lc&&lc.at)||r.at)}${lc?` · 마지막: ${esc(lc.kind)}`:''}`)}
 async function mbRestore(){let v=null;try{v=await IDB.get('mblock')}catch(_){}if(!v||!v.fc)return mbUi();if(MB.rec&&MB.rec.at>=v.at)return;await mbSet(v,false)}
 /* 소블록 경계 기록(백업·공유 받기)에 실린 관리블록: 더 새것일 때만 바꿈. 기록에 없으면 이 기기 것을 다시 실어 둠 */
 async function mbFromBlocks(v){if(!v)return;let cur=MB.rec;if(!cur){try{cur=await IDB.get('mblock')}catch(_){}}
@@ -17774,6 +17774,28 @@ function mbApplyDraft(){const fs=MB.fc.features,ch=[...BE.draft.keys()].filter(f
   try{const c=turf.center({type:'FeatureCollection',features:ch.map(fi=>MB.fc.features[fi])}).geometry.coordinates;chgAdd({k:'ref',mine:1,by:chgMe(),n:ch.length,id:names.slice(0,3).join(', ')+(names.length>3?` 외 ${names.length-3}`:''),tx:`관리블록 경계 수정 ${ch.length}개 (${names.slice(0,3).join(', ')}${names.length>3?' …':''})`,ll:[c[1],c[0]]})}catch(_){}
   feUi();beDraw();feMsg(`✅ 관리블록 경계 ${ch.length}개를 저장했습니다.`)})}
 setTimeout(()=>{mbRestore().catch(e=>console.warn('관리블록 불러오기',e))},80);
+/* 2026-12-17 "관리블록·유량계 경계가 도면에는 있는데 레이어에 0개": 관리블록·유량계구역 면은 시설물 SHP(또는 워터넷 통째 zip·소블록 경계 zip)에 함께 들어 있어
+   시설물 면으로만 그려지거나 경계 칸에서 건너뛰었고, 🟪 관리블록·💧 유량계구역 경계 칸으로는 아무것도 들어가지 않았음.
+   → 그 칸이 비어 있으면 같은 면을 경계 칸에도 자동으로 넣음(at:1 = 아주 옛것이라 공유로 받은 진짜 경계·앱에서 고친 것이 있으면 그쪽이 이김). */
+const BND_K={mb:{re:MB_RE,Z:()=>MB,set:(r,s)=>mbSet(r,s),sh:()=>mbShared(),fa:fs=>mbFieldAuto(fs),idb:'mblock',lab:'🟪 관리블록',msg:h=>mbMsg(h)},
+ mz:{re:MZ_RE,Z:()=>MZ,set:(r,s)=>mzSet(r,s),sh:()=>mzShared(),fa:fs=>mzFieldAuto(fs),idb:'mzone',lab:'💧 유량계구역',msg:h=>mzMsg(h)}};
+const bndKindOf=nm=>MB_RE.test(nm)?'mb':MZ_RE.test(nm)?'mz':'';
+async function bndAdopt(kind,feats,from,wgs){const D=BND_K[kind];if(!D||!feats||!feats.length)return 0;if(D.Z().rec)return 0;
+ let cur=null;try{cur=await IDB.get(D.idb)}catch(_){}if(cur&&cur.fc)return 0;
+ let fs,crs='EPSG:4326';if(wgs)fs=feats.filter(f=>f.geometry&&/Polygon/.test(f.geometry.type));else{const P=polyWgs(feats);if(!P)return 0;fs=P.feats;crs=P.used}
+ if(!fs.length)return 0;if(D.Z().rec)return 0;
+ const rec={name:String(from||'시설물 면'),at:1,crs,field:D.fa(fs),fc:{type:'FeatureCollection',features:fs},hist:[{at:Date.now(),kind:'자동 등록('+String(from||'')+')',n:fs.length}]};
+ await D.set(rec,true);try{D.sh()}catch(_){}
+ D.msg(`✅ ${D.lab} 경계 <b>${fs.length}</b>개를 <b>${esc(String(from||''))}</b>에서 자동으로 넣었습니다 · 이름 칸 <b>${esc(rec.field||'없음')}</b><br><small class="mute">도면(시설물·워터넷 SHP)에 함께 들어 있던 면입니다. 🛠 편집 › 🗺️ 소블록 탭 › 고칠 대상에서 고칠 수 있습니다.</small>`);
+ try{layKey='';layRender()}catch(_){}return fs.length}
+/* 이미 들어 있는 시설물 가운데 관리블록·유량계구역 면 → 경계 칸 (시작할 때·시설물 넣을 때) */
+let bndFacT=0;function bndFromFacSoon(){clearTimeout(bndFacT);bndFacT=setTimeout(()=>bndFromFac().catch(e=>console.warn('경계 자동',e)),2500)}
+async function bndFromFac(){if(typeof FAC==='undefined'||!FAC.feats||!FAC.feats.length)return;const by={mb:new Map(),mz:new Map()};
+ for(const f of FAC.feats){if(!f.a||!/Polygon/.test(f.a.type)||(f.p&&f.p._del))continue;const nm=String(f.k||'')+' '+((()=>{try{return facKindInfo(f.k).name}catch(_){return ''}})());const kd=bndKindOf(nm);if(!kd)continue;
+  const m=by[kd];if(!m.has(f.k))m.set(f.k,[]);m.get(f.k).push({type:'Feature',properties:{...(f.p||{})},geometry:f.a})}
+ for(const kd of ['mb','mz']){const m=by[kd];if(!m.size)continue;const ks=[...m.keys()],fs=ks.flatMap(k=>m.get(k));
+  let nm='';try{nm=ks.map(k=>facKindInfo(k).name||k).join(', ')}catch(_){nm=ks.join(', ')}await bndAdopt(kd,fs,'시설물 '+nm,true)}}
+
 try{feInit()}catch(e){console.warn('시설물 편집',e)}
 
 /* 휴대폰 상단 ☰ 메뉴: 열고 닫기 (바깥 누르기·Esc·항목 누르면 닫힘) */
