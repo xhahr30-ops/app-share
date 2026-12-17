@@ -6747,6 +6747,8 @@ function uiClHint(){const h=document.getElementById('uiClHint');if(!h)return;let
 /* ===================== ⚙️ 유저설정 모드: 지도 표시 설정 (이 기기 브라우저에 저장 · geo- 로 시작하므로 백업 파일에도 포함) ===================== */
 var UI={leg:true,legMin:false,lbl:'off',lblZ:17,cl:'off',clR:'all',clZ:18,bcol:'hc',fsz:1,pw:1,lblPx:11,hop:'on',hopZ:17,hopEnd:1,allOff:false,snap:null},mapFsToggle=null,blkHalo=null;
 var UI_NEW=true;try{const r=localStorage.getItem('geo-ui');UI_NEW=!r;const v=JSON.parse(r||'{}');if(v&&typeof v==='object')Object.assign(UI,v)}catch(_){}
+/* 2026-12-17: 옛 라벨 형식 '관종 + 구경 + 매설년도'(all)는 없앰 → '매설년도/관종/구경'(ymd, 2002/PE/Φ200)으로 바꿔 씀 */
+if(UI.lbl==='all')UI.lbl='ymd';
 function uiSave(){try{localStorage.setItem('geo-ui',JSON.stringify(UI))}catch(_){}}
 /* 다시 열 때 그대로: 지도 위치·확대(UI.view)·배경 지도(UI.base·UI.ovl)·지도 위 선택칸(UI.sel)
    저장된 위치가 있으면 처음 자료를 불러오는 동안은 자동 맞춤(fitBounds)을 하지 않음 → 지도를 만지거나 30초가 지나면 평소대로 */
@@ -6827,7 +6829,7 @@ function plblDraw(){const cv=PLB.cv;if(!cv||!map)return;PLB.n=0;const lo=lsOf('p
  const z=map.getZoom(),onM=!!(PIPE.layer&&map.hasLayer(PIPE.layer)),onS=!!(PIPE.layerS&&map.hasLayer(PIPE.layerS));
  /* 2026-12-15: 🟣 최근관로(②-1b 별도 관리 관로)에도 같은 라벨 — 지도에 보이는 관만 */
  const okM=!!(PIPE.grid&&PIPE.feats.length&&(onM||onS)),okP2=typeof P2!=='undefined'&&P2.on&&P2.feats.length>0;
- const auto=plblMob()&&z>=PLB_MZ&&(UI.lbl==='off'||z<UI.lblZ);PLB.m=auto?'ymd':UI.lbl;
+ const auto=plblMob()&&z>=PLB_MZ;/* 폰 줌 20 이상은 켜 둔 형식과 상관없이 '년도/관종/Φ구경' */PLB.m=auto||UI.lbl==='all'?'ymd':UI.lbl;
  if(!auto&&(UI.lbl==='off'||z<UI.lblZ)||UI.allOff||(!okM&&!okP2)){cv.style.display='none';uiLblHint();return}
  const sz=map.getSize(),dpr=mapDpr(2);
  L.DomUtil.setPosition(cv,map.containerPointToLayerPoint([0,0]));
@@ -6959,7 +6961,7 @@ function uiInit(){if(!map)return;plblInit();
 <div class="uig" style="border:0;margin-top:2px">🚰 상수관로</div>
 <div id="uiPipeBox"></div><p class="uin" id="uiPipeNo">왼쪽 ③ 상수관로에 SHP를 올리면 지도 표시·색상 기준·원거리 기준이 여기 나타납니다.</p>
 <div class="uig">🏷️ 관로 라벨</div>
-<label class="uif">관종 / 구경 / 매설년도<select id="uiLbl" class="msel">${opt([['off','끔'],['mat','관종'],['dia','구경'],['both','관종 + 구경'],['yr','매설년도'],['all','관종 + 구경 + 매설년도'],['ymd','매설년도/관종/구경 (2002/PE/Φ200)']])}</select></label>
+<label class="uif">관종 / 구경 / 매설년도<select id="uiLbl" class="msel">${opt([['off','끔'],['mat','관종'],['dia','구경'],['both','관종 + 구경'],['yr','매설년도'],['ymd','매설년도/관종/구경 (2002/PE/Φ200)']])}</select></label>
 <label class="uif">보이기 시작<select id="uiLblZ" class="msel">${opt([['16','줌 16부터'],['17','줌 17부터 (권장)'],['18','줌 18부터']])}</select></label>
 <p class="uin" id="uiLblHint" hidden></p>
 <div class="uig">⌒ 관로 교차 반원 <small>(꼭짓점 없이 지나가기만 하는 곳)</small></div>
