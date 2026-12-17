@@ -16225,12 +16225,19 @@ function pedInfo(){const box=$('pedBox');if(!box)return;const L=pedLive(),nh=hop
  $('pedSum').innerHTML=`🛠 관로 현장 수정 <b>${L.length.toLocaleString()}</b>개 <small class="mute">(추가·나눔 ${c.a} · 모양 ${c.g} · 폐관 ${c.d} · 속성 ${c.p}${nh?` · 교차 반원 ${nh}곳`:''})</small>${PED.orph.length?` · <span class="c-am">기준자료에서 못 찾음 ${PED.orph.length}</span>`:''}${PED.conf.length?` · <span class="c-am">같은 관로 겹친 수정 ${PED.conf.length} (최신 것 사용)</span>`:''}${sh?(PED.dirty?' · <b class="c-am">⏫ 올리기 필요</b>':' · ✅ 공유 서버와 같음'):''}`}
 /* ---- 편집 화면 (🛠 편집 모드 🚰 관로 탭) ---- */
 function peVerts(fi){const f=PIPE.feats[fi],r=[];if(!f)return r;lineParts(f.geometry).forEach((p,pi)=>p.forEach((c,vi)=>r.push({pi,vi,n:p.length,c,cp:map.latLngToContainerPoint([c[1],c[0]])})));return r}
-function peHit(cp,all){const ll=map.containerPointToLatLng(cp),h=nearestPipe(ll.lng,ll.lat,PE_HIT*feMpp(),all!==false);if(!h)return -1;const f=PIPE.feats[h.fi];if(PIPE.hm&&PIPE.hm[h.fi])return -1;/* 끈 레이어·항목 관로는 안 잡힘 */return f&&!f.properties._빈?h.fi:-1}
+/* 2026-12-17 사용자 '상수관로가 폐관에 우선 붙는 문제': 폐관(빨간 점선)과 쓰는 관로가 겹치거나 붙어 있으면 쓰는 관로 먼저.
+   폐관은 쓰는 관로보다 화면 4픽셀 넘게 더 가까울 때만(= 폐관을 똑바로 눌렀을 때) 잡음 */
+function peHit(cp,all){const ll=map.containerPointToLatLng(cp),m=feMpp();let h=nearestPipe(ll.lng,ll.lat,PE_HIT*m,all!==false);if(!h)return -1;
+ if(all!==false&&PIPE.feats[h.fi]&&PIPE.feats[h.fi].properties._폐관){const q=nearestPipe(ll.lng,ll.lat,PE_HIT*m,false);if(q&&q.d-h.d<4*m&&!(PIPE.hm&&PIPE.hm[q.fi]))h=q}const f=PIPE.feats[h.fi];if(PIPE.hm&&PIPE.hm[h.fi])return -1;/* 끈 레이어·항목 관로는 안 잡힘 */return f&&!f.properties._빈?h.fi:-1}
 /* 놓을 자리: 시설물 점(밸브 등)이 가까우면 시설물, 아니면 관로 선·끝 (ex = 지금 고치는 관로는 빼고)
    facOnly = 가운데 꼭짓점: 시설물에만 붙고 다른 관로 선에는 안 붙음 */
+/* 자석에서 뺄 시설물(2026-12-17): ① 레이어에서 끄거나 이 줌에서 안 보이는 시설물(안 보이는 점에 붙어 폐관 쪽으로 끌려감)
+   ② 폐관 위에만 있는 시설물(0.5m 안에 폐관만 있고 쓰는 관로는 없음 — 옛 관의 밸브·관말) */
+function peFacSkip(i,z){try{const k=FAC.kinds[FAC.k[i]];if(typeof facOn==='function'&&!facOn(k,z))return true;if(!PIPE.segs||!PIPE.grid)return false;
+ const a=nearestPipe(FAC.x[i],FAC.y[i],.5,true);if(!a||!PIPE.feats[a.fi]||!PIPE.feats[a.fi].properties._폐관)return false;return !nearestPipe(FAC.x[i],FAC.y[i],.5,false)}catch(_){return false}}
 function peSnapAt(cp,ex,facOnly){const ll=map.containerPointToLatLng(cp);if(!FE.snap)return{lat:ll.lat,lng:ll.lng,raw:1,fi:-1};const m=feMpp();
  if(FAC.n&&FAC.grid){const R=FE_R*.6*m,dg=R/111000,c=Math.cos(ll.lat*Math.PI/180);let bd=Infinity,bi=-1;
-  for(const i of facQuery(ll.lng-dg/c,ll.lat-dg,ll.lng+dg/c,ll.lat+dg)){if(FAC.dl[i])continue;const d=Math.hypot((FAC.x[i]-ll.lng)*c*111320,(FAC.y[i]-ll.lat)*110574);if(d<bd){bd=d;bi=i}}
+  const z=map.getZoom();for(const i of facQuery(ll.lng-dg/c,ll.lat-dg,ll.lng+dg/c,ll.lat+dg)){if(FAC.dl[i])continue;const d=Math.hypot((FAC.x[i]-ll.lng)*c*111320,(FAC.y[i]-ll.lat)*110574);if(d<bd&&!peFacSkip(i,z)){bd=d;bi=i}}
   if(bi>=0&&bd<=R)return{lat:FAC.y[bi],lng:FAC.x[bi],fac:bi,fi:-1}}
  const s=facOnly?null:pipeSnap(ll.lng,ll.lat,FE_R*m,FE_VR*m,ex);return s||{lat:ll.lat,lng:ll.lng,raw:1,fi:-1}}
 function peSnapTxt(s){if(!s)return '';if(s.fac!=null){const I=facKindInfo(FAC.kinds[FAC.k[s.fac]]);return `🧲 시설물(${esc(I.name)}${FAC.pt[s.fac].p&&FAC.pt[s.fac].p['관리번호']?' '+esc(FAC.pt[s.fac].p['관리번호']):''})에 붙음`}return feSnapTxt(s)}
@@ -25200,11 +25207,14 @@ try{rpInit()}catch(e){console.warn('교체 완료',e)}
 const SEL={fi:new Set(),p2:new Set(),p2src:null,kind:'all',miss:null,src:null,tap:false,mode:'add',part:true,svc:true,hist:[],rg:[],rgH:[],L:null,cv:null,ev:0,key:'',drawing:false,box:null,boxAt:0,open:false,fold:false,el:null};
 function selOk(){if(SEL.src&&SEL.src!==PIPE.raw){SEL.fi.clear();SEL.p2.clear();SEL.hist=[];SEL.rg=[];SEL.rgH=[]}SEL.src=PIPE.raw;
  {const Q=selP2(),v=Q&&Q.v||null;if(SEL.p2src!==v){SEL.p2.clear();SEL.p2src=v}if(Q)for(const i of SEL.p2)if(!Q.feats[i])SEL.p2.delete(i)}
- for(const fi of SEL.fi){const f=PIPE.feats[fi];if(!f||!f.properties||f.properties._빈||f.properties._폐관)SEL.fi.delete(fi)}return SEL.fi}
+ {const ab=selAbOk();for(const fi of SEL.fi){const f=PIPE.feats[fi];if(!f||!f.properties||f.properties._빈||f.properties._폐관&&!ab)SEL.fi.delete(fi)}}return SEL.fi}
 function selFeats(){selOk();return [...SEL.fi].sort((a,b)=>a-b).map(fi=>({fi,f:PIPE.feats[fi]}))}
 function selPush(){SEL.rgH.push(SEL.rg.slice());if(SEL.rgH.length>20)SEL.rgH.shift();{const h=[...SEL.fi];h.p2=[...SEL.p2];SEL.hist.push(h)}if(SEL.hist.length>20)SEL.hist.shift()}
 /* 관로 층이 켜져 있고 숨김 분류가 아닌 관로만 고를 수 있음 */
-function selCan(f){if(!f||!f.properties||f.properties._빈||f.properties._폐관||!f.geometry)return false;if(typeof pcHid==='function'&&pcHid(f))return false;
+/* 2026-12-17 사용자 '폐관도 MA기능 등 캐드 명령어 가능하게': 🛠 편집 관로에서 캐드 명령을 하는 동안만 폐관(빨간 점선)도 고름.
+   명령이 끝나면 selOk가 다시 뺌(물길해석 보내기·내보내기에는 폐관 안 들어감) */
+function selAbOk(){return typeof FE!=='undefined'&&FE.on&&FE.obj==='pipe'&&typeof CAD!=='undefined'&&!!CAD.cmd}
+function selCan(f){if(!f||!f.properties||f.properties._빈||f.properties._폐관&&!selAbOk()||!f.geometry)return false;if(typeof pcHid==='function'&&pcHid(f))return false;
  const onM=!!(PIPE.layer&&map.hasLayer(PIPE.layer)),onS=!!(PIPE.layerS&&map.hasLayer(PIPE.layerS)),svc=attrOf(f).use==='급수관';if(svc&&!SEL.svc)return false;return svc?onS:onM}
 /* ── 2026-12-09 B안: 고를 종류(전체·🏭 공업관로·🆕 신설관로) + 🟣 최근 관로(②-1b 별도 관리)도 고르기 → 🌊 물길해석으로 ──
    🆕 신설관로 = 최근 관로 중 기존 관로(②-1)에 없는 자리(🔍 비교 기준). 최근 관로 중 기존 관로와 같은 자리는 겹쳐 보내지 않게 그 자리 기존 관로를 고름
