@@ -16454,7 +16454,7 @@ function cadPrompt(){const cur=cadCur(),st=CAD.st,o=FE.obj,what=o==='pipe'?'관�
  if(cur==='br')return '자를 자리를 누르세요 · Enter 끝';
  if(cur==='erase')return o==='pipe'?'지울 관로를 누르세요 · 여러 번 · Enter 끝':'삭제 표시할 시설을 누르세요';
  if(cur==='abandon')return '폐관 표시할 관로를 누르세요 (땅에 남은 안 쓰는 관)';
- if(cur==='move'||cur==='copy'){if(st==='pick')return `${cur==='move'?'옮길':'복사할'} ${what}을 누르세요`;if(st==='base')return '기준점을 누르세요 (관로 끝·밸브에 붙음)';
+ if(cur==='move'||cur==='copy'){if(st==='pick')return `${cur==='move'?'옮길':'복사할'} ${what}${o==='pipe'?'를':'을'} 누르세요`;if(st==='base')return '기준점을 누르세요 (관로 끝·밸브에 붙음)';
   return (cur==='move'?'옮길 곳':'놓을 곳')+'을 누르거나 거리(m)를 치세요'+(cur==='copy'?' · 여러 번 · Enter 끝':'')}
  if(cur==='rotate')return st==='pick'?'회전할 시설(밸브)을 누르세요':'회전 각도(°, 회전 칸과 같은 값)를 치거나 향할 쪽을 누르세요';
  if(cur==='extend')return '늘일 관로의 끝 가까이를 누르세요 · <i>Shift+누르기 = 잘라내기</i> · 여러 번 · Enter 끝';
@@ -16649,6 +16649,44 @@ function cadFsBoxInit(){if(CAD.fsBox||!map)return;CAD.fsBox=1;const mc=map.getCo
    cadFsDraw();cadSay(`${sb?'➖':'➕'} 시설 ${n}개 ${sb?'뺌':'더함'} · `+(CAD.fs.size?`고른 시설 ${CAD.fs.size}개 · M·CO·E·MA = 모두에 · Esc 풀기`:'고른 시설 없음'))};
   document.addEventListener('pointermove',mv,true);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true)},true)}
 {const f1=feUi;feUi=function(){f1.apply(this,arguments);try{cadFsBoxInit();cadFsDraw()}catch(e){console.warn('시설 여러 개 고르기',e)}}}
+/* ===== 명령 뒤 끌어서 고르기 (2026-12-17 사용자 '캐드 명령어 실행후 드래그 선택기능 추가')
+ 오토캐드 '객체 선택:'처럼 M·CO·E·AB·REV(관로)·M·CO·E(시설)를 치고 고르는 단계에서 Shift 없이 마우스 왼쪽으로 끌면 네모로 여러 개 고름.
+ 관로: 위→아래 = 창(파랑 실선, 다 들어간 것만) · 아래→위 = 걸치기(초록 점선, 닿으면) — 12-15 Shift+끌기와 같은 방향. Ctrl·Alt 같이 = 빼기(빨강).
+ 고른 뒤에는 누르기 = 더하기·빼기, 다시 끌기 = 더 고르기, Enter·Space = 명령 실행(고른 것 모두에 한 번에). MA는 원본을 누른 뒤 대상 단계에서 끌기.
+ 지도 옮기기는 이 단계에서 휠 단추 끌기·✋. 손가락(터치)은 예전처럼 지도 옮기기. */
+function cadDragSt(){const c=CAD.cmd,o=FE.obj;if(!FE.on||!c)return false;
+ if(o==='pipe')return(['move','copy','erase','abandon','rev'].includes(c)&&CAD.st==='pick')||(c==='match'&&CAD.st==='to'&&!CAD.many);
+ if(o==='fac')return['move','copy','erase'].includes(c)&&CAD.st==='pick';return false}
+function cadDragN(){return FE.obj==='pipe'?cadManyPipes().length:FE.obj==='fac'?cadManyFacs().length:0}
+async function cadDragRun(){const c=CAD.cmd,o=FE.obj,mn=o==='pipe'?cadManyPipes():cadManyFacs();if(!mn.length){cadSay('고른 것이 없습니다. '+cadPrompt());return}
+ CAD.many=mn;if(c==='match')return cadMaMany();CAD.fi=-1;CAD.fac=null;if(o==='pipe'){PE.sel=-1;PE.v=null}else FE.sel=-1;feUi();return cadManyStart(c)}
+function cadDragInit(){if(CAD.dragOn||!map)return;CAD.dragOn=1;const mc=map.getContainer();
+ mc.addEventListener('pointerdown',e=>{if(!cadDragSt()||e.button!==0||e.pointerType==='touch'||(typeof PANH!=='undefined'&&PANH.on))return;
+  if(FE.obj==='pipe'&&e.shiftKey)return;/* 관로 Shift+끌기는 selBoxInit이 함 */
+  if(e.target.closest&&e.target.closest('.leaflet-control,.leaflet-popup,.phed,.uiset,.gsrch,.dfp,.mktx,#selCard,.shdraw'))return;
+  const r=mc.getBoundingClientRect(),P=e2=>L.point(e2.clientX-r.left,e2.clientY-r.top),p0=P(e),dr=map.dragging&&map.dragging.enabled(),ob=FE.obj,id=e.pointerId;
+  if(dr)map.dragging.disable();let rc=null,moved=false;const sub=e.ctrlKey||e.altKey||e.metaKey;
+  const mv=e2=>{if(e2.pointerId!==id)return;const p=P(e2);if(!moved&&p.distanceTo(p0)<6)return;moved=true;const b=L.latLngBounds(map.containerPointToLatLng(p0),map.containerPointToLatLng(p)),cr=ob==='pipe'&&p.y<p0.y,
+    sty={color:sub?'#dc2626':cr?'#16a34a':'#2563eb',weight:2,dashArray:cr?'6 4':null,fillOpacity:.08,interactive:false};
+   if(!rc)rc=L.rectangle(b,sty).addTo(map);else{rc.setBounds(b);rc.setStyle(sty)}};
+  const up=e2=>{if(e2.pointerId!==id)return;document.removeEventListener('pointermove',mv,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',up,true);
+   if(dr&&!(typeof MLOCK!=='undefined'&&(MLOCK.user||MLOCK.auto)))map.dragging.enable();if(rc)rc.remove();if(!moved||e2.type!=='pointerup')return;FE.justDrag=Date.now();if(typeof SEL!=='undefined')SEL.boxAt=Date.now();
+   const p1=P(e2),b=L.latLngBounds(map.containerPointToLatLng(p0),map.containerPointToLatLng(p1)),sb=sub||e2.ctrlKey||e2.altKey||e2.metaKey;
+   if(ob==='pipe'){const RG=[[b.getWest(),b.getNorth()],[b.getEast(),b.getNorth()],[b.getEast(),b.getSouth()],[b.getWest(),b.getSouth()]],cr=p1.y<p0.y,k0=SEL.part;SEL.part=cr;
+    selByRing(RG,cr?'걸치기(아래→위)':'창(위→아래)',sb).catch(er=>console.warn('끌어 고르기',er)).finally(()=>{SEL.part=k0;cadSay(cadPrompt())});return}
+   let n=0;for(let i=0;i<FAC.pt.length;i++){if(!b.contains([FAC.y[i],FAC.x[i]]))continue;const f=FAC.pt[i];if(sb){if(CAD.fs.delete(f))n++}else if(!CAD.fs.has(f)){CAD.fs.add(f);n++}}
+   cadFsDraw();cadSay(`${sb?'➖':'➕'} 시설 ${n}개 ${sb?'뺌':'더함'} · `+cadPrompt())};
+  document.addEventListener('pointermove',mv,true);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true)},true)}
+{const f1=feUi;feUi=function(){f1.apply(this,arguments);try{cadDragInit()}catch(e){console.warn('명령 뒤 끌어 고르기',e)}}}
+/* 고른 게 있으면: 누르기 = 더하기·빼기(명령 바로 안 함), Enter = 모두에 실행 */
+{const c0=cadClick;cadClick=function(cp,e){if(FE.on&&cadDragSt()&&cadDragN()){
+  if(FE.obj==='pipe'){if(!selTapCp(cp))cadSay('누른 자리 가까이 고를 관로가 없습니다. '+cadPrompt());else cadSay(cadPrompt());return true}
+  const i=facHitAt(cp);if(i<0){cadSay('누른 자리에 시설이 없습니다. '+cadPrompt());return true}cadFsToggle(i,e&&(e.ctrlKey||e.altKey||e.metaKey));cadSay(cadPrompt());return true}
+ return c0.apply(this,arguments)}}
+{const s0=cadSubmit;cadSubmit=async function(){if(!CAD.buf.trim()&&cadDragSt()&&cadDragN()){CAD.buf='';return cadDragRun()}return s0.apply(this,arguments)}}
+{const p0=cadPrompt;cadPrompt=function(){const t=p0.apply(this,arguments);if(!cadDragSt())return t;const n=cadDragN(),ob=FE.obj==='pipe'?'관로':'시설',nm={move:'옮기기',copy:'복사',erase:FE.obj==='pipe'?'지우기':'삭제 표시',abandon:'폐관 표시',rev:'방향 뒤집기',match:'레이어 맞추기'}[CAD.cmd]||'';
+ if(n)return `☑ 고른 ${ob} ${n.toLocaleString()}개 · 누르기 = 더하기·빼기 · 끌기 = 더 고르기 · <b>Enter = ${nm}</b> · Esc 취소`;
+ return t+(CAD_PC()?` · <i>끌기 = 여러 개 고르기`+(FE.obj==='pipe'?' (위→아래 창·아래→위 걸치기)':'')+'</i>':'')}}
 /* Esc: 고른 것 풀기 (시설 → 관로 선택) */
 function cadManyClear(){if(FE.obj==='fac'&&CAD.fs.size){CAD.fs.clear();cadFsDraw();cadSay('고른 시설을 모두 풀었습니다.');return true}
  if(FE.obj==='pipe'&&typeof SEL!=='undefined'&&(SEL.fi.size||SEL.p2.size)){selPush();SEL.fi.clear();SEL.p2.clear();try{selDraw(true);selCardShow();selChip()}catch(_){}cadSay('고른 관로를 모두 풀었습니다. (☑ 선택 창 ↶ 로 되살리기)');return true}return false}
@@ -25295,7 +25333,7 @@ function selBoxInit(){if(!map||SEL.boxOn)return;SEL.boxOn=1;try{map.boxZoom.disa
    if(dr&&!(MLOCK.user||MLOCK.auto))map.dragging.enable();if(rc)rc.remove();if(!moved)return;SEL.boxAt=Date.now();
    const b=L.latLngBounds(map.containerPointToLatLng(p0),map.containerPointToLatLng(P(e2)));
    const RG=[[b.getWest(),b.getNorth()],[b.getEast(),b.getNorth()],[b.getEast(),b.getSouth()],[b.getWest(),b.getSouth()]],sb=sub||(e2.ctrlKey||e2.altKey||e2.metaKey);
-   if(typeof FE!=='undefined'&&FE.on){const cr=P(e2).y<p0.y,k0=SEL.part;SEL.part=cr;selByRing(RG,cr?'걸치기(아래→위)':'창(위→아래)',sb).finally(()=>{SEL.part=k0;try{cadSay(`☑ 고른 관로 ${SEL.fi.size.toLocaleString()}개 · M·CO·E·MA·REV·GAP = 모두에 한 번에 · Esc 풀기`)}catch(_){}});return}
+   if(typeof FE!=='undefined'&&FE.on){const cr=P(e2).y<p0.y,k0=SEL.part;SEL.part=cr;selByRing(RG,cr?'걸치기(아래→위)':'창(위→아래)',sb).finally(()=>{SEL.part=k0;try{cadSay(typeof cadDragSt==='function'&&cadDragSt()?cadPrompt():`☑ 고른 관로 ${SEL.fi.size.toLocaleString()}개 · M·CO·E·MA·REV·GAP = 모두에 한 번에 · Esc 풀기`)}catch(_){}});return}
    selByRing(RG,'Shift+끌기 네모',sb)};
   document.addEventListener('pointermove',mv,true);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true)},true)}
 
