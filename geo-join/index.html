@@ -7084,7 +7084,7 @@ function uiInit(){if(!map)return;plblInit();
  q('uiBcF').oninput=q('uiBcF').onchange=e=>{UI.bcF=e.target.value;uiSave();if(polyL)blkColorApply()};
  q('uiFsz').onchange=e=>{UI.fsz=+e.target.value||1;uiSave();if(typeof facDraw==='function')facDraw()};
  q('uiPw').onchange=e=>{UI.pw=+e.target.value||1;uiSave();if(PIPE.fc)renderPipes()};
- q('uiLblPx').onchange=e=>{UI.lblPx=+e.target.value||11;uiSave();plblSoon();facDraw();ptDraw()};
+ q('uiLblPx').onchange=e=>{const o=+UI.lblPx||11;UI.lblPx=+e.target.value||11;uiSave();try{lstScaleOwn(false,UI.lblPx/o)}catch(_){}plblSoon();facDraw();ptDraw();try{lstRender()}catch(_){}};
  q('uiAll').onclick=uiAllToggle;{const r=q('uiPcZ'),v=q('uiPcZv'),sh=()=>{const z=pcZGet();r.value=z;v.textContent=z+'%'};sh();r.oninput=()=>{pcZSet(+r.value,false);sh()};r.onchange=()=>{pcZSet(+r.value,true);sh()};q('uiPcZ0').onclick=()=>{pcZSet(85,true);sh()}}q('uiZpos').onclick=()=>zpReset(true);q('uiChOrd').onclick=()=>chipOrdOpen();{const r=q('uiChZ'),v=q('uiChZv'),sh=()=>{const z=chipZGet();r.value=z;v.textContent=z+'%'};sh();r.oninput=()=>{chipZSet(+r.value,false);sh()};r.onchange=()=>{chipZSet(+r.value,true);sh()};q('uiChZ0').onclick=()=>{chipZSet(100,true);sh()}}
  q('uiFs').onclick=()=>{if(mapFsToggle)mapFsToggle();setTimeout(uiPanelSync,200)};
  q('uiSite').onclick=()=>siteSwitch();{const hb=q('uiHq');if(hb)hb.onclick=()=>{if(window.hqAdmin)hqAdmin()}}q('uiFsNat').value=UI.fsNat==='off'?'off':'on';q('uiFsNat').onchange=e=>{UI.fsNat=e.target.value;uiSave()};q('uiFsStart').value=UI.fsStart||'auto';q('uiFsStart').onchange=e=>{UI.fsStart=e.target.value;uiSave()};if(q('uiSzn')){q('uiSzn').value=UI.szn||'auto';q('uiSzn').onchange=e=>{UI.szn=e.target.value;uiSave();if(window.szn)szn.apply()};q('uiSznCard').value=UI.sznCard==='off'?'off':'on';q('uiSznCard').onchange=e=>{UI.sznCard=e.target.value;uiSave()};q('uiSznNow').onclick=()=>{if(window.szn)szn.card(true)}}
@@ -8427,7 +8427,7 @@ try{if(localStorage.getItem('geo-side')==='1')setSide(true,false)}catch(_){}
  if(v.key)setupVworld();else $('vwMsg').innerHTML='vworld.kr에서 무료 인증키를 받을 때 서비스 URL에 <b>'+esc(location.origin)+'</b> 를 등록하세요.'}
 try{const v=localStorage.getItem('geo-lbl');if(v)$('lblMode').value=v;const z=localStorage.getItem('geo-lblsz');if(z)$('lblSize').value=z}catch(_){}
 $('lblMode').onchange=()=>{try{localStorage.setItem('geo-lbl',$('lblMode').value)}catch(_){}lblShow()};
-$('lblSize').onchange=()=>{try{localStorage.setItem('geo-lblsz',$('lblSize').value)}catch(_){}drawLabels()};
+$('lblSize').dataset.v=$('lblSize').value;$('lblSize').onchange=()=>{const e=$('lblSize'),o=+e.dataset.v||12;e.dataset.v=e.value;try{localStorage.setItem('geo-lblsz',e.value)}catch(_){}try{lstScaleOwn(true,(+e.value||12)/o)}catch(_){}drawLabels();try{lstRender()}catch(_){}};
 if(map)map.on('zoomend',lblShow);
 /* 지도 위 선택칸(점 색 기준·블록 색칠·블록별 현황·위치도 확대) 저장 */
 UI_SEL.forEach(id=>{const el=$(id);if(!el)return;if(!/^(blkColor|blkView)$/.test(id))uiSelPut(id);
@@ -10727,10 +10727,13 @@ const LST_G=[['cl','👥 수용가 라벨',[['uiCl','내용'],['uiClR','대상']
 const LST_PXS=[8,9,10,11,12,13,14,16,18,20,22,24,28,32];
 function lstPx0(g){if(g==='bl'){const e=document.getElementById('lblSize');return +(e&&e.value)||12}if(g==='ph')return Math.round(10.5*(+UI.phLs||1));return +UI.lblPx||11}
 function lstPxOf(g,k){return +lsOf(g,k).px||lstPx0(g)}
-function lstPv(g,k){const o=lsOf(g,k),c=o.c||LS_DEF[g],fz=`font-size:${Math.max(9,Math.min(20,lstPxOf(g,k)))}px;`,h=o.h==='none'?'':o.h||LS_HDEF[g]||'#fff';if(g==='ph')return fz+`color:${c};font-family:${lsFam(o).replace(/"/g,"'")};font-weight:${+o.w||800};background:#fff;border:1px solid ${h||'transparent'};flex:0 1 auto`;return fz+`color:${c};font-family:${lsFam(o).replace(/"/g,"'")};font-weight:${+o.w||700};${h?`text-shadow:-1px -1px 0 ${h},1px -1px 0 ${h},-1px 1px 0 ${h},1px 1px 0 ${h}`:''}`}
+/* 2026-12-18 '라벨 크기 동기화 안됨': 🔤 라벨 글자 크기(글자·소블록)를 바꿔도 A−/A＋로 따로 정한 줄은 그대로였고 라벨 탭 숫자·미리보기도 안 바뀜 → 따로 정한 px도 같은 비율로 옮기고(정수 반올림, 되돌리면 원래 값) 라벨 탭 다시 그림 */
+function lstScaleOwn(bl,r){if(!(r>0)||r===1)return;const A=lsAll(),sn=v=>Math.max(8,Math.min(48,Math.round(v))),f=o=>{if(o&&+o.px)o.px=String(sn(+o.px*r))};
+ if(bl)f(A.bl);else{['pl','cl','fac'].forEach(g=>f(A[g]));for(const k in A.k)if(!k.startsWith('ph:'))f(A.k[k])}lsSave();lsRedraw()}
+function lstPv(g,k){const o=lsOf(g,k),c=o.c||LS_DEF[g],fz=`font-size:${Math.max(9,Math.min(48,lstPxOf(g,k)))}px;`,h=o.h==='none'?'':o.h||LS_HDEF[g]||'#fff';if(g==='ph')return fz+`color:${c};font-family:${lsFam(o).replace(/"/g,"'")};font-weight:${+o.w||800};background:#fff;border:1px solid ${h||'transparent'};flex:0 1 auto`;return fz+`color:${c};font-family:${lsFam(o).replace(/"/g,"'")};font-weight:${+o.w||700};${h?`text-shadow:-1px -1px 0 ${h},1px -1px 0 ${h},-1px 1px 0 ${h},1px 1px 0 ${h}`:''}`}
 function lstRow(g,k,nm,ic,extra){const A=lsAll(),own=k?A.k[k]||{}:A[g]||{},o=lsOf(g,k),id=g+'|'+(k||''),op=LST.open.has(id),hc=o.h&&o.h!=='none'?o.h:LS_HDEF[g]||'#ffffff',set=Object.keys(own).length;
  const sel=(p,opts,cur)=>`<select data-p="${p}">${opts.map(([v,t])=>`<option value="${esc(v)}"${String(cur??'')===String(v)?' selected':''}>${esc(t)}</option>`).join('')}</select>`;
- const pxO=[['',k?(g==='ph'?'사진 라벨 전체 따름':'시설물 전체 따름'):g==='bl'?'⚙ 블록명 크기 따름':g==='ph'?'위 크기(%) 따름':'⚙ 라벨 글자 크기 따름']].concat(LST_PXS.map(v=>[v,v+'px']));
+ const pxO=[['',k?(g==='ph'?'사진 라벨 전체 따름':'시설물 전체 따름'):g==='bl'?'⚙ 블록명 크기 따름':g==='ph'?'위 크기(%) 따름':'⚙ 라벨 글자 크기 따름']].concat([...new Set(LST_PXS.concat(+own.px?[+own.px]:[]))].sort((a,b)=>a-b).map(v=>[v,v+'px']));
  const zO=[['','기본 (종류마다 정한 줌)']].concat([13,14,15,16,17,18,19].map(v=>[v,'줌 '+v+'부터']));
  return `<div class="lst-r${set?' set':''}" data-g="${g}"${k?` data-k="${esc(k)}"`:''}><div class="lst-t">${ic||''}<span class="lst-pv" style="${lstPv(g,k)}" title="${esc(nm)}">${esc(nm)}</span>${set?'<i class="lst-dot" title="따로 정한 모양 있음"></i>':''}
 <label class="lst-c" title="글자 색"><input type="color" data-p="c" value="${esc(o.c||LS_DEF[g])}" aria-label="${esc(nm)} 글자 색"><span>글자</span></label><label class="lst-c" title="테두리(외곽) 색"><input type="color" data-p="h" value="${esc(hc)}" aria-label="${esc(nm)} 테두리 색"><span>테두리</span></label><span class="lst-sz${own.px?' own':''}" title="글자 크기 (px)${own.px?'':' · 지금은 기본값 따름'}"><button type="button" data-sz="-1" aria-label="${esc(nm)} 글자 작게">A−</button><b>${lstPxOf(g,k)}</b><button type="button" data-sz="1" aria-label="${esc(nm)} 글자 크게">A＋</button></span><button type="button" class="lst-x" data-x aria-expanded="${op}" title="크기·굵기·글꼴·시작 줌">${op?'▾':'▸'}</button></div>
