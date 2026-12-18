@@ -864,7 +864,7 @@ progress{width:100%;height:10px;accent-color:#4f46e5}
 .afbtn[aria-expanded="true"] .afcar{transform:rotate(180deg)}.afcar{transition:transform .15s;font-size:12px}
 .afbadge{background:#f59e0b;color:#0f172a;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:800}
 .afbadge.ok{background:#059669;color:#fff}.afbadge.warn{background:#dc2626;color:#fff}
-.afbtn.pulse{animation:afp 1.4s ease-in-out infinite}@keyframes afp{0%,100%{box-shadow:0 0 0 0 #fde68a}50%{box-shadow:0 0 0 6px #fde68a99}}
+.afbtn.pulse{animation:afp 1.4s ease-in-out 4}/* 2026-12-18 속도: 끝없이 깜빡이면(그림자) 폰이 가만히 있어도 화면 전체를 매 프레임 다시 그림 → 4번만 */@keyframes afp{0%,100%{box-shadow:0 0 0 0 #fde68a}50%{box-shadow:0 0 0 6px #fde68a99}}
 .afp{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:1700;width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--indb);border-radius:14px;box-shadow:0 18px 48px #0f172a59;padding:10px}
 .afp[hidden]{display:none}
 .hc{gap:10px;flex-wrap:wrap}.exbtn{color:#065f46}.exbtn:hover{background:#ecfdf5}.exbtn[aria-expanded="true"]{background:#d1fae5}
@@ -6646,7 +6646,7 @@ function ptBigLabels(g,bl,R){const K=clKeys();if(!K.mg)return;const lo=lsOf('cl'
  g.font=lsFont(lo,fp,700);g.textAlign='left';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=3;g.strokeStyle=lsHalo(lo);
  for(let j=0;j<bl.length&&n<600;j+=3){const o=out[bl[j+2]];if(!o)continue;const t=String(o[K.mg]??'').trim();if(!t)continue;const x0=bl[j]+R+3,y=bl[j+1],k=Math.floor(x0/CS)+','+Math.floor(y/CS);if(occ.has(k))continue;
   const w=t.length*fp*.62+4;for(let cx=Math.floor(x0/CS);cx<=Math.floor((x0+w)/CS);cx++)occ.add(cx+','+Math.floor(y/CS));g.strokeText(t,x0,y);g.fillStyle='#9a3412';g.fillText(t,x0,y);n++}}
-function ptRender(){if(!map||!PT.cv)return;const sz=map.getSize(),pad=0.25,W=Math.round(sz.x*(1+2*pad)),H=Math.round(sz.y*(1+2*pad)),dpr=mapDpr(),cv=PT.cv;
+function ptRender(){if(!map||!PT.cv)return;const sz=map.getSize(),pad=0.25,W=Math.round(sz.x*(1+2*pad)),H=Math.round(sz.y*(1+2*pad)),dpr=mapDpr(2),cv=PT.cv;/* 12-18 폰 배율 2.6 → 2 상한(캔버스 23→14MB) */
  const tl=map.containerPointToLayerPoint([-sz.x*pad,-sz.y*pad]).round();L.DomUtil.setPosition(cv,tl);
  if(cv.width!==W*dpr||cv.height!==H*dpr){cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px'}
  const g=PT.ctx;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);if(!PT.n||PT.off)return;
@@ -8762,6 +8762,11 @@ function pipeRecolor(){if(!map||!PIPE.fc)return;if(!PIPE.layer)return renderPipe
 /* ===== [속도] 관로는 지금 화면 둘레만 지도에 올림 — 9.5만 개를 전부 올리면 시작·확대·축소 때마다 전부 다시 계산하고 메모리도 큼
    관로마다 범위(bbox)를 격자(약 500m)에 넣어 두고, 지도를 옮기면 화면 둘레(여유 50%)에 든 것은 올리고 많이 멀어진 것(여유 100% 밖)·끈 항목은 내림 */
 const PC_C=.005,PC_N=1500;
+/* 12-18 속도: 3분마다 따로 돌던 공유 받기 5개(관망 변경·팀 탐사·청음·그리기·맛집)를 타이머 하나로 묶어 하나씩 차례로(서버에 동시에 5번 → 차례로, 화면 안 볼 때는 쉼) */
+function bg3Add(f){const B=window.__BG3||(window.__BG3={q:[],t:0});B.q.push(f);if(!B.t)B.t=setInterval(async()=>{if(document.visibilityState!=='visible')return;for(const g of B.q){try{await g()}catch(_){}}},180000)}
+/* 12-18 속도: 관로를 많이 올리고 내리는 동안(넓게 보기·축소) 캔버스를 매 묶음마다 다시 그리지 않고 끝나고 한 번만 그림.
+   전에는 1,500개씩 올릴 때마다 화면 관로 전부를 다시 그려 2만 개면 열 번 넘게 전체를 그렸음. _redrawRequest를 -1로 잡아 두면 Leaflet이 새로 그리기를 예약하지 않음 */
+function pcHold(rd,on){if(!rd)return;if(on){if(!rd._redrawRequest)rd._redrawRequest=-1}else if(rd._redrawRequest===-1){rd._redrawRequest=null;if(rd._map)rd._redraw()}}
 function pcHid(f){return !!(PIPE.hidS&&PIPE.hidS.has(pipeCat(attrOf(f),PIPE.hidBy)))||!!(PIPE.lyH&&PIPE.lyH.size&&PIPE.lyH.has(pLyK(f)))||!!(UI.pAbH&&f.properties&&f.properties._폐관)||bhPipe(f)}
 /* 관로 레이어 이름(_레이어 칸, 캐드 MA·LOL·LOF 기준). PIPE.lyH = 캐드 LOL·LOF로 끈 레이어(새로고침하면 풀림) */
 function pLyK(f){const P=f&&f.properties||{};return String(P._레이어||P['레이어']||'').trim()||'(레이어 이름 없음)'}
@@ -8771,7 +8776,7 @@ function pcMake(list,opt){const g=L.geoJSON(null,opt),pc={list:list.slice(),bb:[
  pc.list.forEach((f,i)=>{pc.bb[i]=pcBox(f);pcPut(pc,i)});
  g.on('add',()=>pcCull(g));return g}
 function pcOut(g,i){const pc=g._pc,ly=pc.on.get(i);if(!ly)return;g.removeLayer(ly);pc.on.delete(i);if(ly.feature&&HOP.L.get(ly.feature)===ly)HOP.L.delete(ly.feature)}
-function pcCull(g){if(!g||!g._pc||!map||!map.hasLayer(g))return;const pc=g._pc;cancelAnimationFrame(pc.raf);pc.raf=0;
+function pcCull(g){if(!g||!g._pc)return;if(g._pc.hold){g._pc.hold=false;pcHold(g.options&&g.options.renderer,false)}if(!map||!map.hasLayer(g))return;const pc=g._pc;cancelAnimationFrame(pc.raf);pc.raf=0;
  const del=[],add=[];for(const [i] of pc.on){if(!pc.list[i]||pcHid(pc.list[i]))del.push(i)}
  if(pc.all){for(let i=0;i<pc.list.length;i++)if(!pc.on.has(i)&&pc.list[i]&&!pcHid(pc.list[i]))add.push(i)}
  else{const B=map.getBounds();if(!B.isValid())return;const W=B.pad(.5),K=B.pad(1),w=W.getWest(),s=W.getSouth(),e=W.getEast(),n=W.getNorth(),kw=K.getWest(),ks=K.getSouth(),ke=K.getEast(),kn=K.getNorth();
@@ -8781,10 +8786,10 @@ function pcCull(g){if(!g||!g._pc||!map||!map.hasLayer(g))return;const pc=g._pc;c
   /* 많이 올려야 할 때(멀리 보기)는 화면 가운데에 가까운 것부터 나눠 올림 → 한 번에 오래 멈추지 않음 */
   if(add.length>PC_N){const c=B.getCenter(),cx=c.lng,cy=c.lat,d=i=>{const b=pc.bb[i];return Math.abs((b[0]+b[2])/2-cx)+Math.abs((b[1]+b[3])/2-cy)};add.sort((a,b)=>d(a)-d(b))}}
  if(!add.length&&!del.length)return;
- let k=0,r=0,fresh=false;const step=()=>{pc.raf=0;if(!map.hasLayer(g))return;let n=PC_N;
+ let k=0,r=0,fresh=false;const rd=g.options&&g.options.renderer,big=add.length+del.length>PC_N;const step=()=>{pc.raf=0;if(!map.hasLayer(g)){if(pc.hold){pc.hold=false;pcHold(rd,false)}return}let n=PC_N;if(big){pc.hold=true;pcHold(rd,true)}
   for(;k<add.length&&n>0;k++,n--){const i=add[k];if(!pc.on.has(i)&&pc.list[i]){pcAddRaw(g,i);fresh=true}}
   for(n*=2;r<del.length&&n>0;r++,n--)pcOut(g,del[r]);
-  if(k<add.length||r<del.length)pc.raf=requestAnimationFrame(step);else if(fresh){fresh=false;pcFresh()}};step()}
+  if(k<add.length||r<del.length)pc.raf=requestAnimationFrame(step);else{if(pc.hold){pc.hold=false;pcHold(rd,false)}if(fresh){fresh=false;pcFresh()}}};step()}
 /* 새로 올린 관로 위에 수용가 점·교차 반원이 그대로 보이게 */
 let pcFT=0;function pcFresh(){clearTimeout(pcFT);pcFT=setTimeout(()=>{try{if(mkL&&mkL.bringToFront)mkL.bringToFront();hopFront()}catch(_){}},60)}
 /* L.GeoJSON.addData와 같은 일(스타일·onEachFeature)을 하면서 만든 레이어를 바로 받아 둠 */
@@ -10530,13 +10535,16 @@ function facEndRot(i){const S=PIPE.segs,G=PIPE.grid;if(!S||!G||!S.length)return 
  let r=NaN,s=null,e=0;if(ts!=null){s=S[ts];e=tEnd}else if(bs!=null&&bd<=R){s=S[bs];e=Math.hypot(px-s[2],py-s[3])<Math.hypot(px-s[0],py-s[1])?1:0}
  if(s){const ox=e?s[0]:s[2],oy=e?s[1]:s[3],ex=e?s[2]:s[0],ey=e?s[3]:s[1];if(ex!==ox||ey!==oy){r=-Math.atan2(ey-oy,ex-ox)*180/Math.PI;r=((r%360)+360)%360}}
  FEROT.a[i]=r;return r}
+/* 12-18 속도: 그릴 것이 없으면 캔버스를 0×0으로(폰에서 빈 캔버스 3장 = 41MB를 지도 옮길 때마다 지우고 화면에 다시 올리던 것). 다음에 그릴 때 크기가 달라 저절로 다시 커짐 */
+function cvZero(...a){a.forEach(c=>{if(c&&(c.width||c.height)){c.width=0;c.height=0;c.style.width='0px';c.style.height='0px'}})}
 function facRender(){if(!map||!FAC.cv)return;const sz=map.getSize(),pad=.25,W=Math.round(sz.x*(1+2*pad)),H=Math.round(sz.y*(1+2*pad)),dpr=mapDpr(2),cv=FAC.cv;
+ {const z0=map.getZoom();if(!FAC.n||(!FAC.kinds.some(k=>facOn(k,z0))&&!(FAC.bndAll&&$('fShow').value!=='off'&&FAC.kinds.some(k=>!FAC.hidden.has(k))))){cvZero(cv,FAC.cvT);facAreaShow(z0);facHintUpd(z0);return}}
  const tl=map.containerPointToLayerPoint([-sz.x*pad,-sz.y*pad]).round();L.DomUtil.setPosition(cv,tl);
  if(cv.width!==W*dpr||cv.height!==H*dpr){cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px'}
  const g=FAC.ctx;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
  const cT=FAC.cvT;if(cT){L.DomUtil.setPosition(cT,tl);if(cT.width!==W*dpr||cT.height!==H*dpr){cT.width=W*dpr;cT.height=H*dpr;cT.style.width=W+'px';cT.style.height=H+'px'}FAC.ctxT.setTransform(dpr,0,0,dpr,0,0);FAC.ctxT.clearRect(0,0,W,H)}
- const z=map.getZoom();facAreaShow(z);facHintUpd(z);if(!FAC.n)return;
- const on=FAC.kinds.map(k=>facOn(k,z)),fs0=$('fShow').value,onB=FAC.kinds.map(k=>!!FAC.bndAll&&fs0!=='off'&&!FAC.hidden.has(k));if(!on.some(Boolean)&&!onB.some(Boolean))return; /* bndAll: 소블록 현황도 출력 때 경계밸브는 줌과 상관없이 */
+ const z=map.getZoom();facAreaShow(z);facHintUpd(z);if(!FAC.n)return cvZero(cv,cT);
+ const on=FAC.kinds.map(k=>facOn(k,z)),fs0=$('fShow').value,onB=FAC.kinds.map(k=>!!FAC.bndAll&&fs0!=='off'&&!FAC.hidden.has(k));if(!on.some(Boolean)&&!onB.some(Boolean))return cvZero(cv,cT); /* bndAll: 소블록 현황도 출력 때 경계밸브는 줌과 상관없이 */
  const b=map.getBounds().pad(pad),sc=map.getZoomScale(z,0),po=map.getPixelOrigin(),ax=-po.x-tl.x,ay=-po.y-tl.y,R=facR(z),by=FAC.kinds.map(()=>[]);
  const hb=FAC.hidden.has('#bnd'),hi=FAC.hidden.has('#ind'),hv=FAC.hidden.has('#vil');
  for(const i of facQuery(b.getWest(),b.getSouth(),b.getEast(),b.getNorth())){const k=FAC.k[i];if(!(on[k]||(onB[k]&&facBndI(i)))||(FAC.dl[i]&&!(FE&&FE.on))||(hb&&facBndI(i))||(hi&&facIndI(i))||(hv&&facVilI(i))||facPhOff(i)||bhFac(i))continue;const x=FAC.px[i]*sc+ax,y=FAC.py[i]*sc+ay;if(x<-10||y<-10||x>W+10||y>H+10)continue;by[k].push(x,y,i)}
@@ -11128,9 +11136,10 @@ function elevDraw(){if(!ELEV.cv||ELEV.raf)return;ELEV.raf=requestAnimationFrame(
 /* 2026-12-16 '시설물 겹침 그대로': 예전 열쇠(줌|픽셀원점|폭)는 지도를 옮겨도(같은 줌) 그대로라, 옮긴 뒤 숫자가 시설물보다 먼저 그려지면 옛 자리(어긋난 좌표)를 피했음 → 캔버스 왼쪽 위(tl)까지 넣음 */
 function lblObsKey(){const s=map.getSize(),t=map.containerPointToLayerPoint([-s.x*.25,-s.y*.25]).round();return map.getZoom()+'|'+t.x+','+t.y+'|'+s.x+'|'+s.y}
 function elevRender(){if(!map||!ELEV.cv)return;const sz=map.getSize(),pad=.25,W=Math.round(sz.x*(1+2*pad)),H=Math.round(sz.y*(1+2*pad)),dpr=mapDpr(2),cv=ELEV.cv;
+ {const SE0=+window.SHOT_ELBL||0;if(!elevOn(map.getZoom())&&(SE0!==1||!ELEV.n||$('eShow').value==='off')){ELEV.obU=null;cvZero(cv);return}}
  const tl=map.containerPointToLayerPoint([-sz.x*pad,-sz.y*pad]).round();L.DomUtil.setPosition(cv,tl);
  if(cv.width!==W*dpr||cv.height!==H*dpr){cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px'}
- ELEV.obU=null;const g=ELEV.ctx;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);const z=map.getZoom(),SE=+window.SHOT_ELBL||0;if(!elevOn(z)&&(SE!==1||!ELEV.n||$('eShow').value==='off'))return;/* 2026-12-16 조판 '레이어 끔' 안 먹던 원인: 값 글자 늘(SHOT_ELBL 1)이 꺼진 표고·수압까지 그렸음 */
+ ELEV.obU=null;const g=ELEV.ctx;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);const z=map.getZoom(),SE=+window.SHOT_ELBL||0;if(!elevOn(z)&&(SE!==1||!ELEV.n||$('eShow').value==='off'))return cvZero(cv);/* 2026-12-16 조판 '레이어 끔' 안 먹던 원인: 값 글자 늘(SHOT_ELBL 1)이 꺼진 표고·수압까지 그렸음 */
  const b=map.getBounds().pad(pad),sc=map.getZoomScale(z,0),po=map.getPixelOrigin(),ax=-po.x-tl.x,ay=-po.y-tl.y,cs=ELEV.dcs,r=z>=17?4.6:z>=16?3.8:z>=14?2.8:1.9,txt=SE===1?true:SE===-1?false:z>=17/* 조판 찍기: SHOT_ELBL 1=값 글자 늘·-1=빼기(2026-12-15 '관망해석 라벨 값 안 보임' = 출력 축척이 줌 17 아래) */,lab=[],byP=elevByP(),I=byP?ELEV.hi:ELEV,PA=byP?hydPArr():null;
  g.lineWidth=1;g.strokeStyle='#1e293b';g.lineJoin='round';
  for(let a=Math.floor(b.getWest()/cs);a<=Math.floor(b.getEast()/cs);a++)for(let c=Math.floor(b.getSouth()/cs);c<=Math.floor(b.getNorth()/cs);c++){const q=I.dg.get(a+','+c);if(!q)continue;
@@ -11377,7 +11386,7 @@ async function mgAutoRun(force){if(!mgAutoOn()||!/\.github\.io$/i.test(location.
   const St=await mgStat(),Z=mgMz(),o={app:'geo-addr-chg',ver:2,at:Date.now(),auto:1,site:{id:SITE.id,name:SITE.name,short:SITE.short},by:pedBy(),pipes:[],cust:null,blk:B,mz:Z||null,stat:St.rows.length?mgStatPack(St):null};
   await mgPut(o);try{localStorage.setItem(k,sig)}catch(_){}try{MGC.ch&&MGC.ch.postMessage({sent:o.at,site:SITE.id,auto:1})}catch(_){}}
  catch(e){console.warn('물길해석 자동 보내기',e)}finally{MGC.busy=0}}
-setTimeout(()=>mgAutoRun(),25000);setTimeout(()=>mgAutoRun(),70000);setInterval(()=>mgAutoRun(),180000);
+setTimeout(()=>mgAutoRun(),25000);setTimeout(()=>mgAutoRun(),70000);bg3Add(()=>mgAutoRun());
 window.mgAutoRun=mgAutoRun;
 
 /* ===== 상단 중앙 🔎 주소찾기설정 창 ===== */
@@ -12015,13 +12024,21 @@ function phTogSync(){const b=$('phTog');if(!b)return;const has=PH.list.length>0,
  b.textContent=off?'📷 사진 켜기':'📷 사진 끄기';b.setAttribute('aria-pressed',String(!off));b.style.opacity=off?'.7':'';uiPanelSync()}
 function phToggle(){const sh=$('phShow');sh.value=sh.value==='off'?'on':'off';if(sh.value==='off'&&PH.pop&&map)map.closePopup();sh.dispatchEvent(new Event('change'))}
 function phDraw(){phTogSync();try{hlBuild()}catch(_){}const MG=PH.V?PH.V.mapG:PH.G,on=$('phShow').value!=='off'&&MG.length>0;phYrLeg(MG);try{facPhSync(MG)}catch(_){}if(!map)return;if(!PH.lbz){PH.lbz=1;map.on('zoomend',phLbStyle);phLbStyle()}if(!PH.L)PH.L=L.layerGroup();
- if(!on){if(map.hasLayer(PH.L))map.removeLayer(PH.L);return}if(!map.hasLayer(PH.L))PH.L.addTo(map);PH.L.clearLayers();
+ if(!PH.mk)PH.mk=new Map();
+ if(!on){if(map.hasLayer(PH.L))map.removeLayer(PH.L);PH.L.clearLayers();PH.mk.clear();PH.mkMode='';return}if(!map.hasLayer(PH.L))PH.L.addTo(map);
  const z=map.getZoom(),b=map.getBounds().pad(.25),vis=MG.filter(g=>g.lat!=null&&b.contains([g.lat,g.lng])&&!phFacHid(g,z)&&!tsHidG(g)&&!mwHidG(g)&&!kdHidG(g)&&!bhPh(g));
  const ed=PH.ed&&PH.ed.on;if(ed)PH.ed.clu=false;
- if(z>=17||vis.length<=250){vis.forEach(g=>{const dr=ed&&PH.ed.mode==='move'&&z>=16,k=L.marker(phLL(g),{icon:hlIc(phIcon(g),g),zIndexOffset:500,keyboard:false,draggable:dr,autoPan:dr,title:`${g.code||g.kc?'':g.no?'No.'+g.no+' · ':''}${phGLabel(g)} · 사진 ${g.n}장 · ${phGTime(g)}`+(dr?' — 끌어서 옮기기':'')});
-   k.on('click',()=>{if(ed&&PH.ed.mode==='sel')phEdPick(g);else{phPopOpen(g.id);hlSeenPh(g.ids)}});if(dr){k.on('dragstart',()=>map.closePopup());k.on('dragend',()=>phEdMove(g,k.getLatLng()))}k.addTo(PH.L);
+ /* 12-18 속도: 지도를 옮길 때마다 사진 아이콘을 전부 지우고 다시 만들던 것 → 같은 묶음·같은 모양이면 그대로 두고, 새로 보이는 것만 만들고 안 보이게 된 것만 지움 */
+ if(z>=17||vis.length<=250){if(PH.mkMode!=='i'){PH.L.clearLayers();PH.mk.clear();PH.mkMode='i'}const keep=new Set();vis.forEach(g=>{const dr=ed&&PH.ed.mode==='move'&&z>=16,ic=hlIc(phIcon(g),g),q=phLL(g),ttl=`${g.code||g.kc?'':g.no?'No.'+g.no+' · ':''}${phGLabel(g)} · 사진 ${g.n}장 · ${phGTime(g)}`+(dr?' — 끌어서 옮기기':''),io=ic.options||{},
+    ex=mwpKd(g)&&!dr&&z>=17&&(q[0]!==g.lat||q[1]!==g.lng),key=g.id,sig=[q[0],q[1],g.lat,g.lng,dr?1:0,ed?PH.ed.mode:'',ttl,io.className||'',String(io.html||''),String(io.iconSize||''),String(io.iconAnchor||''),ex?1:0].join('|');
+   const o=PH.mk.get(key);if(o&&o.g===g&&o.sig===sig){keep.add(key);return}if(o)o.ls.forEach(l=>PH.L.removeLayer(l));
+   const ls=[],k=L.marker(q,{icon:ic,zIndexOffset:500,keyboard:false,draggable:dr,autoPan:dr,title:ttl});
+   k.on('click',()=>{if(ed&&PH.ed.mode==='sel')phEdPick(g);else{phPopOpen(g.id);hlSeenPh(g.ids)}});if(dr){k.on('dragstart',()=>map.closePopup());k.on('dragend',()=>phEdMove(g,k.getLatLng()))}k.addTo(PH.L);ls.push(k);
    /* 🧲 관로 위로 옮긴 민원·누수: 원래 자리(작은 점)와 점선으로 이음 */
-   if(mwpKd(g)&&!dr&&z>=17){const q=phLL(g);if(q[0]!==g.lat||q[1]!==g.lng){L.polyline([[g.lat,g.lng],q],{color:'#dc2626',weight:1.5,opacity:.85,dashArray:'3 4',interactive:false}).addTo(PH.L);L.circleMarker([g.lat,g.lng],{radius:2.5,color:'#dc2626',weight:1,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(PH.L)}}});if(ed)phEdHint();return}
+   if(ex){ls.push(L.polyline([[g.lat,g.lng],q],{color:'#dc2626',weight:1.5,opacity:.85,dashArray:'3 4',interactive:false}).addTo(PH.L),L.circleMarker([g.lat,g.lng],{radius:2.5,color:'#dc2626',weight:1,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(PH.L))}
+   PH.mk.set(key,{g,sig,ls});keep.add(key)});
+  PH.mk.forEach((o,key)=>{if(!keep.has(key)){o.ls.forEach(l=>PH.L.removeLayer(l));PH.mk.delete(key)}});if(ed)phEdHint();return}
+ PH.L.clearLayers();PH.mk.clear();PH.mkMode='c';
  if(ed){PH.ed.clu=true;phEdHint()}
  const yc=phColOn(),cell=74,bk=new Map();for(const g of vis){const q=phLL(g),p=map.latLngToLayerPoint(q),k=Math.floor(p.x/cell)+','+Math.floor(p.y/cell);let c=bk.get(k);if(!c)bk.set(k,c={n:0,g:0,w:0,la:0,ln:0,b:L.latLngBounds([]),y:new Map()});c.n+=g.n;if(HL.p.size)c.w+=hlPhN(g);if(yc){const y=phYr(g);c.y.set(y,(c.y.get(y)||0)+g.n)}c.g++;c.la+=q[0]*g.n;c.ln+=q[1]*g.n;c.b.extend(q)}
  const bq=PH.bpK?.62:1; /* 소블록 현황도 출력 때(2026-11-26): 묶음 원도 작게, 연도 색 원(conic-gradient)은 캡처에 안 찍혀 흰 테만 남던 것 → 가장 많은 연도 한 색 */
@@ -13823,7 +13840,7 @@ function phEdInit(){if(!map)return;
  const t0=Date.now(),auto=new Set();
  function sync(){S.forEach(s=>{let t='';try{t=STAT[s.k]?STAT[s.k]():''}catch(_){}if(s.sp.textContent!==t)s.sp.textContent=t;s.chip.classList.toggle('has',!!t);
    if(t&&st[s.k]==null&&!auto.has(s.k)&&Date.now()-t0<10000){auto.add(s.k);s.sec.classList.add('col');s.h.setAttribute('aria-expanded','false');s.chip.classList.remove('open')}});
-  all.textContent=S.some(s=>!s.sec.classList.contains('col'))?'⏫ 모두 접기':'⏬ 모두 펴기'}
+  const at=S.some(s=>!s.sec.classList.contains('col'))?'⏫ 모두 접기':'⏬ 모두 펴기';if(all.textContent!==at)all.textContent=at}/* 12-18 같은 글이면 안 씀(2초마다 글 바꿈 → 아이콘 바꾸기 감시가 매번 다시 돎) */
  /* 바로가기 줄 고정 위치: 창 자체가 스크롤되면 맨 위, 화면 전체가 스크롤되면(모바일) 머리글 아래 */
  let OWN=false;
  /* 칩을 누르면 그 카드 제목이 바로가기 줄 바로 아래에 오도록 이동 */
@@ -18723,7 +18740,7 @@ function tpXlsx(){if(typeof XLSX==='undefined'){phToast('엑셀(SheetJS) 라이�
  const d=new Date(),ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
  Promise.resolve(xlsxSave([['소블록별 탐사율',A],['탐사 관로',B]],`팀탐사관로_${TP.days?'최근'+TP.days+'일_':''}${ymd}.xlsx`)).catch(err=>phToast('엑셀 만들기 실패: '+((err&&err.message)||err),{ms:5000}))}
 async function tpInit(){tpCfgLoad();await tpLoad();if(TP.on)setTimeout(tpDraw,4000);
- setInterval(()=>{if(typeof SH!=='undefined'&&SH.on()&&document.visibilityState==='visible'&&!TP.busy)tpSync(true).catch(()=>{})},180000);
+ bg3Add(()=>{if(typeof SH!=='undefined'&&SH.on()&&!TP.busy)return tpSync(true)});
  setTimeout(()=>{if(typeof SH!=='undefined'&&SH.on())tpSync(true).catch(()=>{})},8000)}
 function tpBox(msg){const w=$('trkW'),b=w&&w.querySelector('.tpbox');if(!b)return;
  if(typeof PIPE!=='undefined'&&!PIPE.stats&&PIPE.feats.length&&typeof poly!=='undefined'&&poly&&!TP.stq&&typeof pipeBlockStats==='function'){TP.stq=1;Promise.resolve(pipeBlockStats()).then(()=>{TP.stq=0;if(PIPE.stats)tpBox()}).catch(()=>{TP.stq=0})}/* 탐사율에 쓸 소블록별 관로 길이 */
@@ -18923,7 +18940,7 @@ async function sndSnap(){const au={};for(const m of sndLive().filter(x=>x.mine))
 async function sndMergeBk(o){if(!o||!Array.isArray(o.list))return 0;let n=0;for(const it of o.list){if(!it||!it.id||SND.byId.has(it.id))continue;const m=Object.assign({},it);SND.list.push(m);SND.byId.set(m.id,m);n++;
   const s=o.au&&o.au[it.id];if(s){try{const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);await IDB.set('snd:'+it.id,new Blob([u],{type:it.mime||'audio/webm'}))}catch(_){}}}
  if(n){await sndIdxSave();sndDraw()}return n}
-async function sndInit(){sndCfgLoad();await sndLoad();sndDraw();setTimeout(()=>sndSync(true),9000);setInterval(()=>{if(document.visibilityState==='visible')sndSync(true)},180000)}
+async function sndInit(){sndCfgLoad();await sndLoad();sndDraw();setTimeout(()=>sndSync(true),9000);bg3Add(()=>sndSync(true))}
 try{sndInit()}catch(e){console.warn('청음 기록',e)}
 /* ---------- 📖 사용법 (2026-11-01, 웹 관망해석기 도움말과 같은 방식): 도움말 창(화면 구성 요약·자주 하는 일) + 📘 사용 매뉴얼(manual.html, 새 탭) + 🎬 사용법 영상. 머리글 📖 사용법·위쪽 칩 줄 맨 끝·F1 ---------- */
 const HLP_V='20261128a';/* 매뉴얼을 고치면 올려서 폰 캐시 대신 새 판을 엶 */
@@ -20356,7 +20373,7 @@ function mkInit(){if(!map||$('mkA'))return;mkPane();
  document.addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase();if(!MK.on||!(e.ctrlKey||e.metaKey)||(k!=='z'&&k!=='y')||/INPUT|TEXTAREA/.test((e.target||{}).tagName||''))return;e.preventDefault();if(k==='y'||e.shiftKey)mkRedo();else mkUndo()});
  mkLoad();
  /* 앱을 연 동안 3분마다 서버 버전만 물어보고 새것이면 받음 (화면이 보일 때만) */
- setInterval(()=>{if(typeof SH!=='undefined'&&SH.on()&&document.visibilityState==='visible'&&!MK.busy)mkSync(true).catch(()=>{})},180000)}
+ bg3Add(()=>{if(typeof SH!=='undefined'&&SH.on()&&!MK.busy)return mkSync(true)})}
 try{mkInit()}catch(e){console.warn('지도 그리기',e)}
 /* ====== 💧 ②-4 누수 지점 예측 ======
  L1: 1분 유량 → 소블록 야간최소유량·파손(급증) 의심, 관로 파손 위험 점수로 점검 순서
@@ -25898,7 +25915,7 @@ function fdInit(){if(!map){setTimeout(fdInit,500);return}if($('fdA'))return;
   L.DomEvent.disableClickPropagation(d);L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);fdOpen()});return d}});
  map.addControl(new Ctl());
  fdLoad().then(()=>{fdDraw();setTimeout(()=>{if(typeof SH!=='undefined'&&SH.on())fdSync(true).catch(()=>{})},9000)});
- setInterval(()=>{if(typeof SH!=='undefined'&&SH.on()&&document.visibilityState==='visible'&&!FD.busy)fdSync(true).catch(()=>{})},180000)}
+ bg3Add(()=>{if(typeof SH!=='undefined'&&SH.on()&&!FD.busy)return fdSync(true)})}
 try{fdInit()}catch(e){console.warn('현장 맛집',e)}
 /* ===================== 🟣 ②-1b 상수관로 (별도 관리) — 2026-11-26 사용자 '이 상수관로는 기존관과는 별도로 관리'(B안) =====================
    기존 상수관로(PIPE, 분석·단수·공사 추천 기준)는 그대로 두고, 다른 관로 묶음(예: 포항시 상수관로 26년 11월 기준)을 IDB 'pipes2'에 따로 저장.
