@@ -7427,6 +7427,26 @@ const MAP_MAXZ=30,TILE_NZ=19;
    keepBuffer 2라 조금만 돌아와도 다시 받음 → 배경 타일(OSM·Esri·브이월드 일반·위성·지명)만 PC에서 끄는 중에도 0.15초마다 받기·화면 밖 3줄 남김.
    폰은 Leaflet 기본(손 뗀 뒤 받기) 그대로 두고 남김만 3줄. 지적도(WMS)는 서버가 그림을 새로 그려 무거우니 그대로 손 뗀 뒤. */
 function bgTileOpt(o){const mob=!!(window.L&&L.Browser&&L.Browser.mobile);return Object.assign({maxZoom:MAP_MAXZ,maxNativeZoom:TILE_NZ,updateWhenIdle:mob,updateInterval:150,keepBuffer:3},o||{})}
+/* 2026-12-18 2차 "개선 안됨"(줌 17 위성 왼쪽 위 한 덩어리만): Leaflet은 받기 실패한 타일을 '다 받음'으로 치고 다시 요청하지 않음(_tileReady err도 loaded),
+   윗단계 흐린 그림까지 치워 그 칸이 끝까지 빈 바탕. 응답 없이 멈춘 요청도 그대로 → 실패는 0.8·1.6·3.2·5초 뒤 다시(최대 6번), 12초 넘게 안 온 칸도 다시 요청.
+   오른쪽 아래 🛰 작은 글씨에 받는 중·다시 시도·실패 장수 표시(원인 확인용) */
+const TLW={ls:new Set(),el:null,rt:0,fail:0,t:0};
+function tileRetryUrl(l,c,n){const u=l.getTileUrl(c);return u+(u.indexOf('?')<0?'?':'&')+'_r='+n+'_'+Date.now()%1e5}
+function tileRetryOne(l,el,c){if(!el||!c)return;const n=(el._rt||0)+1;if(n>6){TLW.fail++;tlwShow();return}el._rt=n;TLW.rt++;el._t0=Date.now();
+ setTimeout(()=>{if(!el.isConnected||!l._map||c.z!==l._tileZoom)return;el.src=tileRetryUrl(l,c,n)},Math.min(5000,800*Math.pow(2,n-1)))}
+function bgTileWatch(l){TLW.ls.add(l);
+ l.on('tileloadstart',e=>{e.tile._t0=Date.now();e.tile._c=e.coords});
+ l.on('tileerror',e=>tileRetryOne(l,e.tile,e.coords));
+ l.on('tileload load',tlwShow);
+ if(!TLW.t)TLW.t=setInterval(tlwTick,3000);return l}
+function tlwTick(){const now=Date.now();let busy=0;
+ TLW.ls.forEach(l=>{if(!l._map||!l._tiles)return;for(const k in l._tiles){const t=l._tiles[k],el=t.el;if(t.loaded||!el)continue;busy++;
+  if(el._t0&&now-el._t0>12000&&!el.complete){el._t0=now;const n=(el._rt||0)+1;if(n>6)continue;el._rt=n;TLW.rt++;el.src=tileRetryUrl(l,t.coords,n)}}});
+ tlwShow(busy)}
+function tlwShow(busy){try{if(busy==null){busy=0;TLW.ls.forEach(l=>{if(l._map&&l._tiles)for(const k in l._tiles)if(!l._tiles[k].loaded)busy++})}
+ if(!TLW.el){const m=document.getElementById('map');if(!m)return;TLW.el=document.createElement('div');TLW.el.className='tlst';TLW.el.style.cssText='position:absolute;right:6px;bottom:22px;z-index:800;font:11px/1.4 sans-serif;padding:2px 7px;border-radius:9px;background:rgba(17,24,39,.75);color:#e5e7eb;pointer-events:none';m.appendChild(TLW.el)}
+ const msg=busy?`🛰 배경 받는 중 ${busy}장`+(TLW.rt?` · 다시 ${TLW.rt}`:'')+(TLW.fail?` · 실패 ${TLW.fail}`:''):(TLW.fail?`🛰 배경 실패 ${TLW.fail}장 (서버 응답 없음)`:'');
+ TLW.el.textContent=msg;TLW.el.style.display=msg?'':'none';if(!busy&&!TLW.fail)TLW.rt=0}catch(_){}}
 const BG={off:false,keep:[],ctl:null,a:null,z:null};
 const BG_FILL=()=>document.documentElement.classList.contains('dark')?'#111827':'#ffffff';
 let baseOsm=null,map=null,shpL,mkL,lblL,rawFC=null,lyrCtl=null,vwL=[];const pks=[];
@@ -7442,8 +7462,8 @@ try{const _icd=L.Map.prototype._isClickDisabled;if(_icd)L.Map.prototype._isClick
 try{if(L.GridLayer)L.GridLayer.prototype.options.updateWhenIdle=true;if(L.Browser&&mapBig())L.Browser.retina=mapDpr()>=2}catch(_){}
 try{
  map=L.map('map',{preferCanvas:true,maxZoom:MAP_MAXZ,zoomSnap:.5}).setView(V0?[V0[0],V0[1]]:SITE.c,V0?V0[2]:11);
- const esri=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',bgTileOpt({attribution:'Esri'}));
- const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',bgTileOpt({attribution:'© OpenStreetMap'}));
+ const esri=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',bgTileOpt({attribution:'Esri'}));bgTileWatch(esri);
+ const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',bgTileOpt({attribution:'© OpenStreetMap'}));bgTileWatch(osm);
  osm.addTo(map);baseOsm=osm;lyrCtl=L.control.layers({'일반 지도 (OSM)':osm,'위성 (Esri)':esri},{},{collapsed:true}).addTo(map);
  let te=0;[esri,osm].forEach(l=>l.on('tileerror',()=>{if(++te===4)$('mapMsg').hidden=false}));
  shpL=L.featureGroup().addTo(map);lblL=L.layerGroup();try{bgInit()}catch(e){console.warn('배경 끄기',e)}initFs();try{uiInit()}catch(e){console.warn('표시 설정',e)}mkL=ptInit();try{initSearch()}catch(e){console.warn('주소찾기',e)}
@@ -7884,7 +7904,7 @@ function setupVworld(){const key=$('vwKey').value.trim(),dom=$('vwDom').value.tr
  vwL.forEach(l=>{lyrCtl.removeLayer(l);if(map.hasLayer(l))map.removeLayer(l)});vwL=[];
  if(!key){$('vwMsg').textContent='인증키를 넣으면 지도 오른쪽 위 레이어 메뉴에 브이월드 지도와 지적도가 추가됩니다.';return}
  const W=t=>`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(key)}/${t}/{z}/{y}/{x}.${t==='Satellite'?'jpeg':'png'}`,at='© 국토교통부 브이월드';
- const base=L.tileLayer(W('Base'),bgTileOpt({attribution:at})),sat=L.tileLayer(W('Satellite'),bgTileOpt({attribution:at})),hyb=L.tileLayer(W('Hybrid'),bgTileOpt({attribution:at}));
+ const base=L.tileLayer(W('Base'),bgTileOpt({attribution:at})),sat=L.tileLayer(W('Satellite'),bgTileOpt({attribution:at})),hyb=L.tileLayer(W('Hybrid'),bgTileOpt({attribution:at}));[base,sat,hyb].forEach(bgTileWatch);
  const cad=L.tileLayer.wms('https://api.vworld.kr/req/wms',{layers:'lp_pa_cbnd_bubun,lp_pa_cbnd_bonbun',styles:'lp_pa_cbnd_bubun_line,lp_pa_cbnd_bonbun_line',format:'image/png',transparent:true,version:'1.3.0',key,domain:dom,minZoom:15,maxZoom:MAP_MAXZ,attribution:at});
  lyrCtl.addBaseLayer(base,'브이월드 일반');lyrCtl.addBaseLayer(sat,'브이월드 위성');if(baseOsm&&map.hasLayer(baseOsm)){map.removeLayer(baseOsm);base.addTo(map)}else if(BG.off&&BG.keep.includes(baseOsm))BG.keep=BG.keep.map(l=>l===baseOsm?base:l);lyrCtl.addOverlay(hyb,'브이월드 지명·도로');lyrCtl.addOverlay(cad,'지적도 (확대 시 표시)');vwL=[base,sat,hyb,cad];if(typeof mapLyrRestore==='function')mapLyrRestore();
  let er=0;[base,sat,cad].forEach(l=>l.on('tileerror',()=>{if(++er===3)$('vwMsg').textContent='브이월드 지도를 받지 못했습니다. 인증키, 등록 도메인('+dom+'), 키의 서비스 사용 설정을 확인하세요.'}));
