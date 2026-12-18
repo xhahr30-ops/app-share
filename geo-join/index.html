@@ -7423,6 +7423,10 @@ function mapCornerFix(){if(!map||!map._controlCorners)return;const C=map._contro
  const v=x?Math.round(x)+'px':'';if(bl.style.left!==v)bl.style.left=v}
 /* 배경 타일은 19단계까지만 있어 그 위(20~30)는 19단계 그림을 늘려 보여 줌. 관로·점·시설물(캔버스)·지적도(WMS)는 선명하게 다시 그림 */
 const MAP_MAXZ=30,TILE_NZ=19;
+/* 2026-12-18 위성 지도 늦게 뜸: 모든 타일이 updateWhenIdle(손 뗀 뒤에야 요청)이라 끄는 동안 빈 바탕 + 손 떼는 순간 관로·점 다시 그리기와 겹쳐 더 늦음,
+   keepBuffer 2라 조금만 돌아와도 다시 받음 → 배경 타일(OSM·Esri·브이월드 일반·위성·지명)만 PC에서 끄는 중에도 0.15초마다 받기·화면 밖 3줄 남김.
+   폰은 Leaflet 기본(손 뗀 뒤 받기) 그대로 두고 남김만 3줄. 지적도(WMS)는 서버가 그림을 새로 그려 무거우니 그대로 손 뗀 뒤. */
+function bgTileOpt(o){const mob=!!(window.L&&L.Browser&&L.Browser.mobile);return Object.assign({maxZoom:MAP_MAXZ,maxNativeZoom:TILE_NZ,updateWhenIdle:mob,updateInterval:150,keepBuffer:3},o||{})}
 const BG={off:false,keep:[],ctl:null,a:null,z:null};
 const BG_FILL=()=>document.documentElement.classList.contains('dark')?'#111827':'#ffffff';
 let baseOsm=null,map=null,shpL,mkL,lblL,rawFC=null,lyrCtl=null,vwL=[];const pks=[];
@@ -7438,8 +7442,8 @@ try{const _icd=L.Map.prototype._isClickDisabled;if(_icd)L.Map.prototype._isClick
 try{if(L.GridLayer)L.GridLayer.prototype.options.updateWhenIdle=true;if(L.Browser&&mapBig())L.Browser.retina=mapDpr()>=2}catch(_){}
 try{
  map=L.map('map',{preferCanvas:true,maxZoom:MAP_MAXZ,zoomSnap:.5}).setView(V0?[V0[0],V0[1]]:SITE.c,V0?V0[2]:11);
- const esri=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri',maxZoom:MAP_MAXZ,maxNativeZoom:TILE_NZ});
- const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:MAP_MAXZ,maxNativeZoom:TILE_NZ});
+ const esri=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',bgTileOpt({attribution:'Esri'}));
+ const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',bgTileOpt({attribution:'© OpenStreetMap'}));
  osm.addTo(map);baseOsm=osm;lyrCtl=L.control.layers({'일반 지도 (OSM)':osm,'위성 (Esri)':esri},{},{collapsed:true}).addTo(map);
  let te=0;[esri,osm].forEach(l=>l.on('tileerror',()=>{if(++te===4)$('mapMsg').hidden=false}));
  shpL=L.featureGroup().addTo(map);lblL=L.layerGroup();try{bgInit()}catch(e){console.warn('배경 끄기',e)}initFs();try{uiInit()}catch(e){console.warn('표시 설정',e)}mkL=ptInit();try{initSearch()}catch(e){console.warn('주소찾기',e)}
@@ -7880,7 +7884,7 @@ function setupVworld(){const key=$('vwKey').value.trim(),dom=$('vwDom').value.tr
  vwL.forEach(l=>{lyrCtl.removeLayer(l);if(map.hasLayer(l))map.removeLayer(l)});vwL=[];
  if(!key){$('vwMsg').textContent='인증키를 넣으면 지도 오른쪽 위 레이어 메뉴에 브이월드 지도와 지적도가 추가됩니다.';return}
  const W=t=>`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(key)}/${t}/{z}/{y}/{x}.${t==='Satellite'?'jpeg':'png'}`,at='© 국토교통부 브이월드';
- const base=L.tileLayer(W('Base'),{maxZoom:MAP_MAXZ,maxNativeZoom:TILE_NZ,attribution:at}),sat=L.tileLayer(W('Satellite'),{maxZoom:MAP_MAXZ,maxNativeZoom:TILE_NZ,attribution:at}),hyb=L.tileLayer(W('Hybrid'),{maxZoom:MAP_MAXZ,maxNativeZoom:TILE_NZ,attribution:at});
+ const base=L.tileLayer(W('Base'),bgTileOpt({attribution:at})),sat=L.tileLayer(W('Satellite'),bgTileOpt({attribution:at})),hyb=L.tileLayer(W('Hybrid'),bgTileOpt({attribution:at}));
  const cad=L.tileLayer.wms('https://api.vworld.kr/req/wms',{layers:'lp_pa_cbnd_bubun,lp_pa_cbnd_bonbun',styles:'lp_pa_cbnd_bubun_line,lp_pa_cbnd_bonbun_line',format:'image/png',transparent:true,version:'1.3.0',key,domain:dom,minZoom:15,maxZoom:MAP_MAXZ,attribution:at});
  lyrCtl.addBaseLayer(base,'브이월드 일반');lyrCtl.addBaseLayer(sat,'브이월드 위성');if(baseOsm&&map.hasLayer(baseOsm)){map.removeLayer(baseOsm);base.addTo(map)}else if(BG.off&&BG.keep.includes(baseOsm))BG.keep=BG.keep.map(l=>l===baseOsm?base:l);lyrCtl.addOverlay(hyb,'브이월드 지명·도로');lyrCtl.addOverlay(cad,'지적도 (확대 시 표시)');vwL=[base,sat,hyb,cad];if(typeof mapLyrRestore==='function')mapLyrRestore();
  let er=0;[base,sat,cad].forEach(l=>l.on('tileerror',()=>{if(++er===3)$('vwMsg').textContent='브이월드 지도를 받지 못했습니다. 인증키, 등록 도메인('+dom+'), 키의 서비스 사용 설정을 확인하세요.'}));
