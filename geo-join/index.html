@@ -3468,7 +3468,7 @@ function bpDayParse(A){if(!A||A.length<3)return null;const H=A[0]||[],L2=A[1]||[
  const d0=Math.min(...rows.map(x=>x[0])),nd=Math.max(...rows.map(x=>x[0]))-d0+1,num=v=>typeof v==='number'&&isFinite(v)&&v>0?Math.round(v*10)/10:null,B={};let last=-1;
  cols.forEach(([nm,j])=>{const s=new Array(nd).fill(null),n=new Array(nd).fill(null);let any=false;rows.forEach(([d,r])=>{const k=d-d0,a=num(r[j]),b=num(r[j+1]);s[k]=a;n[k]=b;if(a!=null||b!=null){any=true;if(k>last)last=k}});if(any)B[nm]={s,n}});
  if(!Object.keys(B).length)return null;Object.values(B).forEach(o=>{o.s.length=last+1;o.n.length=last+1});return{d0,last:d0+last,B}}
-function bpDayOf(n){const D=BP.nrw&&BP.nrw.day;if(!D)return null;if(D.B[n])return D.B[n];const k=bpK(n);for(const x in D.B)if(bpK(x)===k)return D.B[x];const al=F('aliasMap');if(al){const to=al.get(bpK(n));if(to&&D.B[to])return D.B[to]}return null}
+function bpDayOf(n){const D=BP.nrw&&BP.nrw.day;if(!D)return null;{const R=BP.nrw;if(R.B&&!R.B[n]&&!Object.keys(R.B).some(x=>bpK(x)===bpK(n))){const lk=bpLifeKey(D.B,n);if(lk&&bpLifeKey(R.B,n))return D.B[lk]}}if(D.B[n])return D.B[n];const k=bpK(n);for(const x in D.B)if(bpK(x)===k)return D.B[x];const al=F('aliasMap');if(al){const to=al.get(bpK(n));if(to&&D.B[to])return D.B[to]}return null}
 const bpSer=(y,m,d)=>Math.round((Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/864e5);
 /* 2026-12-07 '야간최소 빨강색 선 최근 값 누락': 유수율(소블록별) 시트의 야간최소 칸이 최근 달(예: 2026.10·11월) 0인데 공급량은 있음 → 같은 엑셀 '공급량' 시트 일별 야간최소(0 뺀 날) 평균으로 채움(시트도 같은 방식: YD29 2026.9월 33.353 = 일별 평균). 7일 이상 있을 때만, nf에 [연도칸,달] 기록 */
 function bpNightFill(R){if(!R||!R.B||!R.day||!R.day.B||R._nf)return R;const D=R.day,Y=R.years||[],dk=new Map();for(const x in D.B)dk.set(bpK(x),D.B[x]);
@@ -3481,8 +3481,10 @@ function bpEstOf(N,j){if(!N||j<1)return null;const g=(k,jj,m)=>{const a=(N[k]||[
  let ta=0,tb=0,c=0;for(let m=1;m<=Lm;m++){const a=g('b',j,m),q=g('b',j-1,m);if(a>0&&q>0){ta+=a;tb+=q;c++}}if(!c||!(tb>0))return null;const k=ta/tb;const r=new Array(12).fill(null),b=new Array(12).fill(null);let any=0;
  for(let m=Lm+1;m<=12;m++){const s=g('s',j,m),pm=g('b',j-1,m);if(!(s>0)||!(pm>0)||g('b',j,m)!=null)continue;b[m-1]=pm*k;r[m-1]=b[m-1]/s*100;any=1}
  return any?{r,b,Lm,k}:null}
+/* 2026-12-18 'GD는 GD(생활) 유수율 넣어줘': 엑셀은 GD2(생활)·GD2(공업)처럼 괄호로 나뉘어 지도 소블록 GD2와 안 맞음 → 괄호 없는 이름이면 같은 이름 '(생활)' 줄을 씀(공업 줄은 안 씀) */
+const bpLifeKey=(B,n)=>{if(!B||/[\(（]/.test(String(n??'')))return null;const k=bpK(n);for(const x in B){const m=bpK(x).match(/^(.+?)[\(（](.*?)[\)）]$/);if(m&&m[1]===k&&/생활/.test(m[2]))return x}return null};
 function bpNrwOf(n){const R=BP.nrw;if(!R)return null;if(R.B[n])return R.B[n];const k=bpK(n);for(const x in R.B)if(bpK(x)===k)return R.B[x];
- const al=F('aliasMap');if(al){const to=al.get(bpK(n));if(to&&R.B[to])return R.B[to]}return null}
+ const al=F('aliasMap');if(al){const to=al.get(bpK(n));if(to&&R.B[to])return R.B[to]}const lk=bpLifeKey(R.B,n)||(al&&al.get(k)?bpLifeKey(R.B,al.get(k)):null);return lk?R.B[lk]:null}
 /* ---- 급수계통(2026-11-12 A안): '유수율(계통별)' 시트 대블록→유입 유량계(중블록)→소블록 + 정수장·배수지·가압장 대응표(이 기기 geo-bps) ---- */
 function bpSysParse(A){if(!A)return null;const M={};let big='';const cl=v=>String(v??'').replace(/\s+/g,'').trim();
  for(const r of A){if(!r)continue;const a=r[0]!=null?String(r[0]):'',b=r[1]!=null?String(r[1]):'',c=r[2]!=null?String(r[2]):'';
