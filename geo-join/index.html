@@ -16664,8 +16664,12 @@ function cadFsBoxInit(){if(CAD.fsBox||!map)return;CAD.fsBox=1;const mc=map.getCo
 function cadDragSt(){const c=CAD.cmd,o=FE.obj;if(!FE.on||!c)return false;
  if(o==='pipe')return(['move','copy','erase','abandon','rev'].includes(c)&&CAD.st==='pick')||(c==='match'&&CAD.st==='to'&&!CAD.many);
  if(o==='fac')return['move','copy','erase'].includes(c)&&CAD.st==='pick';return false}
-function cadDragN(){return FE.obj==='pipe'?cadManyPipes().length:FE.obj==='fac'?cadManyFacs().length:0}
-async function cadDragRun(){const c=CAD.cmd,o=FE.obj,mn=o==='pipe'?cadManyPipes():cadManyFacs();if(!mn.length){cadSay('고른 것이 없습니다. '+cadPrompt());return}
+/* 2026-12-18 사용자 'MA 대상 관로 끌어서 여러 개': 🆕 새로 생긴 관(최근 관로 ②-1b, 빨강·자홍)은 끌면 SEL.p2에 들어가는데
+   예전엔 SEL.fi(상수관로)만 세어 0개 → 끌어도 안 골라진 것처럼 보이고 누르기만 하나씩 됐음. MA에서는 SEL.p2도 대상(상수관로로 옮기며 원본 레이어). */
+function cadMaP2List(){if(FE.obj!=='pipe'||CAD.cmd!=='match'||typeof SEL==='undefined'||!SEL.p2||!SEL.p2.size||typeof P2==='undefined'||!P2.feats)return [];
+ let mv=null;try{mv=p2MvSet()}catch(_){}return [...SEL.p2].filter(i=>{const f=P2.feats[i];return f&&f.geometry&&i!==CAD.p2src&&!(mv&&mv.has(p2MvSig(f)))})}
+function cadDragN(){return FE.obj==='pipe'?cadManyPipes().length+cadMaP2List().length:FE.obj==='fac'?cadManyFacs().length:0}
+async function cadDragRun(){const c=CAD.cmd,o=FE.obj,mn=o==='pipe'?cadManyPipes():cadManyFacs();if(!mn.length&&!cadMaP2List().length){cadSay('고른 것이 없습니다. '+cadPrompt());return}
  CAD.many=mn;if(c==='match')return cadMaMany();CAD.fi=-1;CAD.fac=null;if(o==='pipe'){PE.sel=-1;PE.v=null}else FE.sel=-1;feUi();return cadManyStart(c)}
 function cadDragInit(){if(CAD.dragOn||!map)return;CAD.dragOn=1;const mc=map.getContainer();
  mc.addEventListener('pointerdown',e=>{if(!cadDragSt()||e.button!==0||e.pointerType==='touch'||(typeof PANH!=='undefined'&&PANH.on))return;
@@ -16679,15 +16683,15 @@ function cadDragInit(){if(CAD.dragOn||!map)return;CAD.dragOn=1;const mc=map.getC
   const up=e2=>{if(e2.pointerId!==id)return;document.removeEventListener('pointermove',mv,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',up,true);
    if(dr&&!(typeof MLOCK!=='undefined'&&(MLOCK.user||MLOCK.auto)))map.dragging.enable();if(rc)rc.remove();if(!moved||e2.type!=='pointerup')return;FE.justDrag=Date.now();if(typeof SEL!=='undefined')SEL.boxAt=Date.now();
    const p1=P(e2),b=L.latLngBounds(map.containerPointToLatLng(p0),map.containerPointToLatLng(p1)),sb=sub||e2.ctrlKey||e2.altKey||e2.metaKey;
-   if(ob==='pipe'){const RG=[[b.getWest(),b.getNorth()],[b.getEast(),b.getNorth()],[b.getEast(),b.getSouth()],[b.getWest(),b.getSouth()]],cr=p1.y<p0.y,k0=SEL.part;SEL.part=cr;
-    selByRing(RG,cr?'걸치기(아래→위)':'창(위→아래)',sb).catch(er=>console.warn('끌어 고르기',er)).finally(()=>{SEL.part=k0;cadSay(cadPrompt())});return}
+   if(ob==='pipe'){const RG=[[b.getWest(),b.getNorth()],[b.getEast(),b.getNorth()],[b.getEast(),b.getSouth()],[b.getWest(),b.getSouth()]],cr=p1.y<p0.y,k0=SEL.part;SEL.part=cr;SEL.p2All=CAD.cmd==='match';
+    selByRing(RG,cr?'걸치기(아래→위)':'창(위→아래)',sb).catch(er=>console.warn('끌어 고르기',er)).finally(()=>{SEL.part=k0;SEL.p2All=false;cadSay(cadPrompt())});return}
    let n=0;for(let i=0;i<FAC.pt.length;i++){if(!b.contains([FAC.y[i],FAC.x[i]]))continue;const f=FAC.pt[i];if(sb){if(CAD.fs.delete(f))n++}else if(!CAD.fs.has(f)){CAD.fs.add(f);n++}}
    cadFsDraw();cadSay(`${sb?'➖':'➕'} 시설 ${n}개 ${sb?'뺌':'더함'} · `+cadPrompt())};
   document.addEventListener('pointermove',mv,true);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true)},true)}
 {const f1=feUi;feUi=function(){f1.apply(this,arguments);try{cadDragInit()}catch(e){console.warn('명령 뒤 끌어 고르기',e)}}}
 /* 고른 게 있으면: 누르기 = 더하기·빼기(명령 바로 안 함), Enter = 모두에 실행 */
 {const c0=cadClick;cadClick=function(cp,e){if(FE.on&&cadDragSt()&&cadDragN()){
-  if(FE.obj==='pipe'){if(!selTapCp(cp))cadSay('누른 자리 가까이 고를 관로가 없습니다. '+cadPrompt());else cadSay(cadPrompt());return true}
+  if(FE.obj==='pipe'){let ok=selTapCp(cp);if(!ok&&CAD.cmd==='match'&&typeof p2HitAt==='function'){const i=p2HitAt(map.containerPointToLatLng(cp));if(i>=0&&i!==CAD.p2src){selToggleP2(i,e&&(e.ctrlKey||e.altKey||e.metaKey)?-1:0);ok=true}}if(!ok)cadSay('누른 자리 가까이 고를 관로가 없습니다. '+cadPrompt());else cadSay(cadPrompt());return true}
   const i=facHitAt(cp);if(i<0){cadSay('누른 자리에 시설이 없습니다. '+cadPrompt());return true}cadFsToggle(i,e&&(e.ctrlKey||e.altKey||e.metaKey));cadSay(cadPrompt());return true}
  return c0.apply(this,arguments)}}
 {const s0=cadSubmit;cadSubmit=async function(){if(!CAD.buf.trim()&&cadDragSt()&&cadDragN()){CAD.buf='';return cadDragRun()}return s0.apply(this,arguments)}}
@@ -16748,8 +16752,16 @@ async function cadMoveMany(s){const cur=cadCur(),b=CAD.base;if(!s||!b)return;con
 async function cadMaMany(){const o=FE.obj;
  if(o!=='pipe'){cadEnd();cadSay('MA(레이어 맞추기)는 관로·그리기에서 씁니다.');return}
  const src=CAD.fi,S=cadMaS(),lyr=cadLyr(S);if(!lyr){cadSay('원본 관로에 레이어 이름이 없습니다.');return}
- const items=CAD.many.filter(fi=>fi!==src).map(fi=>[fi,cadMaVals(S,PIPE.feats[fi].properties||{})]);
- const n=await pedSetPropsMany(items,`레이어 맞추기 (MA) ${items.length}개`);cadEnd();cadSay(`🖌 관로 ${n}개를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다`+(items.length>n?` (이미 같던 ${items.length-n}개)`:'')+' · 속성은 그대로 · Ctrl+Z 한 번에 되돌리기')}
+ const items=(CAD.many||[]).filter(fi=>fi!==src).map(fi=>[fi,cadMaVals(S,PIPE.feats[fi].properties||{})]),L2=cadMaP2List();
+ /* 최근 관로(🆕 등): 상수관로로 옮기며 원본 레이어 (p2MvDo 한 번 = ↶ 한 번) */
+ let n2=0;if(L2.length){const D=P2.diff,tw=D?L2.filter(i=>!D.nw.has(i)).length:0;
+  if(!tw||confirm(`고른 최근 관로 중 ${tw}개는 기존 상수관로와 같은 자리(${D.tol}m 기준)에 있습니다.\n옮기면 같은 자리에 관로가 두 줄이 됩니다. 그래도 함께 옮길까요?\n(취소 = 그 ${tw}개는 빼고 옮김)`)||(L2.splice(0,L2.length,...L2.filter(i=>D.nw.has(i))),true)){
+   if(L2.length){n2=await p2MvDo(L2,`속성 일치 (MA) 최근 관로 ${L2.length}개 → `+lyr);const R=P2MV.last||[];R.forEach(r=>Object.assign(r.add,cadMaVals(S,r.add)));
+    if(R.length){if(R.length<=20)R.forEach(r=>pedRefresh(r));else pedReapply();await pedSave()}
+    try{R.forEach(r=>{const i=L2.find(j=>P2.feats[j]&&p2MvSig(P2.feats[j])===r.p2);if(i!=null)SEL.p2.delete(i)});selDraw(true);selCardShow();selChip()}catch(_){}}}}
+ const n=items.length?await pedSetPropsMany(items,`레이어 맞추기 (MA) ${items.length}개`):0;cadEnd();try{feUi();peDraw()}catch(_){}
+ const t=[];if(items.length)t.push(`관로 ${n}개`+(items.length>n?` (이미 같던 ${items.length-n}개)`:''));if(n2)t.push(`최근 관로 ${n2}개(상수관로 쪽으로 옮김)`);
+ cadSay(t.length?`🖌 ${t.join(' · ')}를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다${/SAA010/i.test(lyr)?' (🏭 공업관 · 노랑)':''} · 관경·재질 그대로 · Ctrl+Z ${items.length&&n2?'두 번':'한 번'}에 되돌리기`:'바꾼 관로가 없습니다.')}
 function cadMaSrcTxtF(f){const P=f.p||{},K=cadMaFacKeys(P,facKindInfo(f.k));return [facKindInfo(f.k).name,P[K.dia]?P[K.dia]+'mm':'',P[K.typ]||''].filter(Boolean).join(' ')}
 /* ===== 레이어 켜고 끄기 (2026-12-15 사용자 'LOL 선택레이어만 남기기, LOF 선택레이어만 끄기, RE 새로고침')
  관로 레이어 = _레이어 칸(MA와 같은 기준) → PIPE.lyH(끈 레이어, 새로고침 F5 하면 풀림). 시설물 레이어 = 종류 → FAC.hidden(레이어 창 체크와 같음, 기억됨).
@@ -25224,7 +25236,7 @@ function selP2(){try{return typeof P2!=='undefined'?P2:null}catch(_){return null
 function selP2Live(){const Q=selP2();return Q&&Q.v&&Q.feats&&Q.feats.length?Q:null}
 const selKindPipe=f=>SEL.kind==='all'||(SEL.kind==='ind'&&attrOf(f).use==='공업관');
 function selP2Can(i,Q){if(!Q||!Q.on)return false;const f=Q.feats[i];if(!f||!f.geometry)return false;const P=f.properties||{};if(P._빈||P._폐관)return false;
- const ind=p2IsInd(f);if(ind&&Q.ind===false)return false;const nw=!!(Q.diff&&Q.diff.nw.has(i));return SEL.kind==='ind'?ind:SEL.kind==='new'?nw:false}
+ const ind=p2IsInd(f);if(ind&&Q.ind===false)return false;const nw=!!(Q.diff&&Q.diff.nw.has(i));return SEL.kind==='ind'?ind:SEL.kind==='new'?nw:!!SEL.p2All}/* p2All: MA 끌어 고르기 때 '전체'에도 최근 관로 */
 /* 같은 자리 기존 관로: 가운데 점에서 가장 가까운 기존 관로(비교 기준 거리의 2배 안) */
 function selP2Twin(f,Q){const m=sxMid(f.geometry);if(!m||!PIPE.segs)return -1;const r=nearestPipe(m[0],m[1],Math.max(3,(Q.diff&&Q.diff.tol||Q.tol||3)*2));return r?r.fi:-1}
 async function selP2Ready(){const Q=selP2Live();if(!Q||!Q.on||Q.diff||!PIPE.feats||!PIPE.feats.length)return;try{phToast('🔍 최근 관로를 기존 관로와 비교하는 중…',{ms:2500})}catch(_){}
