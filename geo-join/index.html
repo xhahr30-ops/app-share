@@ -7938,12 +7938,75 @@ function setupVworld(){const key=$('vwKey').value.trim(),dom=$('vwDom').value.tr
  if(!key){$('vwMsg').textContent='인증키를 넣으면 지도 오른쪽 위 레이어 메뉴에 브이월드 지도와 지적도가 추가됩니다.';return}
  const W=t=>`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(key)}/${t}/{z}/{y}/{x}.${t==='Satellite'?'jpeg':'png'}`,at='© 국토교통부 브이월드';
  const VO={attribution:at,updateWhenIdle:true},VW={host:'vw',max:4,probe:1},EF=c=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${c.z}/${c.y}/${c.x}`,OF=c=>`https://tile.openstreetmap.org/${c.z}/${c.x}/${c.y}.png`;
- const base=L.tileLayer(W('Base'),bgTileOpt(VO)),sat=L.tileLayer(W('Satellite'),bgTileOpt(VO)),hyb=L.tileLayer(W('Hybrid'),bgTileOpt(Object.assign({},VO,{maxZoom:TILE_NZ})));/* 2026-12-21 지명·도로는 글자 그림이라 줌 19 넘으면 늘어나 흐림 → 줌 19.5부터 숨김(체크는 그대로, 줄이면 다시 보임) */
+ const base=L.tileLayer(W('Base'),bgTileOpt(VO)),sat=L.tileLayer(W('Satellite'),bgTileOpt(VO)),hyb=L.tileLayer(W('Hybrid'),bgTileOpt(Object.assign({},VO,{maxZoom:TILE_NZ})));/* 2026-12-21 지명·도로는 글자 그림이라 줌 19 넘으면 늘어나 흐림 → 줌 19.5부터 그림은 숨기고 vwlInit이 글자로 다시 그림 */
  bgTileWatch(base,Object.assign({fb:OF},VW));bgTileWatch(sat,Object.assign({fb:EF},VW));bgTileWatch(hyb,VW);
  const cad=L.tileLayer.wms('https://api.vworld.kr/req/wms',{layers:'lp_pa_cbnd_bubun,lp_pa_cbnd_bonbun',styles:'lp_pa_cbnd_bubun_line,lp_pa_cbnd_bonbun_line',format:'image/png',transparent:true,version:'1.3.0',key,domain:dom,minZoom:15,maxZoom:MAP_MAXZ,attribution:at});
- lyrCtl.addBaseLayer(base,'브이월드 일반');lyrCtl.addBaseLayer(sat,'브이월드 위성');if(baseOsm&&map.hasLayer(baseOsm)){map.removeLayer(baseOsm);base.addTo(map)}else if(BG.off&&BG.keep.includes(baseOsm))BG.keep=BG.keep.map(l=>l===baseOsm?base:l);lyrCtl.addOverlay(hyb,'브이월드 지명·도로');lyrCtl.addOverlay(cad,'지적도 (확대 시 표시)');vwL=[base,sat,hyb,cad];if(typeof mapLyrRestore==='function')mapLyrRestore();
+ lyrCtl.addBaseLayer(base,'브이월드 일반');lyrCtl.addBaseLayer(sat,'브이월드 위성');if(baseOsm&&map.hasLayer(baseOsm)){map.removeLayer(baseOsm);base.addTo(map)}else if(BG.off&&BG.keep.includes(baseOsm))BG.keep=BG.keep.map(l=>l===baseOsm?base:l);lyrCtl.addOverlay(hyb,'브이월드 지명·도로');try{vwlInit(hyb,key,dom)}catch(e){console.warn('지명 다시 그리기',e)}lyrCtl.addOverlay(cad,'지적도 (확대 시 표시)');vwL=[base,sat,hyb,cad];if(typeof mapLyrRestore==='function')mapLyrRestore();
  let er=0;[base,sat,cad].forEach(l=>l.on('tileerror',()=>{if(++er===3)$('vwMsg').textContent='브이월드 지도를 받지 못했습니다. 인증키, 등록 도메인('+dom+'), 키의 서비스 사용 설정을 확인하세요.'}));
  $('vwMsg').textContent='적용됨: 지도 오른쪽 위 레이어 메뉴에서 "브이월드 일반·위성"과 "지적도"를 고르세요. 지적도는 많이 확대해야(줌 15 이상) 보입니다.'}
+/* ===== 2026-12-21 브이월드 지명·도로 줌 19 넘으면 앱이 글자로 다시 그림(VWL) =====
+   브이월드 지명 그림은 줌 19까지만 있어 늘리면 흐림 → 줌 19.5부터 그림은 숨기고(app#800),
+   건물명·지번·도로명(브이월드 2D 데이터 API, JSONP)과 상호(카카오 장소)를 받아 캔버스에 화면 해상도로 그림.
+   받기는 줌 17 칸(약 250m)마다 한 번만(기억), 손 뗀 뒤에만, 화면에 든 칸만. */
+const VWL={on:false,hyb:null,key:'',dom:'',cv:null,raf:0,C:new Map(),q:0,err:'',n:0,Z:17,src:{bd:1,jb:1,rd:1,kp:1}};
+const VWL_KP=['FD6','CE7','CS2','MT1','HP8','PM9','BK9','PO3','SC4','AC5','AG2','AD5','OL7'];
+function vwlInit(hyb,key,dom){VWL.hyb=hyb;if(hyb&&hyb.on)hyb.on('add remove',()=>vwlSoon());VWL.key=key;VWL.dom=dom;VWL.C.clear();VWL.err='';if(!map)return;
+ if(!VWL.cv){const p=map.createPane('vwlbl');p.style.zIndex=250;p.style.pointerEvents='none';VWL.cv=L.DomUtil.create('canvas','vwl-cv',p);VWL.cv.style.display='none';
+  map.on('zoomstart',()=>{VWL.cv.style.display='none'});map.on('moveend zoomend resize overlayadd overlayremove',vwlSoon)}
+ vwlSoon()}
+function vwlSoon(){if(!VWL.cv||VWL.raf)return;VWL.raf=requestAnimationFrame(()=>{VWL.raf=0;try{vwlUpdate()}catch(e){console.warn('지명 다시 그리기',e)}})}
+function vwlWant(){return !!(map&&VWL.hyb&&map.hasLayer(VWL.hyb)&&map.getZoom()>TILE_NZ)}
+function vwlCells(){const b=map.getBounds(),Z=VWL.Z,p0=map.project(b.getNorthWest(),Z).divideBy(256).floor(),p1=map.project(b.getSouthEast(),Z).divideBy(256).floor(),a=[];
+ for(let x=p0.x;x<=p1.x;x++)for(let y=p0.y;y<=p1.y;y++)a.push({x,y,k:Z+'/'+x+'/'+y});return a.length>24?[]:a}
+function vwlBox(c){const Z=VWL.Z,nw=map.unproject([c.x*256,c.y*256],Z),se=map.unproject([(c.x+1)*256,(c.y+1)*256],Z);return[nw.lng,se.lat,se.lng,nw.lat]}
+function vwJsonp(u,ms){return new Promise(res=>{const cb='__vwl'+(++VWL.q)+'_'+Date.now().toString(36),s=document.createElement('script');let done=false;
+ const end=v=>{if(done)return;done=true;clearTimeout(t);try{delete window[cb]}catch(_){window[cb]=undefined}s.remove();res(v)};
+ const t=setTimeout(()=>end({err:'시간 초과'}),ms||9000);window[cb]=d=>end(d);s.onerror=()=>end({err:'받기 실패'});s.src=u+'&callback='+cb;document.head.appendChild(s)})}
+async function vwData(layer,bx){const u='https://api.vworld.kr/req/data?service=data&version=2.0&request=GetFeature&format=json&size=1000&page=1&geometry=true&attribute=true&crs=EPSG:4326'
+  +'&data='+layer+'&key='+encodeURIComponent(VWL.key)+'&domain='+encodeURIComponent(VWL.dom)+'&geomFilter='+encodeURIComponent('BOX('+bx.join(',')+')');
+ const d=await vwJsonp(u),r=d&&d.response;if(!r){vwlErr((d&&d.err)||'답 없음');return[]}
+ if(r.status==='NOT_FOUND')return[];if(r.status!=='OK'){vwlErr((r.error&&(r.error.text||r.error.code))||r.status);return[]}
+ return ((r.result&&r.result.featureCollection&&r.result.featureCollection.features)||[])}
+/* 데이터 API 오류는 한 번만 알림(키에 '2D 데이터 API' 사용 설정이 없을 때 등) — 카카오 상호는 따로 그려짐 */
+function vwlErr(m){VWL.err=m;if(VWL.errShown)return;VWL.errShown=true;const t='브이월드 건물명·지번·도로명을 받지 못했습니다('+m+'). vworld.kr 인증키 관리에서 \'2D 데이터 API\' 사용을 켰는지 확인하세요.';try{if(typeof phToast==='function')phToast(t);else console.warn(t)}catch(_){console.warn(t)}try{const e=$('vwMsg');if(e)e.textContent=t}catch(_){}}
+/* 겉 고리 면적 가중 가운데(작은 건물은 꼭짓점 평균) */
+function vwlCen(g){if(!g)return null;let R=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:null;if(!R)return null;
+ let best=null,ba=-1;R.forEach(P=>{const r=P[0];if(!r||r.length<3)return;let a=0,cx=0,cy=0;for(let i=0,j=r.length-1;i<r.length;j=i++){const f=r[j][0]*r[i][1]-r[i][0]*r[j][1];a+=f;cx+=(r[j][0]+r[i][0])*f;cy+=(r[j][1]+r[i][1])*f}
+  const A=Math.abs(a);if(A>ba){ba=A;best=A>1e-14?[cy/(3*a),cx/(3*a)]:[r.reduce((s,p)=>s+p[1],0)/r.length,r.reduce((s,p)=>s+p[0],0)/r.length]}});return best?{ll:best,a:ba}:null}
+function vwlLines(g){return !g?[]:g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[]}
+async function vwlKakao(bx){const key=typeof kvKey==='function'?kvKey():'';if(!key)return[];try{await loadSdk(key)}catch(_){return[]}
+ const ps=new kakao.maps.services.Places(),S=kakao.maps.services.Status,bd=new kakao.maps.LatLngBounds(new kakao.maps.LatLng(bx[1],bx[0]),new kakao.maps.LatLng(bx[3],bx[2])),M=new Map();
+ await Promise.all(VWL_KP.map(c=>new Promise(res=>{try{if(typeof useInc==='function')useInc('sdk')}catch(_){}ps.categorySearch(c,(d,st)=>{if(st===S.OK)d.forEach(p=>M.set(p.id,{t:'kp',nm:p.place_name,ll:[+p.y,+p.x]}));res()},{bounds:bd,size:15})})));
+ return[...M.values()]}
+async function vwlLoad(c){const bx=vwlBox(c),out=[],S=VWL.src;
+ const [bd,jb,rd,kp]=await Promise.all([S.bd?vwData('LT_C_SPBD',bx):[],S.jb?vwData('LP_PA_CBND_BUBUN',bx):[],S.rd?vwData('LT_L_SPRD',bx):[],S.kp?vwlKakao(bx):[]]);
+ bd.forEach(f=>{const p=f.properties||{},nm=String(p.buld_nm||p.bld_nm||p.buld_nm_dc||'').trim();if(!nm)return;const c0=vwlCen(f.geometry);if(c0)out.push({t:'bd',nm,ll:c0.ll,a:c0.a})});
+ jb.forEach(f=>{const p=f.properties||{},m=String(p.jibun||'').match(/^\s*(산?\d+(?:-\d+)?)/);if(!m)return;const c0=vwlCen(f.geometry);if(c0)out.push({t:'jb',nm:m[1],ll:c0.ll,a:c0.a})});
+ rd.forEach(f=>{const p=f.properties||{},nm=String(p.rn||p.rd_nm||'').trim();if(!nm)return;vwlLines(f.geometry).forEach(l=>{if(l&&l.length>1)out.push({t:'rd',nm,ln:l.map(q=>[q[1],q[0]])})})});
+ kp.forEach(x=>out.push(x));return out}
+function vwlUpdate(){const cv=VWL.cv;if(!cv)return;if(!vwlWant()||!VWL.key){cv.style.display='none';VWL.n=0;return}
+ const cs=vwlCells();let wait=0;cs.forEach(c=>{const e=VWL.C.get(c.k);if(e)return;wait++;const o={busy:true,it:[]};VWL.C.set(c.k,o);
+  vwlLoad(c).then(it=>{o.it=it;o.busy=false;vwlSoon()},()=>{o.busy=false;VWL.C.delete(c.k)})});
+ if(VWL.C.size>400){for(const k of VWL.C.keys()){if(VWL.C.size<=300)break;VWL.C.delete(k)}}
+ const it=[];cs.forEach(c=>{const e=VWL.C.get(c.k);if(e&&e.it)e.it.forEach(x=>it.push(x))});vwlDraw(it)}
+function vwlDraw(it){const cv=VWL.cv,sz=map.getSize(),dpr=mapDpr(2),z=map.getZoom();
+ L.DomUtil.setPosition(cv,map.containerPointToLayerPoint([0,0]));cv.width=Math.round(sz.x*dpr);cv.height=Math.round(sz.y*dpr);cv.style.width=sz.x+'px';cv.style.height=sz.y+'px';cv.style.display='';
+ const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,sz.x,sz.y);g.lineJoin='round';g.textAlign='center';g.textBaseline='middle';
+ const FT='"Noto Sans KR","Malgun Gothic",sans-serif',box=[],hit=(x0,y0,x1,y1)=>{for(const r of box)if(x0<r[2]&&x1>r[0]&&y0<r[3]&&y1>r[1])return true;return false},W=sz.x,H=sz.y;
+ const put=(t,x,y,f,fill,halo,hw)=>{g.font=f;const w=g.measureText(t).width,h=parseFloat(f.match(/(\d+(?:\.\d+)?)px/)[1]);const x0=x-w/2-2,y0=y-h/2-2,x1=x+w/2+2,y1=y+h/2+2;
+  if(x1<0||y1<0||x0>W||y0>H||hit(x0,y0,x1,y1))return false;box.push([x0,y0,x1,y1]);g.lineWidth=hw;g.strokeStyle=halo;g.strokeText(t,x,y);g.fillStyle=fill;g.fillText(t,x,y);return true};
+ let n=0;const P=ll=>map.latLngToContainerPoint(ll);
+ /* 도로명: 같은 이름은 화면에서 가장 긴 토막 하나에, 선 방향으로 */
+ const R=new Map();it.forEach(x=>{if(x.t!=='rd')return;for(let i=1;i<x.ln.length;i++){const A=P(x.ln[i-1]),B=P(x.ln[i]),len=Math.hypot(B.x-A.x,B.y-A.y),mx=(A.x+B.x)/2,my=(A.y+B.y)/2;
+  if(mx<0||my<0||mx>W||my>H)continue;const o=R.get(x.nm);if(!o||len>o.len)R.set(x.nm,{A,B,len,mx,my})}});
+ R.forEach((o,nm)=>{g.font='600 13px '+FT;const w=g.measureText(nm).width;if(o.len<w*.6)return;let an=Math.atan2(o.B.y-o.A.y,o.B.x-o.A.x);if(an>Math.PI/2)an-=Math.PI;if(an<-Math.PI/2)an+=Math.PI;
+  const c=Math.abs(Math.cos(an)),s=Math.abs(Math.sin(an)),hw=(w*c+15*s)/2+2,hh=(w*s+15*c)/2+2;if(hit(o.mx-hw,o.my-hh,o.mx+hw,o.my+hh))return;box.push([o.mx-hw,o.my-hh,o.mx+hw,o.my+hh]);
+  g.save();g.translate(o.mx,o.my);g.rotate(an);g.lineWidth=3.5;g.strokeStyle='rgba(30,41,59,.9)';g.strokeText(nm,0,0);g.fillStyle='#fde68a';g.fillText(nm,0,0);g.restore();n++});
+ /* 상호(카카오) → 건물명 → 지번 순서로 겹치면 뒤엣것 뺌 */
+ it.filter(x=>x.t==='kp').forEach(x=>{const p=P(x.ll);if(put(x.nm,p.x,p.y-9,'700 13px '+FT,'#fff','rgba(15,23,42,.92)',3.5)){g.fillStyle='#ec4899';g.beginPath();g.arc(p.x,p.y+2,3.2,0,7);g.fill();g.lineWidth=1.2;g.strokeStyle='#fff';g.stroke();n++}});
+ it.filter(x=>x.t==='bd').sort((a,b)=>b.a-a.a).forEach(x=>{const p=P(x.ll);if(put(x.nm,p.x,p.y,'700 14px '+FT,'#fff','rgba(15,23,42,.92)',3.5))n++});
+ if(z>=20)it.filter(x=>x.t==='jb').sort((a,b)=>b.a-a.a).forEach(x=>{const p=P(x.ll);if(put(x.nm,p.x,p.y,'500 11.5px '+FT,'#f1f5f9','rgba(15,23,42,.8)',3))n++});
+ VWL.n=n}
 /* ===== 설정 창 숨기기/보이기 ===== */
 function setSide(off,save){document.body.classList.toggle('sideOff',off);
  $('sideBtn').textContent=off?'▶ 설정 보이기':'◀ 설정 숨기기';$('sideBtn').setAttribute('aria-expanded',String(!off));
