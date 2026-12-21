@@ -1155,6 +1155,11 @@ html.phls-off .phcd{display:none!important}
 /* PC: 목록은 명령 줄 위로 펼침(입력 칸 자리는 그대로) */
 @media (min-width:821px){.phed.cadbar .cadhelp{position:absolute;left:-2px;right:-2px;bottom:calc(100% + 6px);margin:0;max-height:min(440px,60vh);background:#0f172a;border:2px solid #7c3aed;border-radius:12px;padding:6px 8px;box-shadow:0 -6px 20px rgba(15,23,42,.35)}}
 .cadpill{position:absolute;z-index:1000;right:10px;bottom:24px;border:1px solid #6366f1;background:#1e293b;color:#e0e7ff;border-radius:999px;padding:4px 12px;font:700 12px 'Noto Sans KR',sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.35)}.cadpill[hidden]{display:none}
+/* 2026-12-21 사용자 '명령창 아래 고정창으로': PC는 명령 줄을 지도 칸 바로 아래(지도 밖)에 가로 전체로 붙임 — 지도를 가리지 않고, 끌어 옮기기 없음(캐드 명령 줄처럼) */
+.phed.cadbar.dock{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;width:auto!important;min-width:0!important;max-width:none!important;max-height:none!important;flex:none;margin:0;border-radius:0;border-width:2px 0 0;box-shadow:none;z-index:1001;padding:4px 10px 5px}
+.cadbar.dock .cadgr2{display:none}.cadbar.dock .cadh.cadgrip{cursor:default;padding-right:0}
+.cadbar.dock .cadhelp{left:0!important;right:auto!important;width:min(760px,100%)}
+#mapBox.fsL>.cadbar.dock{margin-left:var(--gwL,270px)}#mapBox.fsL.fsLc>.cadbar.dock,#mapBox.fsL.fsLn>.cadbar.dock{margin-left:0}
 @media print{.cadpill,.cadbar{display:none!important}}
 .fwtip{position:fixed;z-index:2147483000;background:#1e293b;color:#fff;border:2px solid #f59e0b;border-radius:10px;padding:7px 11px;font:13px/1.45 'Noto Sans KR',sans-serif;box-shadow:0 6px 18px rgba(15,23,42,.35);pointer-events:none}.fwtip[hidden]{display:none}.fwtip b{color:#fcd34d}@media print{.fwtip{display:none!important}}
 .modetag{position:absolute;z-index:1000;top:54px;left:50%;transform:translateX(-50%);pointer-events:none;display:flex;gap:8px;align-items:center;padding:4px 14px;border-radius:999px;font:700 13px 'Noto Sans KR',sans-serif;color:#fff;box-shadow:0 2px 8px rgba(15,23,42,.35);white-space:nowrap;max-width:calc(100% - 120px);overflow:hidden}
@@ -17262,9 +17267,9 @@ function cadUi(){if(!map||!FE.bar)return;const C=map.getContainer();try{modeTag(
    if(!FE.on){if(c==='ok'){const v=inp.value;inp.value='';nmRun(v).catch(er=>nmSay('<span class="c-rd">실패: '+esc(er.message||er)+'</span>'))}else if(c==='x'){inp.value='';CAD.hist='';CAD.help=false;cadUi()}else if(c==='h'){CAD.help=!CAD.help;cadUi()}return}
    if(c==='ok'){CAD.buf=cadJ2Q(inp.value)||CAD.buf;inp.value='';cadSubmit().catch(er=>cadSay('<span class="c-rd">실패: '+esc(er.message||er)+'</span>'))}else if(c==='x'){inp.value='';cadCancel()}else if(c==='h'){CAD.help=!CAD.help;cadUi()}});
   const pl=L.DomUtil.create('button','cadpill np',C);pl.type='button';pl.hidden=true;pl.innerHTML='⌨ 명령';pl.title='⌨ 명령 줄 열기 (블록 이동·기능 열기: YD09, 이 화면 캡처, 백과사전 …)';L.DomEvent.disableClickPropagation(pl);pl.addEventListener('click',()=>nmSet(true));CAD.pill=pl;
-  cadGrip(d,'geo-cadbarP');{const mb=d.querySelector('.cadmic');if(mb)mb.hidden=!CMV_SR()}
+  cadDock();cadGrip(d,'geo-cadbarP');{const mb=d.querySelector('.cadmic');if(mb)mb.hidden=!CMV_SR()}
   map.on('mousemove',e=>{CAD.mouse=e.latlng;if(FE.on&&cadCur())cadRub()});map.on('mouseout',()=>{CAD.mouse=null;cadRub()});map.on('zoomend moveend',()=>{if(FE.on)cadRub()})}
- const nm=!FE.on&&nmVis(),cur=FE.on?cadCur():null,show=FE.on&&(CAD_PC()||!!cur||CAD.help)||nm&&nmOn();CAD.el.hidden=!show;CAD.el.classList.toggle('nm',nm);if(CAD.pill)CAD.pill.hidden=!(nm&&!nmOn());
+ const nm=!FE.on&&nmVis(),cur=FE.on?cadCur():null,show=FE.on&&(CAD_PC()||!!cur||CAD.help)||nm&&nmOn();CAD.el.hidden=!show;cadDock();CAD.el.classList.toggle('nm',nm);if(CAD.pill)CAD.pill.hidden=!(nm&&!nmOn());
  if(nm&&show){const hp=CAD.el.querySelector('.cadhelp');hp.hidden=!CAD.help;if(CAD.help)hp.innerHTML=`<table>${NM_HELP.map(([k,n])=>`<tr><td>${k.split(' · ').map(x=>`<kbd>${esc(x)}</kbd>`).join(' ')}</td><td>${esc(n)}</td></tr>`).join('')}</table>`;
   CAD.el.querySelector('.cadh').innerHTML=CAD.hist||'⌨ 명령: 지도를 보다가 글자를 치고 <b>Enter</b> (예: <b>YD09</b> · <b>YD09 유수율</b> · <b>이 화면 캡처해</b> · <b>백과사전 열어줘</b> · <b>HELP</b> 목록)';
   CAD.el.querySelector('.cadp').innerHTML='<b>명령:</b> <span class="cadbuf"></span>';const i=CAD.el.querySelector('.cadin');if(i&&i.placeholder!=='YD09 · 관리번호 · 주소 · 기능 이름')i.placeholder='YD09 · 관리번호 · 주소 · 기능 이름';return}
@@ -17274,13 +17279,20 @@ function cadUi(){if(!map||!FE.bar)return;const C=map.getContainer();try{modeTag(
  CAD.el.querySelector('.cadh').innerHTML=CAD.hist||'⌨ 캐드식 명령: 글자를 치고 <b>Space</b>·<b>Enter</b> '+(FE.obj==='mk'?'(예: <b>LI</b> 직선 · <b>RC</b> 네모 · <b>CI</b> 원 · <b>M</b> 옮기기 · <b>PIPE</b> 관로로 · <b>HELP</b> 목록)':'(예: <b>L</b> 새 관로 · <b>CO</b> 복사 · <b>TR</b> 잘라내기 · <b>HELP</b> 목록)');
  const st=`<span class="cads">${FE.snap?'🧲':'<s>🧲</s>'}${CAD.ortho?' 📐직교':''}${FE.cross?' ⊕':''}</span>`;
  CAD.el.querySelector('.cadp').innerHTML=`<b>${cur?'['+esc(CAD_NM[cur]||cur)+']':'명령:'}</b> ${cur?cadPrompt():''} <span class="cadbuf">${esc(CAD.buf)}</span><i class="cadc"></i>${st}`;cadRub()}
+/* 명령 줄 아래 고정(PC·821px 이상): 지도 칸(#map) 바로 다음 형제로 옮겨 지도 높이를 그만큼 줄임. 폰·태블릿은 예전처럼 지도 안 */
+function cadDockWant(){return CAD_PC()&&innerWidth>820}
+function cadDock(){const el=CAD.el;if(!el||!map)return;const C=map.getContainer(),box=C.parentElement;if(!box)return;
+ if(!CAD.dockInit){CAD.dockInit=1;addEventListener('resize',()=>cadDock());try{new ResizeObserver(()=>{if(C.offsetParent)map.invalidateSize({pan:false})}).observe(C)}catch(_){}}
+ const want=cadDockWant();
+ if(want&&el.parentElement!==box){C.after(el);el.classList.add('dock');['left','top','right','bottom','width','maxHeight'].forEach(x=>el.style[x]='')}
+ else if(!want&&el.parentElement!==C){C.appendChild(el);el.classList.remove('dock');cadPosApply(el,'geo-cadbarP')}}
 /* ⠿ 손잡이로 편집 창·명령 줄 끌어 옮기기 (기기별 기억 geo-febarP·geo-cadbarP, 손잡이 두 번 누르면 제자리) */
 function cadPosApply(el,k){let v=null;try{v=JSON.parse(localStorage.getItem(k)||'null')}catch(_){}
- if(!v){['left','top','right','bottom','width','maxHeight'].forEach(x=>el.style[x]='');return}const C=el.parentElement;if(!C)return;const W=C.clientWidth,H=C.clientHeight;
+ if(!v||el.classList.contains('dock')){['left','top','right','bottom','width','maxHeight'].forEach(x=>el.style[x]='');return}const C=el.parentElement;if(!C)return;const W=C.clientWidth,H=C.clientHeight;
  const w=el.offsetWidth||v.w||200,x=Math.max(0,Math.min(v.x,W-Math.min(w,W)-2)),y=Math.max(0,Math.min(v.y,H-60));
  Object.assign(el.style,{left:x+'px',top:y+'px',right:'auto',bottom:'auto',width:v.w?Math.min(v.w,W-4)+'px':'',maxHeight:Math.max(120,H-y-10)+'px'})}
 function cadGrip(el,k){if(el.__grip)return;el.__grip=1;
- el.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('.cadgrip');if(!g||e.button>0)return;e.preventDefault();e.stopPropagation();
+ el.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('.cadgrip');if(!g||e.button>0||el.classList.contains('dock'))return;e.preventDefault();e.stopPropagation();
   const C=el.parentElement,cr=C.getBoundingClientRect(),r=el.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top,w=r.width;try{g.setPointerCapture(e.pointerId)}catch(_){}el.classList.add('cadmv');
   const mv=ev=>{const x=Math.max(0,Math.min(ev.clientX-cr.left-dx,cr.width-w-2)),y=Math.max(0,Math.min(ev.clientY-cr.top-dy,cr.height-60));
    Object.assign(el.style,{left:x+'px',top:y+'px',right:'auto',bottom:'auto',width:w+'px',maxHeight:Math.max(120,cr.height-y-10)+'px'})};
