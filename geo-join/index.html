@@ -10642,8 +10642,28 @@ function facHitAt(cp){if(!FAC.n||!map)return -1;const z=map.getZoom(),RK=FAC.kin
  const dx=Math.abs(ll2.lng-ll.lng),dy=Math.abs(ll2.lat-ll.lat);let best=R*R,bi=-1;
  for(const i of facQuery(ll.lng-dx,ll.lat-dy,ll.lng+dx,ll.lat+dy)){if(!facOn(FAC.kinds[FAC.k[i]],z)||(FAC.dl[i]&&!(FE&&FE.on))||(FAC.hidden.has('#bnd')&&facBndI(i))||(FAC.hidden.has('#ind')&&facIndI(i))||(FAC.hidden.has('#vil')&&facVilI(i))||facPhOff(i))continue;const p=map.latLngToContainerPoint([FAC.y[i],FAC.x[i]]),d=(p.x-cp.x)**2+(p.y-cp.y)**2;if(d<=(facBndI(i)?RB:facIndI(i)?RN:facVilI(i)?RV:RK)[FAC.k[i]]**2&&d<=best){best=d;bi=i}}return bi}
 const FAC_SHOW=[['관리번호','관리번호'],['구경','구경'],['소화전구경','구경'],['규격','규격'],['밸브류형식','형식'],['소화전형식','형식'],['유량계형식','형식'],['형식','형식'],['가압형식','형식'],['개폐여부','개폐'],['설치일자','설치일자'],['준공일자','준공일자'],['설치연도','설치연도'],['정수장명','이름'],['배수지명','이름'],['가압장명','이름'],['시설용량','시설용량'],['중블록명','중블록'],['소블록명','소블록(속성)'],['블록명','블록(속성)'],['비고','비고 (SHP)'],['현장메모','비고']];
+/* 2026-12-21 사용자 "시설물 속성을 시설물에 맞는 속성으로" + "배수지는 용량·HWL·LWL" → 종류(심볼)별 속성 칸 표(FAC_SCH).
+   [보일 이름, 속성 이름 후보…, 'n'이면 숫자]. 후보 중 이 시설에 있는 이름을 쓰고, 없으면 첫 이름(포항 SHP 칸 이름)으로 새로 넣음.
+   표에 없는 기존 속성은 그 아래 그대로 보임. 편집 창·정보창 ✏️ 정보 고치기·정보창 표가 같은 표를 씀 */
+const FAC_SCH_V=[['관리번호','관리번호','FTR_IDN','MNG_NO'],['구경(mm)','구경','DIP','n'],['형식','밸브류형식','형식','MOF'],['밸브 재질','밸브재질'],['구동 방법','구동방법'],['회전 방향','회전방향'],['총 회전수','총회전수','n'],['제작회사','제작회사명'],['설치일자','설치일자','IST_YMD'],['소블록','소블록명'],['행정구역','행정구역']];
+const FAC_SCH={
+ res:[['배수지명','배수지명','급수탑명','시설명'],['관리번호','관리번호','FTR_IDN','MNG_NO'],['시설용량(㎥)','시설용량','용량','n'],['H.W.L 최고수위(m)','최고수위','고수위','HWL','HGH_WAL','n'],['L.W.L 최저수위(m)','최저수위','저수위','LWL','LOW_WAL','n'],['배수지 표고(m)','배수지표고','표고','n'],['준공일자','준공일자','설치일자','FNS_YMD'],['관련 정수장','관련정수장'],['급수 지역','급수지역'],['제어 방법','제어방법'],['가동 여부','가동여부'],['관리 방법','관리방법'],['행정구역','행정구역']],
+ wtp:[['시설명','정수장명','취수장명','시설명'],['관리번호','관리번호','FTR_IDN','MNG_NO'],['시설용량(㎥/일)','시설용량','용량','n'],['수원 구분','수원구분'],['관련 취수장','관련취수장'],['관련 배수지','관련배수지'],['계약전력(kW)','계약전력','n'],['준공일자','준공일자','설치일자','FNS_YMD'],['행정구역','행정구역']],
+ pump:[['가압장명','가압장명','시설명'],['관리번호','관리번호','FTR_IDN','MNG_NO'],['가압 형식','가압형식','형식'],['시설용량(㎥/일)','시설용량','용량','n'],['펌프 대수','펌프대수','n'],['가압장 표고(m)','가압장표고','표고','n'],['부지면적(㎡)','부지면적','n'],['수충격 설비','수충격설비'],['수충격 형태','수충격형태'],['관리 방법','관리방법'],['준공일자','준공일자','설치일자','FNS_YMD'],['행정구역','행정구역']],
+ meter:[['관리번호','관리번호','FTR_IDN','MNG_NO'],['구경(mm)','구경','DIP','n'],['유량계 형식','유량계형식','형식','MOF'],['용도','유량계용도'],['제작회사','제작회사명'],['설치일자','설치일자','IST_YMD'],['대블록','대블록명'],['중블록','중블록명'],['소블록','소블록명'],['밸브실 번호','밸브실번호'],['행정구역','행정구역']],
+ hyd:[['관리번호','관리번호','FTR_IDN','MNG_NO'],['소화전 구경(mm)','소화전구경','구경','n'],['소화전 형식','소화전형식','형식'],['배수관 구경(mm)','배수관구경','n'],['설치일자','설치일자','IST_YMD'],['소블록','소블록명'],['행정구역','행정구역']],
+ wp:[['관리번호','관리번호','FTR_IDN','MNG_NO'],['구경(mm)','구경','n'],['형식','형식'],['설치일자','설치일자','IST_YMD'],['소블록','소블록명'],['행정구역','행정구역']],
+ sply:[['관리번호','관리번호','FTR_IDN','MNG_NO'],['구경(mm)','구경','계량기구경','n'],['형식','형식'],['설치일자','설치일자','IST_YMD']],
+ end:[['관리번호','관리번호','FTR_IDN','MNG_NO'],['블록명','블록명','소블록명'],['설치연도','설치연도','설치일자']],
+ gate:FAC_SCH_V,check:FAC_SCH_V,drain:FAC_SCH_V,air:FAC_SCH_V,prv:[...FAC_SCH_V.slice(0,2),['1차 압력(kgf/㎠)','1차압력','1차측압력','n'],['2차 설정 압력(kgf/㎠)','2차설정압력','2차압력','설정압력','n'],...FAC_SCH_V.slice(2)],/* 12-21 감압밸브 1차·2차 압력 kgf/㎠(사용자) */stop:FAC_SCH_V};
+/* 이 시설의 속성 칸 [{k 실제 속성 이름, t 보일 이름, n 숫자}] — 표에 없는 종류는 관리번호·구경·형식·설치일자 */
+function facSch(i){const f=FAC.pt[i],P=(f&&f.p)||{},I=facKindInfo(f?f.k:''),has=k=>P[k]!=null&&P[k]!=='';
+ let S=FAC_SCH[I.sym];if(!S){const dia=has('소화전구경')?'소화전구경':'구경',typ=['밸브류형식','소화전형식','유량계형식','가압형식','형식'].find(has)||'형식';S=[['관리번호','관리번호','FTR_IDN','MNG_NO'],['구경(mm)',dia,'n'],['형식',typ],['설치일자',...FYR_F]]}
+ const used=new Set();return S.map(r=>{const c=r.slice(1).filter(x=>x!=='n'),k=c.find(x=>has(x)&&!used.has(x))||c.find(x=>!used.has(x))||c[0];used.add(k);return{k,t:r[0],n:r.includes('n')}})}
+const facSchName=i=>{const r=facSch(i)[0],P=FAC.pt[i].p||{};return r&&/명$/.test(r.t)&&P[r.k]?String(P[r.k]):''};
 function facPopup(i){const f=FAC.pt[i],P=f.p||{},I0=facKindInfo(f.k),I={...I0,name:facDispName(i)},rows=[],seen=new Set();try{if(typeof hlSeenFac==='function')hlSeenFac(P._fid)}catch(_){}
- FAC_SHOW.forEach(([k,t])=>{if(P[k]!=null&&!seen.has(t)){seen.add(t);rows.push([t,P[k]])}});
+ const scK=new Set();facSch(i).forEach(o=>{scK.add(o.k);if(P[o.k]!=null&&P[o.k]!==''){seen.add(o.t);rows.push([o.t,P[o.k]])}});
+ FAC_SHOW.forEach(([k,t])=>{if(P[k]!=null&&!seen.has(t)&&!scK.has(k)){seen.add(t);rows.push([t,P[k]])}});
  if(!seen.has('비고'))rows.push(['비고','-']);
  const b=poly?blkAt(f.c[0],f.c[1]):'';rows.push(['소블록(위치)',b||'-']);
  return `<b>${I.sym?facSym({sym:FAC.sk[i]},18):'🔧'} ${esc(I.name)}</b>${FAC.cl[i]?' <span style="color:#dc2626;font-weight:700">⛔ 닫힘</span>':''}${P._추가?' <small style="color:#16a34a;font-weight:700">🆕 현장 추가</small>':''}${P._삭제?' <small style="color:#dc2626;font-weight:700">🗑 삭제 표시</small>':''}${P._현장수정&&I.sym!=='gate'&&!P._추가?' <small style="color:#7c3aed;font-weight:700">✏️ 현장 수정 '+esc(P._현장수정)+'</small>':''}<table style="font-size:12px;margin-top:4px">${rows.map(([k,v])=>`<tr><td style="color:#64748b;padding-right:8px">${esc(k)}</td><td${k==='비고'&&v!=='-'?' style="color:#7c3aed;font-weight:700;white-space:pre-wrap"':''}>${esc(v)}</td></tr>`).join('')}</table>`+
@@ -10678,11 +10698,10 @@ async function facEdit(i,patch,label){const f=FAC.pt[i];if(!f)return;FAC.keyI=nu
  await facSave('현장 수정',facKindInfo(f.k).name+(P['관리번호']?' '+P['관리번호']:'')+' '+label,{upd:1})}
 /* ✏️ 정보 고치기 (정보창 안): 그 시설의 속성 칸 전부 + 기본 칸(빈칸 채우기용) + 비고(현장 특이사항 = '현장메모' 칸). 저장은 facEdit 그대로 */
 const FAC_SYS=/^(FeatId\d*|FID|OBJECTID|OID|지물부호|rotation|회전GIS|현장메모|밸브구분|개폐여부|SHAPE.*)$/i;
-function facInfoKeys(i){const f=FAC.pt[i],P=f.p||{},I=facKindInfo(f.k),has=k=>P[k]!=null;
- const dia=has('소화전구경')?'소화전구경':'구경',typ=['밸브류형식','소화전형식','유량계형식','가압형식','형식'].find(has)||(I.sym==='hyd'?'소화전형식':FROT.has(I.sym)||I.sym==='gate'?'밸브류형식':I.sym==='meter'?'유량계형식':'형식');
- const ks=['관리번호',dia,typ,'설치일자'];Object.keys(P).concat(Object.keys(P['_원본']||{})).forEach(k=>{if(k[0]!=='_'&&!FAC_SYS.test(k)&&!ks.includes(k))ks.push(k)});return ks}
-function facInfoForm(i){const f=FAC.pt[i];if(!f)return '';const P=f.p||{},I=facKindInfo(f.k),o=P['_원본']||{};
- const inp=k=>`<label style="display:contents"><span style="color:#64748b;font-size:11.5px;align-self:center${k in o?';color:#7c3aed;font-weight:700':''}"${k in o?` title="원래 값: ${esc(o[k]==null||o[k]===''?'빈칸':o[k])}"`:''}>${esc(k)}</span><input data-k="${esc(k)}" value="${esc(P[k]??'')}" style="min-width:0;font-size:12.5px;padding:3px 5px;border:1px solid #cbd5e1;border-radius:5px"></label>`;
+function facInfoKeys(i){const P=FAC.pt[i].p||{};
+ const ks=facSch(i).map(o=>o.k);Object.keys(P).concat(Object.keys(P['_원본']||{})).forEach(k=>{if(k[0]!=='_'&&!FAC_SYS.test(k)&&!ks.includes(k))ks.push(k)});return ks}
+function facInfoForm(i){const f=FAC.pt[i];if(!f)return '';const P=f.p||{},I=facKindInfo(f.k),o=P['_원본']||{},sc=new Map(facSch(i).map(x=>[x.k,x]));
+ const inp=k=>`<label style="display:contents"><span style="color:#64748b;font-size:11.5px;align-self:center${k in o?';color:#7c3aed;font-weight:700':''}"${k in o?` title="원래 값: ${esc(o[k]==null||o[k]===''?'빈칸':o[k])}"`:sc.get(k)&&sc.get(k).t!==k?` title="속성 이름: ${esc(k)}"`:''}>${esc(sc.get(k)?sc.get(k).t:k)}</span><input data-k="${esc(k)}" value="${esc(P[k]??'')}"${sc.get(k)&&sc.get(k).n?' inputmode="decimal"':''} style="min-width:0;font-size:12.5px;padding:3px 5px;border:1px solid #cbd5e1;border-radius:5px"></label>`;
  let g=facInfoKeys(i).map(inp).join('');
  if(I.sym==='gate'){const op=String(P['개폐여부']??''),ops=[...new Set(['','개','폐',op])],sel=(k,t,a)=>`<label style="display:contents"><span style="color:#64748b;font-size:11.5px;align-self:center">${t}</span><select data-k="${k}" style="font-size:12.5px;padding:3px">${a}</select></label>`;
   g+=sel('개폐여부','개폐',ops.map(x=>`<option value="${esc(x)}"${x===op?' selected':''}>${esc(x||'(빈칸)')}</option>`).join(''))+sel('밸브구분','밸브 구분',`<option value=""${facBnd(P)||facInd(P)||facVlv(P)?'':' selected'}>제수밸브</option><option value="경계밸브"${facBnd(P)?' selected':''}>경계밸브</option><option value="공업밸브"${facInd(P)?' selected':''}>공업밸브</option><option value="마을상수도"${facVlv(P)?' selected':''}>마을상수도 밸브</option>`)}
@@ -14936,15 +14955,13 @@ function feCrossUpd(){if(FE.raf)return;FE.raf=requestAnimationFrame(()=>{FE.raf=
 /* 선택한 시설 고치기 칸 */
 /* 2026-12-03 '기존 시설물 정보가 비어 있음': 편집 창 칸이 관리번호·구경·형식·설치일자 이름만 봐서, 이름이 다른 SHP 속성(유량계 등)은 빈칸으로 보였음 → 정보창 ✏️ 정보 고치기처럼 이 시설의 다른 속성 칸도 모두 보여 줌 */
 const FE_FORM_SKIP=new Set(['현장메모','개폐여부','밸브구분','rotation','시설구분']);
-function feFormHtml(i){const f=FAC.pt[i];if(!f)return '';const P=f.p||{},I=facKindInfo(f.k),has=k=>P[k]!=null;
- const dia=has('소화전구경')?'소화전구경':'구경',typ=['밸브류형식','소화전형식','유량계형식','가압형식','형식'].find(has)||(I.sym==='hyd'?'소화전형식':FROT.has(I.sym)||I.sym==='gate'?'밸브류형식':I.sym==='meter'?'유량계형식':'형식');
- const pk=re=>Object.keys(P).find(k=>k[0]!=='_'&&re.test(k)),dk=has(dia)?dia:pk(/구경$|_?DIP$/i)||dia,tk=has(typ)?typ:pk(/형식$|_?MOF$/i)||typ;
- const idk=FAC_ID.find(has)||'관리번호',ymk=FYR_F.find(has)||'설치일자',used=new Set([idk,ymk,dia,typ,dk,tk]);
- const inp=(k,t,o)=>`<label${k!==t?` title="속성 이름: ${esc(k)}"`:''}>${t}</label><input data-k="${esc(k)}" value="${esc(P[k]??'')}"${o||''}>`;
+function feFormHtml(i){const f=FAC.pt[i];if(!f)return '';const P=f.p||{},I=facKindInfo(f.k);
+ const sch=facSch(i),idk=(sch.find(o=>o.t==='관리번호')||{}).k||'관리번호',used=new Set(sch.map(o=>o.k)),nm=facSchName(i);
+ const inp=(k,t,o)=>`<label${k!==t?` title="속성 이름: ${esc(k)}"`:''}>${esc(t)}</label><input data-k="${esc(k)}" value="${esc(P[k]??'')}"${o||''}>`;
  const op=String(P['개폐여부']??''),ops=[...new Set(['','개','폐',op])];
  const badge=(P._추가?'<span class="feb add">🆕 현장 추가</span>':'')+(P._삭제?'<span class="feb del">🗑 삭제 표시</span>':'')+(P._원좌표?'<span class="feb">📍 위치 옮김</span>':'')+(P._원본&&Object.keys(P._원본).length?'<span class="feb">✏️ 속성 수정</span>':'');
- return `<div class="fef" data-i="${i}"><div class="r"><b>${I.sym?facSym({sym:FAC.sk[i]},16):'🔧'} ${esc(facDispName(i))}${P[idk]?' '+esc(P[idk]):''}</b>${badge}</div>
-  <div class="feg">${inp(idk,'관리번호')}${inp(dk,'구경',' inputmode="numeric"')}${inp(tk,'형식')}${I.sym==='gate'?`<label>개폐</label><select data-k="개폐여부">${ops.map(x=>`<option value="${esc(x)}"${x===op?' selected':''}>${esc(x||'(빈칸)')}</option>`).join('')}</select>`:''}${I.sym==='gate'?`<label>밸브 구분</label><select data-k="밸브구분"><option value=""${facBnd(P)||facInd(P)?'':' selected'}>제수밸브</option><option value="경계밸브"${facBnd(P)?' selected':''}>경계밸브</option><option value="공업밸브"${facInd(P)?' selected':''}>공업밸브</option></select>`:''}${inp(ymk,'설치일자')}${facInfoKeys(i).slice(4).filter(k=>!FE_FORM_SKIP.has(k)&&!used.has(k)).map(k=>inp(k,k)).join('')}${inp('현장메모','비고')}
+ return `<div class="fef" data-i="${i}"><div class="r"><b>${I.sym?facSym({sym:FAC.sk[i]},16):'🔧'} ${esc(facDispName(i))}${nm?' '+esc(nm):P[idk]?' '+esc(P[idk]):''}</b>${badge}</div>
+  <div class="feg">${sch.filter(o=>!/설치|준공/.test(o.t)||!FROT.has(I.sym)&&I.sym!=='gate').map(o=>inp(o.k,o.t,o.n?' inputmode="decimal"':'')).join('')}${I.sym==='gate'?`<label>개폐</label><select data-k="개폐여부">${ops.map(x=>`<option value="${esc(x)}"${x===op?' selected':''}>${esc(x||'(빈칸)')}</option>`).join('')}</select>`:''}${I.sym==='gate'?`<label>밸브 구분</label><select data-k="밸브구분"><option value=""${facBnd(P)||facInd(P)?'':' selected'}>제수밸브</option><option value="경계밸브"${facBnd(P)?' selected':''}>경계밸브</option><option value="공업밸브"${facInd(P)?' selected':''}>공업밸브</option></select>`:''}${sch.filter(o=>/설치|준공/.test(o.t)&&(FROT.has(I.sym)||I.sym==='gate')).map(o=>inp(o.k,o.t)).join('')}${facInfoKeys(i).filter(k=>!FE_FORM_SKIP.has(k)&&!used.has(k)).map(k=>inp(k,k==='비고'?'비고 (SHP)':k)).join('')}${inp('현장메모','비고')}
   ${feRotKind(i)?`<label>회전</label><span class="ferot"><input data-k="rotation" value="${esc(P.rotation??'')}" inputmode="decimal" style="width:64px">° <button type="button" data-e="pdir" title="가까운 관로 방향으로 (접합점이면 누를 때마다 다른 관로)">🧭 관로 방향</button><button type="button" data-e="r90">↻ 90°</button></span>`:''}</div>
   <div class="r"><button type="button" data-e="save" class="on">💾 저장</button>${P._추가?`<button type="button" data-e="rm" class="del">🗑 추가 취소</button>`:`<button type="button" data-e="dl" class="${P._삭제?'':'del'}">${P._삭제?'♻ 되살리기':'🗑 삭제 표시'}</button>`}${P._현장수정&&!P._추가?`<button type="button" data-e="orig" title="SHP 원래 값·위치로">↩ 원래대로</button>`:''}<button type="button" data-e="desel">닫기</button></div></div>`}
 function feUi(){if(!FE.bar)return;const b=FE.bar,n=FAC.feats.filter(f=>f.p&&(f.p._현장수정||f.p._추가)).length,ks=feKinds();if(!FE.addK||!ks.includes(FE.addK))FE.addK=ks.includes('SA200')?'SA200':ks[0]||'';
