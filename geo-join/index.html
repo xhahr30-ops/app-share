@@ -10803,7 +10803,7 @@ function facLabels(g,z,by,KI,W,H){const md0=$('fLbl').value,KL=FAC.klbl||{};FAC.
 function facHintUpd(z){const h=$('fZoomHint');if(!h)return;let t='';if(FAC.n&&$('fShow').value==='auto'){const late=FAC.kinds.filter(k=>!FAC.hidden.has(k)&&FK[k]&&z<facKindInfo(k).z).map(k=>`${facKindInfo(k).name} 줌 ${facKindInfo(k).z}`);if(late.length)t=`🔍 확대하면 보입니다: ${late.join(' · ')} (현재 ${z})`}
  h.textContent=t;h.hidden=!t}
 /* 2026-12-22: 급수구역 면이 🟫 급수구역 경계 칸에 들어 있으면 시설물 면으로는 다시 그리지 않음(경계 칸 쪽이 눌러 고르고 고칠 수 있음) */
-const facAreaSkip=f=>{try{return typeof SZ!=='undefined'&&!!SZ.rec&&SZ_RE.test(String(f.k||'')+' '+facKindInfo(f.k).name)}catch(_){return false}};
+const facAreaSkip=f=>{try{if(typeof SZ==='undefined')return false;for(const Z of [MB,MZ,SZ])if(Z.rec&&Z.rec.fk!=null&&Z.rec.fk===f.k)return true;return !!SZ.rec&&SZ_RE.test(String(f.k||'')+' '+facKindInfo(f.k).name)}catch(_){return false}};
 function facAreas(){if(FAC.areaL&&map){map.removeLayer(FAC.areaL)}FAC.areaL=null;const as=FAC.feats.filter(f=>f.a&&!facAreaSkip(f));if(!as.length||!map)return;
  if(!map.getPane('facA')){const p=map.createPane('facA');p.style.zIndex=397;p.style.pointerEvents='none'}
  FAC.areaL=L.geoJSON({type:'FeatureCollection',features:as.map(f=>({type:'Feature',properties:{k:f.k},geometry:f.a}))},{pane:'facA',renderer:L.canvas({pane:'facA'}),interactive:false,
@@ -17988,7 +17988,8 @@ function beUiHtml(){const ok=beOk(),cx=FE.cross,n=BE.draft.size,mz=BE.tg!=='blk'
  const tg=`<div class="r"><span class="hint" style="margin:0">고칠 대상</span><button type="button" data-be="tg" data-v="blk" class="${mz?'':'on'}" aria-pressed="${!mz}">🗺️ 소블록 경계</button><button type="button" data-be="tg" data-v="mb" class="${mb?'on':''}" aria-pressed="${mb}" title="보라 2점쇄선 관리블록 경계">🟪 관리블록</button><button type="button" data-be="tg" data-v="mz" class="${BE.tg==='mz'?'on':''}" aria-pressed="${BE.tg==='mz'}" title="초록 1점쇄선 유량계구역 경계">💧 유량계구역</button><button type="button" data-be="tg" data-v="sz" class="${sz?'on':''}" aria-pressed="${sz}" title="갈색 점선 급수구역 경계">🟫 급수구역</button></div>`;
  const msg=!ok?(sz?'급수구역 경계 자료가 없습니다. ② 소블록 경계 칸 아래 🟫 급수구역 경계에서 SHP(.zip)를 올리거나, 급수구역 면이 든 상수도 시설물을 넣으세요.':mb?'관리블록 경계 자료가 없습니다. ② 소블록 경계 칸 아래 🟪 관리블록 경계에서 SHP(.zip)를 먼저 올리세요.':mz?'유량계구역 경계 자료가 없습니다. ② 소블록 경계 칸 아래 💧 유량계구역 경계에서 SHP(.zip)를 먼저 올리세요.':'소블록 경계 자료가 없습니다. ① 소블록 경계에서 SHP를 먼저 올리세요.'):BE.sel<0?`고칠 ${W} 안쪽을 누르세요.`+(mz?' 꼭짓점은 소블록 경계에도 붙습니다(🧲).':'')+(n?` 고친 ${W} <b>${n}</b>개는 ✔ 반영을 눌러야 저장됩니다.`:'')
   :(cx?'꼭짓점을 눌러 고른 뒤 십자선을 새 자리에 맞추고 📍 꼭짓점 여기로를 누르세요.':'꼭짓점(흰 점)을 끌어 옮기세요. 선 가운데 작은 점을 끌면 꼭짓점이 늘어납니다. 파란 점은 이웃 '+W+'과 같이 쓰는 점이라 '+(BE.link?'이웃 경계도 함께 움직입니다.':'(🔗 꺼짐: 이 '+W+'만 움직임)')+' 꼭짓점을 누르면 골라져 ✖ 지울 수 있습니다.');
- return tg+`<div class="r"><button type="button" data-be="link" class="${BE.link?'on':''}" aria-pressed="${BE.link}" title="이웃 ${W}과 같은 자리의 꼭짓점을 함께 움직이기 (틈·겹침 방지)">🔗 이웃 함께 ${BE.link?'켜짐':'꺼짐'}</button><button type="button" data-e="snap" class="${FE.snap?'on':''}" aria-pressed="${FE.snap}" title="다른 블록 꼭짓점·경계선, 시설물, 관로에 붙이기">🧲 자석 ${FE.snap?'켜짐':'꺼짐'}</button><button type="button" data-e="cross" class="${cx?'on':''}" aria-pressed="${cx}" title="지도 가운데 십자선에 맞춘 뒤 놓기 (폰에서 손가락에 가리지 않게)">⊕ 십자선</button>${cx&&BE.v?'<button type="button" data-be="place" class="on">📍 꼭짓점 여기로</button>':''}${BE.v?'<button type="button" data-be="vdel" class="del">✖ 꼭짓점 지우기</button>':''}</div>
+ const pk=!ok&&mz?bndPickHtml():'';
+ return tg+pk+`<div class="r"><button type="button" data-be="link" class="${BE.link?'on':''}" aria-pressed="${BE.link}" title="이웃 ${W}과 같은 자리의 꼭짓점을 함께 움직이기 (틈·겹침 방지)">🔗 이웃 함께 ${BE.link?'켜짐':'꺼짐'}</button><button type="button" data-e="snap" class="${FE.snap?'on':''}" aria-pressed="${FE.snap}" title="다른 블록 꼭짓점·경계선, 시설물, 관로에 붙이기">🧲 자석 ${FE.snap?'켜짐':'꺼짐'}</button><button type="button" data-e="cross" class="${cx?'on':''}" aria-pressed="${cx}" title="지도 가운데 십자선에 맞춘 뒤 놓기 (폰에서 손가락에 가리지 않게)">⊕ 십자선</button>${cx&&BE.v?'<button type="button" data-be="place" class="on">📍 꼭짓점 여기로</button>':''}${BE.v?'<button type="button" data-be="vdel" class="del">✖ 꼭짓점 지우기</button>':''}</div>
  <div class="r"><button type="button" data-be="apply" class="on"${n?'':' disabled'} title="바뀐 ${W}${mz?'':'과 블록이 바뀔 수용가'}를 미리 보고 저장">✔ 반영${n?` (${n})`:''}</button><button type="button" data-be="back"${BE.undo.length?'':' disabled'} title="반영 전 마지막 한 동작 취소">↶ 한 단계</button><button type="button" data-be="drop"${n?'':' disabled'}>✕ 고친 것 버리기</button><button type="button" data-be="prev" title="반영한 경계를 바로 이전 버전으로">⏪ 이전 버전으로</button></div>
  <div class="fem hint">${msg}</div>${BE.sel>=0&&ok?`<div class="fef"><div class="r"><b>${sz?'🟫':mb?'🟪':mz?'💧':'🗺️'} ${esc(beName(BE.sel))}</b>${BE.draft.has(BE.sel)?'<span class="feb">✏️ 고침 (반영 전)</span>':''}</div><div class="hint">꼭짓점 ${beRings(BE.sel).reduce((s,r)=>s+r.length-1,0)}개${BE.v?` · <b>고른 꼭짓점 ${BE.v.vi+1}번</b>`:''}</div><div class="r"><button type="button" data-be="desel">닫기</button></div></div>`:''}`}
 function beCrossUpd(){const sz=map.getSize(),cp=L.point(sz.x/2,sz.y/2);const ex=BE.v?beLinks(beRings(BE.sel)[BE.v.r][BE.v.vi],BE.link?null:BE.sel):[];const s=beSnapAt(cp,ex);FE.last=s;feShow(s.raw?null:s);feMsg(beSnapTxt(s))}
@@ -18055,6 +18056,7 @@ function beAct(btn){const E=btn.dataset.be;
  if(E==='prev'&&BE.tg==='sz'){if(BE.draft.size){alert('반영하지 않은 수정이 있습니다. 먼저 ✔ 반영하거나 ✕ 버리세요.');return}return szUndo().then(()=>{BE.sel=-1;BE.v=null;feUi();beDraw()})}
  if(E==='prev'&&BE.tg==='mb'){if(BE.draft.size){alert('반영하지 않은 수정이 있습니다. 먼저 ✔ 반영하거나 ✕ 버리세요.');return}return mbUndo().then(()=>{BE.sel=-1;BE.v=null;feUi();beDraw()})}
  if(E==='prev'&&BE.tg==='mz'){if(BE.draft.size){alert('반영하지 않은 수정이 있습니다. 먼저 ✔ 반영하거나 ✕ 버리세요.');return}return mzUndo().then(()=>{BE.sel=-1;BE.v=null;feUi();beDraw()})}
+ if(E==='adopt'){const tg=BE.tg,k=btn.dataset.k;if(!BND_K[tg]||k==null)return;return bndPick(tg,k).then(n=>{if(n){if(tg==='sz'&&!SZ.on)szSetOn(true);if(tg==='mz'&&!MZ.on)mzSetOn(true);if(tg==='mb'&&!MB.on)mbSetOn(true)}BE.sel=-1;BE.v=null;feUi();beDraw();if(n)feMsg(`✅ ${BND_K[tg].lab} 경계 ${n}개를 가져왔습니다. 고칠 구역 안쪽을 누르세요.`)}).catch(e=>alert('가져오기 실패: '+(e&&e.message||e)))}
  if(E==='link'){BE.link=!BE.link;feUi();beDraw();return}if(E==='place')return bePlace();if(E==='vdel')return beVDel();
  if(E==='desel'){BE.sel=-1;BE.v=null;feUi();beDraw();return}
  if(E==='back'){if(!BE.undo.length)return;BE.draft=BE.undo.pop();BE.v=null;feUi();beDraw();return}
@@ -18255,7 +18257,7 @@ async function szSet(rec,save){SZ.rec=rec||null;SZ.fc=rec&&rec.fc?{type:'Feature
  szDraw();szUi();try{layKey='';layRender()}catch(_){}try{facAreas()}catch(_){}}
 function szMsg(h){const m=$('szMsg');if(m)m.innerHTML=h}
 async function szUi(){const r=SZ.rec,sel=$('szField');if(!sel)return;
- if(!r){sel.innerHTML='';sel.disabled=true;$('szEdit').disabled=true;$('szForget').hidden=true;$('szUndoB').hidden=true;return}
+ if(!r){sel.innerHTML='';sel.disabled=true;$('szEdit').disabled=false;$('szForget').hidden=true;$('szUndoB').hidden=true;return}
  const ks=r.fc.features.length?Object.keys(r.fc.features[0].properties||{}):[];sel.innerHTML=ks.map(k=>`<option${k===r.field?' selected':''}>${esc(k)}</option>`).join('');sel.disabled=!ks.length;
  $('szEdit').disabled=false;$('szForget').hidden=false;let pv=false;try{pv=!!(await IDB.get('szone_prev'))}catch(_){}$('szUndoB').hidden=!pv;
  const lc=(r.hist||[]).slice(-1)[0];szMsg(`🟫 ${esc(r.name||'급수구역')} · 블록 <b>${r.fc.features.length}</b>개 · ${fmtDT(r.at>1?r.at:(lc&&lc.at)||r.at)}${lc?` · 마지막: ${esc(lc.kind)}`:''}`)}
@@ -18282,7 +18284,7 @@ $('szFile').onchange=async e=>{const f=e.target.files&&e.target.files[0];try{e.t
  catch(err){szMsg('<span class="c-rd">급수구역 SHP 읽기 실패: '+esc((err&&err.message)||err)+'</span>')}};
 $('szField').onchange=async()=>{if(!SZ.rec)return;SZ.rec={...SZ.rec,field:$('szField').value};await szSet(SZ.rec,true);szShared()};
 $('szOn').checked=SZ.on;$('szOn').onchange=()=>szSetOn($('szOn').checked);
-window.szOpen=()=>{if(!map||!SZ.fc)return;if(!FE.on)feSet(true);if(FE.obj==='blk'&&BE.tg!=='sz'&&BE.draft.size&&!confirm(`반영하지 않은 ${BE.tg==="blk"?"소블록":BE.tg==="mb"?"관리블록":BE.tg==="sz"?"급수구역":"유량계구역"} 경계 수정 ${BE.draft.size}개가 있습니다. 버리고 넘어갈까요?`))return;
+window.szOpen=()=>{if(!map)return;/* 12-22 자료가 없어도 열어 시설물 면 종류에서 고르게 함 */if(!FE.on)feSet(true);if(FE.obj==='blk'&&BE.tg!=='sz'&&BE.draft.size&&!confirm(`반영하지 않은 ${BE.tg==="blk"?"소블록":BE.tg==="mb"?"관리블록":BE.tg==="sz"?"급수구역":"유량계구역"} 경계 수정 ${BE.draft.size}개가 있습니다. 버리고 넘어갈까요?`))return;
  FE.obj='blk';if(BE.tg!=='sz'){BE.draft.clear();BE.undo=[];BE.sel=-1;BE.v=null;BE.tg='sz'}if(!SZ.on)szSetOn(true);feUi();beDraw();
  try{const b=$('mapBox');if(b&&b.scrollIntoView&&!b.classList.contains('mapfs'))b.scrollIntoView({block:'start',behavior:'smooth'})}catch(_){}};
 $('szEdit').onclick=()=>szOpen();
@@ -18319,11 +18321,11 @@ const BND_K={mb:{re:MB_RE,Z:()=>MB,set:(r,s)=>mbSet(r,s),sh:()=>mbShared(),fa:fs
  mz:{re:MZ_RE,Z:()=>MZ,set:(r,s)=>mzSet(r,s),sh:()=>mzShared(),fa:fs=>mzFieldAuto(fs),idb:'mzone',lab:'💧 유량계구역',msg:h=>mzMsg(h)},
  sz:{re:SZ_RE,Z:()=>SZ,set:(r,s)=>szSet(r,s),sh:()=>szShared(),fa:fs=>szFieldAuto(fs),idb:'szone',lab:'🟫 급수구역',msg:h=>szMsg(h)}};
 const bndKindOf=nm=>MB_RE.test(nm)?'mb':MZ_RE.test(nm)?'mz':SZ_RE.test(nm)?'sz':'';
-async function bndAdopt(kind,feats,from,wgs){const D=BND_K[kind];if(!D||!feats||!feats.length)return 0;if(D.Z().rec)return 0;
+async function bndAdopt(kind,feats,from,wgs,pick){const D=BND_K[kind];if(!D||!feats||!feats.length)return 0;if(D.Z().rec)return 0;
  let cur=null;try{cur=await IDB.get(D.idb)}catch(_){}if(cur&&cur.fc)return 0;
  let fs,crs='EPSG:4326';if(wgs)fs=feats.filter(f=>f.geometry&&/Polygon/.test(f.geometry.type));else{const P=polyWgs(feats);if(!P)return 0;fs=P.feats;crs=P.used}
  if(!fs.length)return 0;if(D.Z().rec)return 0;
- const rec={name:String(from||'시설물 면'),at:1,crs,field:D.fa(fs),fc:{type:'FeatureCollection',features:fs},hist:[{at:Date.now(),kind:'자동 등록('+String(from||'')+')',n:fs.length}]};
+ const rec={name:String(from||'시설물 면'),at:pick?Date.now():1,crs,field:D.fa(fs),fc:{type:'FeatureCollection',features:fs},hist:[{at:Date.now(),kind:(pick?'시설물 면에서 고름(':'자동 등록(')+String(from||'')+')',n:fs.length}]};if(pick)rec.fk=pick.fk;
  await D.set(rec,true);try{D.sh()}catch(_){}
  D.msg(`✅ ${D.lab} 경계 <b>${fs.length}</b>개를 <b>${esc(String(from||''))}</b>에서 자동으로 넣었습니다 · 이름 칸 <b>${esc(rec.field||'없음')}</b><br><small class="mute">도면(시설물·워터넷 SHP)에 함께 들어 있던 면입니다. 🛠 편집 › 🗺️ 소블록 탭 › 고칠 대상에서 고칠 수 있습니다.</small>`);
  try{layKey='';layRender()}catch(_){}return fs.length}
@@ -18334,6 +18336,20 @@ async function bndFromFac(){if(typeof FAC==='undefined'||!FAC.feats||!FAC.feats.
   const m=by[kd];if(!m.has(f.k))m.set(f.k,[]);m.get(f.k).push({type:'Feature',properties:{...(f.p||{})},geometry:f.a})}
  for(const kd of ['mb','mz','sz']){const m=by[kd];if(!m.size)continue;const ks=[...m.keys()],fs=ks.flatMap(k=>m.get(k));
   let nm='';try{nm=ks.map(k=>facKindInfo(k).name||k).join(', ')}catch(_){nm=ks.join(', ')}await bndAdopt(kd,fs,'시설물 '+nm,true)}}
+/* 2026-12-22 "급수구역 경계 아직도 편집 안 됨": 시설물 면 종류 이름에 '급수구역'(관리블록·유량계구역) 글자가 없으면 자동으로 못 옮겨
+   경계 칸이 비어 '자료가 없습니다'만 나왔음. → 경계 칸이 비었을 때 편집 창에 지금 들어 있는 시설물 면 종류 목록을 보여 주고, 누르면 그 종류의 면을 경계로 가져옴. */
+function bndFacPolyKinds(){const m=new Map();if(typeof FAC==='undefined'||!FAC.feats)return [];
+ for(const f of FAC.feats){if(!f.a||!/Polygon/.test(f.a.type)||(f.p&&f.p._del))continue;m.set(f.k,(m.get(f.k)||0)+1)}
+ return [...m].map(([k,n])=>{let I={name:k,col:'#64748b'};try{I=facKindInfo(k)}catch(_){}return{k,n,name:I.name||k,col:I.col}})}
+function bndPickHtml(){const D=BND_K[BE.tg];if(!D)return '';const ks=bndFacPolyKinds();
+ if(!ks.length)return `<div class="hint" style="margin:4px 0">지금 들어 있는 상수도 시설물에 면(구역) 자료가 없습니다. ${D.lab} 경계 SHP(.zip)를 올려 주세요.</div>`;
+ return `<div class="hint" style="margin:4px 0 2px">지도에 이미 그려진 시설물 면 가운데 <b>${D.lab}</b> 경계로 쓸 종류를 누르세요 (그 종류의 면 전체를 가져와 고칠 수 있게 됩니다).</div><div class="r" style="flex-wrap:wrap">`+
+  ks.map(o=>`<button type="button" data-be="adopt" data-k="${esc(String(o.k))}" title="${esc(String(o.k))}"><span style="display:inline-block;width:14px;height:0;border-top:2px dashed ${o.col};vertical-align:middle;margin-right:4px"></span>${esc(o.name)} <small>${o.n}개</small></button>`).join('')+'</div>'}
+async function bndPick(kd,k){const D=BND_K[kd];if(!D||D.Z().rec)return 0;
+ const fs=FAC.feats.filter(f=>f.k===k&&f.a&&/Polygon/.test(f.a.type)&&!(f.p&&f.p._del)).map(f=>({type:'Feature',properties:{...(f.p||{})},geometry:f.a}));
+ if(!fs.length)return 0;let nm=k;try{nm=facKindInfo(k).name||k}catch(_){}
+ if(!confirm(`시설물 '${nm}' 면 ${fs.length}개를 ${D.lab} 경계로 가져올까요?\n가져온 뒤에는 그 면을 경계 칸에서 고치고, 백업·직원 공유에도 함께 들어갑니다.`))return 0;
+ const n=await bndAdopt(kd,fs,'시설물 '+nm,true,{fk:k});try{facAreas();facAreaShow(map.getZoom())}catch(_){}return n}
 
 try{feInit()}catch(e){console.warn('시설물 편집',e)}
 
