@@ -17057,13 +17057,16 @@ function cadMaAbTxt(S){const k=cadMaSetMany.ab||0;return k?(S&&S._폐관?` · �
 function cadMaVals(S,T){const v={_레이어:cadLyr(S)};if(S['레이어']!=null||T['레이어']!=null)v['레이어']=String(S['레이어']??cadLyr(S));return v}
 /* 최근 관로(②-1b) → 상수관로로 옮기며 원본 레이어로 (↶ 한 번에 되돌림) */
 async function cadMaP2(i){const f=P2.feats[i];if(!f)return;if(p2MvSet().has(p2MvSig(f))){cadSay('이미 상수관로로 옮긴 관입니다.');return}
- const D=P2.diff;if(D&&!D.nw.has(i)&&!confirm(`이 최근 관로는 기존 상수관로와 같은 자리(${D.tol}m 기준)에 있습니다.\n옮기면 같은 자리에 관로가 두 줄이 됩니다. 그래도 옮길까요?`))return;
+ /* 2026-12-22 사용자 '관로연장과 상관없이 선택하면 레이어 변경되게': 기존 관로와 같은 자리(3m)여도 묻지 않고 바로 바꿈 */
  const S=cadMaS(),lyr=cadLyr(S),n=await p2MvDo([i],'속성 일치 (MA) 최근 관로 → '+lyr);if(!n){cadSay('옮기지 못했습니다.');return}
  const r=P2MV.last&&P2MV.last[0];if(r){Object.assign(r.add,cadMaVals(S,r.add));if(S._폐관)r.del=Date.now();pedRefresh(r);await pedSave()}
- PE.sel=CAD.fi;feUi();peDraw();cadSay(`🖌 최근 관로를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다${/SAA010/i.test(lyr)?' (🏭 공업관 · 노랑)':''} · 편집할 수 있게 상수관로 쪽으로 옮김 · 관경·재질 그대로 · Ctrl+Z 되돌리기 · 다음 관로 또는 Enter 끝`)}
+ const sh=p2MvReveal(r?[r]:[]);
+ PE.sel=CAD.fi;feUi();peDraw();cadSay(`🖌 최근 관로를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다${/SAA010/i.test(lyr)?' (🏭 공업관 · 노랑)':''}${S._폐관?' (🚫 원본이 폐관이라 빨간 점선)':''} · 편집할 수 있게 상수관로 쪽으로 옮김 · 관경·재질 그대로${sh} · Ctrl+Z 되돌리기 · 다음 관로 또는 Enter 끝`)}
 async function cadMaPick(cp){const o=FE.obj,st=CAD.st;
  if(o==='fac'){cadSay('시설물은 종류가 곧 레이어라 MA(레이어 맞추기)를 쓰지 않습니다. 관로(2)·그리기(4)에서 쓰세요.');return}
- if(o==='pipe'){const fi=st==='src'&&CAD.ab?cadAbSrc(cp):peHit(cp,true);
+ if(o==='pipe'){/* 바꿀 관로(to): 최근 관로(자홍, 위에 그려짐)를 누르면 가까운 상수관로보다 먼저 (2026-12-22) */
+  if(st==='to'&&!CAD.ab&&typeof p2HitAt==='function'){const i=p2HitAt(map.containerPointToLatLng(cp));if(i>=0&&i!==CAD.p2src)return cadMaP2(i)}
+  const fi=st==='src'&&CAD.ab?cadAbSrc(cp):peHit(cp,true);
   if(fi<0){const i=typeof p2HitAt==='function'?p2HitAt(map.containerPointToLatLng(cp)):-1;
    if(i>=0&&st==='src'){if(!cadLyr({_레이어:p2Attr(P2.feats[i]).layer})){cadSay('누른 최근 관로에 레이어 이름이 없습니다.');return}CAD.p2src=i;CAD.fi=-1;PE.sel=-1;PE.v=null;feUi();peDraw();cadP2Hl(i);if(CAD.many)return cadMaMany();CAD.st='to';cadSay('✔ 원본으로 최근 관로를 골랐습니다 (하늘색 표시) · '+cadPrompt());return}
    if(i>=0&&st==='to'){if(i===CAD.p2src){cadSay('원본 관로입니다. 레이어를 바꿀 다른 관로를 누르세요.');return}return cadMaP2(i)}cadSay(cadP2Why(cp)||'누른 자리 가까이 관로가 없습니다.');return}
@@ -17154,7 +17157,7 @@ function cadDragInit(){if(CAD.dragOn||!map)return;CAD.dragOn=1;const mc=map.getC
 {const f1=feUi;feUi=function(){f1.apply(this,arguments);try{cadDragInit()}catch(e){console.warn('명령 뒤 끌어 고르기',e)}}}
 /* 고른 게 있으면: 누르기 = 더하기·빼기(명령 바로 안 함), Enter = 모두에 실행 */
 {const c0=cadClick;cadClick=function(cp,e){if(FE.on&&cadDragSt()&&cadDragN()){
-  if(FE.obj==='pipe'){let ok=selTapCp(cp);if(!ok&&CAD.cmd==='match'&&typeof p2HitAt==='function'){const i=p2HitAt(map.containerPointToLatLng(cp));if(i>=0&&i!==CAD.p2src){selToggleP2(i,e&&(e.ctrlKey||e.altKey||e.metaKey)?-1:0);ok=true}}if(!ok)cadSay('누른 자리 가까이 고를 관로가 없습니다. '+cadPrompt());else cadSay(cadPrompt());return true}
+  if(FE.obj==='pipe'){/* MA: 최근 관로(자홍, 위에 그려짐)를 누르면 밑 상수관로보다 최근 관로를 먼저 고름 */let ok=false;if(CAD.cmd==='match'&&typeof p2HitAt==='function'){const i=p2HitAt(map.containerPointToLatLng(cp));if(i>=0&&i!==CAD.p2src){selToggleP2(i,e&&(e.ctrlKey||e.altKey||e.metaKey)?-1:0);ok=true}}if(!ok)ok=selTapCp(cp);if(!ok)cadSay('누른 자리 가까이 고를 관로가 없습니다. '+cadPrompt());else cadSay(cadPrompt());return true}
   const i=facHitAt(cp);if(i<0){cadSay('누른 자리에 시설이 없습니다. '+cadPrompt());return true}cadFsToggle(i,e&&(e.ctrlKey||e.altKey||e.metaKey));cadSay(cadPrompt());return true}
  return c0.apply(this,arguments)}}
 {const s0=cadSubmit;cadSubmit=async function(){if(!CAD.buf.trim()&&cadDragSt()&&cadDragN()){CAD.buf='';return cadDragRun()}return s0.apply(this,arguments)}}
@@ -17218,14 +17221,13 @@ async function cadMaMany(){const o=FE.obj;
  const src=CAD.fi,S=cadMaS(),lyr=cadLyr(S);if(!lyr){cadSay('원본 관로에 레이어 이름이 없습니다.');return}
  const items=(CAD.many||[]).filter(fi=>fi!==src).map(fi=>[fi,cadMaVals(S,PIPE.feats[fi].properties||{})]),L2=cadMaP2List();
  /* 최근 관로(🆕 등): 상수관로로 옮기며 원본 레이어 (p2MvDo 한 번 = ↶ 한 번) */
- let n2=0;if(L2.length){const D=P2.diff,tw=D?L2.filter(i=>!D.nw.has(i)).length:0;
-  if(!tw||confirm(`고른 최근 관로 중 ${tw}개는 기존 상수관로와 같은 자리(${D.tol}m 기준)에 있습니다.\n옮기면 같은 자리에 관로가 두 줄이 됩니다. 그래도 함께 옮길까요?\n(취소 = 그 ${tw}개는 빼고 옮김)`)||(L2.splice(0,L2.length,...L2.filter(i=>D.nw.has(i))),true)){
-   if(L2.length){n2=await p2MvDo(L2,`속성 일치 (MA) 최근 관로 ${L2.length}개 → `+lyr);const R=P2MV.last||[];R.forEach(r=>{Object.assign(r.add,cadMaVals(S,r.add));if(S._폐관)r.del=Date.now()});
-    if(R.length){if(R.length<=20)R.forEach(r=>pedRefresh(r));else pedReapply();await pedSave()}
-    try{R.forEach(r=>{const i=L2.find(j=>P2.feats[j]&&p2MvSig(P2.feats[j])===r.p2);if(i!=null)SEL.p2.delete(i)});selDraw(true);selCardShow();selChip()}catch(_){}}}}
+ /* 2026-12-22 사용자 '관로연장과 상관없이': 기존 관로와 같은 자리(3m)여도 묻지 않고 모두 바꿈 */
+ let n2=0,sh='';if(L2.length){n2=await p2MvDo(L2,`속성 일치 (MA) 최근 관로 ${L2.length}개 → `+lyr);const R=P2MV.last||[];R.forEach(r=>{Object.assign(r.add,cadMaVals(S,r.add));if(S._폐관)r.del=Date.now()});
+  if(R.length){if(R.length<=20)R.forEach(r=>pedRefresh(r));else pedReapply();await pedSave();sh=p2MvReveal(R)}
+  try{R.forEach(r=>{const i=L2.find(j=>P2.feats[j]&&p2MvSig(P2.feats[j])===r.p2);if(i!=null)SEL.p2.delete(i)});selDraw(true);selCardShow();selChip()}catch(_){}}
  const n=items.length?await cadMaSetMany(items,S,`레이어 맞추기 (MA) ${items.length}개`):0;cadEnd();try{feUi();peDraw()}catch(_){}
  const t=[];if(items.length)t.push(`관로 ${n}개`+(items.length>n?` (이미 같던 ${items.length-n}개)`:''));if(n2)t.push(`최근 관로 ${n2}개(상수관로 쪽으로 옮김)`);
- cadSay(t.length?`🖌 ${t.join(' · ')}를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다${/SAA010/i.test(lyr)?' (🏭 공업관 · 노랑)':''}${items.length?cadMaAbTxt(S):''} · 관경·재질 그대로 · Ctrl+Z ${items.length&&n2?'두 번':'한 번'}에 되돌리기`:'바꾼 관로가 없습니다.')}
+ cadSay(t.length?`🖌 ${t.join(' · ')}를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다${/SAA010/i.test(lyr)?' (🏭 공업관 · 노랑)':''}${items.length?cadMaAbTxt(S):''} · 관경·재질 그대로 · Ctrl+Z ${items.length&&n2?'두 번':'한 번'}에 되돌리기${sh}`:'바꾼 관로가 없습니다.')}
 function cadMaSrcTxtF(f){const P=f.p||{},K=cadMaFacKeys(P,facKindInfo(f.k));return [facKindInfo(f.k).name,P[K.dia]?P[K.dia]+'mm':'',P[K.typ]||''].filter(Boolean).join(' ')}
 /* ===== 레이어 켜고 끄기 (2026-12-15 사용자 'LOL 선택레이어만 남기기, LOF 선택레이어만 끄기, RE 새로고침')
  관로 레이어 = _레이어 칸(MA와 같은 기준) → PIPE.lyH(끈 레이어, 새로고침 F5 하면 풀림). 시설물 레이어 = 종류 → FAC.hidden(레이어 창 체크와 같음, 기억됨).
@@ -26148,7 +26150,7 @@ async function selP2Ready(){const Q=selP2Live();if(!Q||!Q.on||Q.diff||!PIPE.feat
 async function selCollect(R){await selP2Ready();const Q=selP2Live(),fi=new Set(),p2=new Set();let tw=0;
  const inR=g=>{if(!R)return true;const ps=lineParts(g);if(!ps.some(p=>p.length>1))return false;return SEL.part?axPipeHit(g,R):ps.every(p=>p.every(c=>c[0]>=R.bb[0]&&c[0]<=R.bb[2]&&c[1]>=R.bb[1]&&c[1]<=R.bb[3]&&axPip(R.ring,c[0],c[1])))};
  if(SEL.kind!=='new'&&PIPE.feats)PIPE.feats.forEach((f,i)=>{if(selCan(f)&&selKindPipe(f)&&inR(f.geometry))fi.add(i)});
- if(Q&&Q.on&&!(typeof cadAbOnly==='function'&&cadAbOnly()))Q.feats.forEach((f,i)=>{if(!selP2Can(i,Q)||!inR(f.geometry))return;if(Q.diff&&Q.diff.nw.has(i)){p2.add(i);return}
+ if(Q&&Q.on&&!(typeof cadAbOnly==='function'&&cadAbOnly()))Q.feats.forEach((f,i)=>{if(!selP2Can(i,Q)||!inR(f.geometry))return;if(Q.diff&&Q.diff.nw.has(i)||SEL.p2All){p2.add(i);return}/* MA 끌기(p2All)는 기존 관로와 같은 자리여도 최근 관로 자체를 고름(2026-12-22 '관로연장과 상관없이 선택하면 레이어 변경') */
   const t=selP2Twin(f,Q);if(t>=0){if(!fi.has(t)){fi.add(t);tw++}}else p2.add(i)});
  return{fi,p2,tw,Q}}
 function selKindMsg(){const Q=selP2Live();if(SEL.kind==='new'&&!Q)return '🆕 신설관로는 ②-1b 최근 관로(별도 관리)를 넣어야 고를 수 있습니다.';
@@ -26934,6 +26936,17 @@ async function p2MvDo(list,label,o){if(!PIPE.raw||!PIPE.raw.length){alert('②-1
  if(recs.length<=20)recs.forEach(r=>pedRefresh(r));else pedReapply();
  PED.undo.push(recs.map(r=>({id:r.id,b:null})));
  try{chgPedMine(recs,label)}catch(_){}await pedSave();P2MV.set=null;try{peMarks();peDraw()}catch(_){}p2Draw(true);p2Ui();return recs.length}
+/* 옮긴 관이 지도에서 사라져 보이던 것(2026-12-22 사용자 '상수관로로 레이어 변경하면 보라색 관로가 없어짐'): 옮긴 관은 상수관로 쪽 표시 규칙(LOF로 끈 레이어·범례에서 끈 항목·꺼 둔 소블록)을 따르는데,
+   최근 관로(자홍) 선은 그 규칙을 안 따라 옮기기 전에는 보였음 → 옮긴 관이 숨겨지면 레이어·범례 항목은 바로 다시 켜고, 꺼 둔 소블록이면 그렇다고 알려 줌. 돌려주는 글은 cadSay·토스트 끝에 붙임 */
+function p2MvReveal(recs){const fs=(recs||[]).map(r=>{const fi=PED.fi&&PED.fi.get(r.id);return fi!=null?PIPE.feats[fi]:null}).filter(f=>f&&!f.properties._빈&&pcHid(f));if(!fs.length)return '';
+ const by=PIPE.hidBy||$('pBy').value,ly=new Set(),ct=new Set();let bh=0,ab=0;
+ fs.forEach(f=>{const k=pLyK(f);if(PIPE.lyH&&PIPE.lyH.has(k))ly.add(k);const c=pipeCat(attrOf(f),by);if(PIPE.hidS&&PIPE.hidS.has(c))ct.add(c);if(UI.pAbH&&f.properties._폐관)ab++;if(bhPipe(f))bh++});
+ if(ly.size)ly.forEach(k=>PIPE.lyH.delete(k));
+ if(ct.size){UI.pHid=UI.pHid||{};const h=new Set(UI.pHid[by]||[]);ct.forEach(c=>h.delete(c));if(h.size)UI.pHid[by]=[...h];else delete UI.pHid[by];uiSave()}
+ if(ab){delete UI.pAbH;uiSave()}
+ if(ly.size||ct.size||ab){try{cadLoApply()}catch(_){if(PIPE.fc)pipeRecolor()}}
+ const t=[];if(ly.size)t.push(`꺼 둔 레이어 ${[...ly].join(', ')} 다시 켬`);if(ct.size)t.push(`범례에서 끈 항목 ${[...ct].join(', ')} 다시 켬`);if(ab)t.push('숨긴 폐관 다시 켬');
+ if(bh)t.push(`${bh}개는 꺼 둔 소블록 안이라 안 보임 (레이어 창에서 그 소블록을 켜면 보임)`);return t.length?' · 👁 '+t.join(' · '):''}
 /* 정보창 단추: 이 관 하나 */
 /* 🚫 폐관 표시 (2026-12-15 사용자 '선택후 폐관표기 기능 가능하게 해', 최근 관로 정보창 캡처)
  최근 관로(P2)는 따로 고칠 수 없어 상수관로 쪽 '현장 추가' 기록에 del(폐관)을 붙여 넣음(p2MvDo o.del → 빨간 점선, 최근 관로 선에서 빠짐, 직원 공유).
@@ -26961,7 +26974,7 @@ async function p2MvOne(i){i=+i;const f=P2.feats[i];if(!f)return;try{map.closePop
  const D=P2.diff,a=p2Attr(f);
  if(D&&!D.nw.has(i)&&!confirm(`이 관은 기존 상수관로와 같은 자리(${D.tol}m 기준)에 있습니다.\n옮기면 같은 자리에 관로가 두 줄이 됩니다. 그래도 옮길까요?`))return;
  if(!D&&!confirm(`이 관(${a.dia!=null?a.dia+'mm ':''}${a.mat||''} ${Math.round(p2Len(f))}m)을 ②-1 상수관로 레이어로 옮길까요?\n(기존관과 비교 전이라 같은 자리 관로가 있는지 확인하지 않았습니다)`))return;
- const n=await p2MvDo([i],'최근 관로 → 상수관로');if(n)p2MvToast(`➡ 상수관로로 옮겼습니다 (${a.layer||''} ${a.dia!=null?a.dia+'mm':''}).\n되돌리려면 🛠 편집에서 그 관로를 골라 '🗑 추가 취소'를 누르세요.`)}
+ const n=await p2MvDo([i],'최근 관로 → 상수관로'),sh=n?p2MvReveal(P2MV.last):'';if(n)p2MvToast(`➡ 상수관로로 옮겼습니다 (${a.layer||''} ${a.dia!=null?a.dia+'mm':''}).${sh?'\n'+sh.replace(/^ · /,''):''}\n되돌리려면 🛠 편집에서 그 관로를 골라 '🗑 추가 취소'를 누르세요.`)}
 window.p2MvOne=p2MvOne;
 /* ☑ 관로 선택에서 여러 개 (2026-12-15 사용자 "선택기능을 다중으로 해서 보내기"): 고른 최근 관로(SEL.p2) → 상수관로.
    기존 관로와 같은 자리(비교 결과 nw 아님)인 관은 겹치므로 빼고, 옮긴 관은 상수관로 쪽 선택(SEL.fi)으로 바꿔 계속 골라진 채로 둠. */
@@ -26970,10 +26983,10 @@ async function selP2Mv(){const L0=[...SEL.p2];if(!L0.length)return;await p2MgRea
  if(!L.length){alert(`옮길 관이 없습니다.${done.length?`\n· 이미 상수관로로 옮긴 관 ${done.length}개`:''}${same.length?`\n· 기존 상수관로와 같은 자리(${D.tol}m)라 겹치는 관 ${same.length}개`:''}`);return}
  let km=0;L.forEach(i=>km+=p2Len(P2.feats[i]));
  if(!confirm(`고른 최근 관로 ${L.length.toLocaleString()}개 · ${(km/1000).toFixed(2)}km를 ②-1 상수관로 레이어로 옮길까요?\n\n· 🛠 편집 '현장 추가'와 같은 기록 → 직원 공유·되돌리기 가능\n· 옮긴 관은 자홍·빨강 선에서 빠지고 상수관로 색으로 보입니다`+(same.length?`\n· 기존 상수관로와 같은 자리인 ${same.length}개는 겹치므로 빼고 옮깁니다`:'')+(D?'':'\n· 기존관과 비교를 못 해 같은 자리 관로를 확인하지 않았습니다')+(done.length?`\n· 이미 옮긴 ${done.length}개는 건너뜁니다`:'')))return;
- selPush();const n=await p2MvDo(L,`최근 관로 → 상수관로 (선택 ${L.length}개)`),R=P2MV.last||[];
+ selPush();const n=await p2MvDo(L,`최근 관로 → 상수관로 (선택 ${L.length}개)`),R=P2MV.last||[],sh=p2MvReveal(R);
  L.concat(done).forEach(i=>SEL.p2.delete(i));R.forEach(r=>{const fi=PED.fi&&PED.fi.get(r.id);if(fi!=null)SEL.fi.add(fi)});
  selChanged(`➡ 최근 관로 ${n.toLocaleString()}개를 상수관로로 옮겼습니다 · 선택 ${(SEL.fi.size+SEL.p2.size).toLocaleString()}개 (상수관로로 골라진 채)`);
- p2MvToast(`➡ ${n.toLocaleString()}개 · ${(km/1000).toFixed(2)}km를 상수관로로 옮겼습니다.`+(same.length?`\n같은 자리라 뺀 관 ${same.length}개는 최근 관로로 남았습니다.`:'')+`\n되돌리기: 🛠 편집 ↶ 또는 관로별 🗑 추가 취소`)}
+ p2MvToast(`➡ ${n.toLocaleString()}개 · ${(km/1000).toFixed(2)}km를 상수관로로 옮겼습니다.`+(same.length?`\n같은 자리라 뺀 관 ${same.length}개는 최근 관로로 남았습니다.`:'')+(sh?'\n'+sh.replace(/^ · /,''):'')+`\n되돌리기: 🛠 편집 ↶ 또는 관로별 🗑 추가 취소`)}
 try{p2Init()}catch(e){console.warn('별도 관리 관로',e)}
 /* ===================== 🎮 스마트 물길만들기 (2026-12-10 B안 · 사용자 '새 현장 처음 시작을 게임처럼' + 'AI를 활용할 수 있게 FRD 작성도') =====================
    새 현장에서 기초자료를 넣는 순서(FRD 1·11장)를 길 따라 가는 스테이지로 보여 줌: 0 🤖 AI로 자료 정리(FRD) → 1 수용가 엑셀 → 2 주소 → 지도 점 → 3 소블록 경계
