@@ -16887,12 +16887,21 @@ function cadMaSrcTxt(){const o=FE.obj;
 function cadMaPrompt(){const o=FE.obj,what=o==='pipe'?'관로를':'그림을';
  if(CAD.st==='src')return (CAD.many?`고른 ${CAD.many.length}개를 옮길 `:'레이어를 가져올 ')+`원본 ${what} 누르세요`;
  return `레이어를 바꿀 ${what} 누르세요 <i>(원본 레이어: ${esc(cadMaSrcTxt())}${o==='pipe'?' · 최근 관로(자홍색·노랑 공업관)도 됨':''})</i> · 여러 번 · Enter 끝`}
+/* MA 폐관 맞추기 (2026-12-22 사용자 '폐관 MA 명령 안됨'): 폐관은 지도에 늘 빨간 점선이라 레이어만 바꾸면 달라진 게 안 보였음.
+   워터넷 GIS처럼 폐관도 레이어로 보고, 원본이 폐관이면 대상도 폐관 표시·원본이 쓰는 관이면 대상 폐관을 되살림 (레이어 칸과 함께 ↶ 한 번) */
+async function cadMaSetMany(items,S,label){const ab=!!(S&&S._폐관),e=[],rs=[];let nAb=0;
+ for(const [fi,vals] of items){const f=PIPE.feats[fi];if(!f||!f.properties||f.properties._빈)continue;const r=cadRec(fi,e);if(!r)continue;const b=e[e.length-1].b,base=pedBase(r);let n=0;
+  for(const [k,v] of Object.entries(vals)){const o=base[k]==null?'':String(base[k]);if(v===o){if(r.p&&k in r.p){delete r.p[k];delete r.op[k];n++}}else if(String(r.p[k]??'\u0000')!==v){r.p[k]=v;r.op[k]=o;n++}}
+  if(ab!==!!r.del){r.del=ab?Date.now():0;n++;nAb++}
+  if(!n){e.pop();if(b==null){const j=PED.recs.indexOf(r);if(j>=0)PED.recs.splice(j,1)}continue}rs.push(r)}
+ const n=await cadCommitMany(e,rs,label);cadMaSetMany.ab=nAb;return n}
+function cadMaAbTxt(S){const k=cadMaSetMany.ab||0;return k?(S&&S._폐관?` · 🚫 ${k}개 폐관 표시`:` · ♻ ${k}개 폐관 되살림`):''}
 function cadMaVals(S,T){const v={_레이어:cadLyr(S)};if(S['레이어']!=null||T['레이어']!=null)v['레이어']=String(S['레이어']??cadLyr(S));return v}
 /* 최근 관로(②-1b) → 상수관로로 옮기며 원본 레이어로 (↶ 한 번에 되돌림) */
 async function cadMaP2(i){const f=P2.feats[i];if(!f)return;if(p2MvSet().has(p2MvSig(f))){cadSay('이미 상수관로로 옮긴 관입니다.');return}
  const D=P2.diff;if(D&&!D.nw.has(i)&&!confirm(`이 최근 관로는 기존 상수관로와 같은 자리(${D.tol}m 기준)에 있습니다.\n옮기면 같은 자리에 관로가 두 줄이 됩니다. 그래도 옮길까요?`))return;
  const S=cadMaS(),lyr=cadLyr(S),n=await p2MvDo([i],'속성 일치 (MA) 최근 관로 → '+lyr);if(!n){cadSay('옮기지 못했습니다.');return}
- const r=P2MV.last&&P2MV.last[0];if(r){Object.assign(r.add,cadMaVals(S,r.add));pedRefresh(r);await pedSave()}
+ const r=P2MV.last&&P2MV.last[0];if(r){Object.assign(r.add,cadMaVals(S,r.add));if(S._폐관)r.del=Date.now();pedRefresh(r);await pedSave()}
  PE.sel=CAD.fi;feUi();peDraw();cadSay(`🖌 최근 관로를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다${/SAA010/i.test(lyr)?' (🏭 공업관 · 노랑)':''} · 편집할 수 있게 상수관로 쪽으로 옮김 · 관경·재질 그대로 · Ctrl+Z 되돌리기 · 다음 관로 또는 Enter 끝`)}
 async function cadMaPick(cp){const o=FE.obj,st=CAD.st;
  if(o==='fac'){cadSay('시설물은 종류가 곧 레이어라 MA(레이어 맞추기)를 쓰지 않습니다. 관로(2)·그리기(4)에서 쓰세요.');return}
@@ -16903,8 +16912,8 @@ async function cadMaPick(cp){const o=FE.obj,st=CAD.st;
   if(st==='src'){CAD.p2src=null;CAD.fi=fi;PE.sel=fi;PE.v=null;feUi();peDraw();if(CAD.many)return cadMaMany();CAD.st='to';cadSay(cadPrompt());return}
   if(fi===CAD.fi){cadSay('원본 관로입니다. 레이어를 바꿀 다른 관로를 누르세요.');return}
   const S=cadMaS(),lyr=cadLyr(S);if(!lyr){cadSay('원본 관로에 레이어 이름이 없습니다.');return}
-  const n=await pedSetPropsMany([[fi,cadMaVals(S,PIPE.feats[fi].properties||{})]],'레이어 맞추기 (MA)');PE.sel=CAD.fi;feUi();peDraw();
-  cadSay(n?`🖌 <b>${esc(lyr)}</b> 레이어로 바꿨습니다 (속성은 그대로 · Ctrl+Z 되돌리기) · 다음 관로 또는 Enter 끝`:'이미 같은 레이어입니다. · 다음 관로 또는 Enter 끝');return}
+  const n=await cadMaSetMany([[fi,cadMaVals(S,PIPE.feats[fi].properties||{})]],S,'레이어 맞추기 (MA)');PE.sel=CAD.fi;feUi();peDraw();
+  cadSay(n?`🖌 <b>${esc(lyr)}</b> 레이어로 바꿨습니다${cadMaAbTxt(S)} (속성은 그대로 · Ctrl+Z 되돌리기) · 다음 관로 또는 Enter 끝`:'이미 같은 레이어입니다. · 다음 관로 또는 Enter 끝');return}
  if(o==='mk'){const m=mkHit(cp,10);if(!m){cadSay('누른 자리에 그린 것이 없습니다. '+cadPrompt());return}
   if(st==='src'){CAD.mk=m;CAD.st='to';cadSay(cadPrompt());return}
   if(m===CAD.mk){cadSay('원본 그림입니다. 다른 그림을 누르세요.');return}
@@ -17040,12 +17049,12 @@ async function cadMaMany(){const o=FE.obj;
  /* 최근 관로(🆕 등): 상수관로로 옮기며 원본 레이어 (p2MvDo 한 번 = ↶ 한 번) */
  let n2=0;if(L2.length){const D=P2.diff,tw=D?L2.filter(i=>!D.nw.has(i)).length:0;
   if(!tw||confirm(`고른 최근 관로 중 ${tw}개는 기존 상수관로와 같은 자리(${D.tol}m 기준)에 있습니다.\n옮기면 같은 자리에 관로가 두 줄이 됩니다. 그래도 함께 옮길까요?\n(취소 = 그 ${tw}개는 빼고 옮김)`)||(L2.splice(0,L2.length,...L2.filter(i=>D.nw.has(i))),true)){
-   if(L2.length){n2=await p2MvDo(L2,`속성 일치 (MA) 최근 관로 ${L2.length}개 → `+lyr);const R=P2MV.last||[];R.forEach(r=>Object.assign(r.add,cadMaVals(S,r.add)));
+   if(L2.length){n2=await p2MvDo(L2,`속성 일치 (MA) 최근 관로 ${L2.length}개 → `+lyr);const R=P2MV.last||[];R.forEach(r=>{Object.assign(r.add,cadMaVals(S,r.add));if(S._폐관)r.del=Date.now()});
     if(R.length){if(R.length<=20)R.forEach(r=>pedRefresh(r));else pedReapply();await pedSave()}
     try{R.forEach(r=>{const i=L2.find(j=>P2.feats[j]&&p2MvSig(P2.feats[j])===r.p2);if(i!=null)SEL.p2.delete(i)});selDraw(true);selCardShow();selChip()}catch(_){}}}}
- const n=items.length?await pedSetPropsMany(items,`레이어 맞추기 (MA) ${items.length}개`):0;cadEnd();try{feUi();peDraw()}catch(_){}
+ const n=items.length?await cadMaSetMany(items,S,`레이어 맞추기 (MA) ${items.length}개`):0;cadEnd();try{feUi();peDraw()}catch(_){}
  const t=[];if(items.length)t.push(`관로 ${n}개`+(items.length>n?` (이미 같던 ${items.length-n}개)`:''));if(n2)t.push(`최근 관로 ${n2}개(상수관로 쪽으로 옮김)`);
- cadSay(t.length?`🖌 ${t.join(' · ')}를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다${/SAA010/i.test(lyr)?' (🏭 공업관 · 노랑)':''} · 관경·재질 그대로 · Ctrl+Z ${items.length&&n2?'두 번':'한 번'}에 되돌리기`:'바꾼 관로가 없습니다.')}
+ cadSay(t.length?`🖌 ${t.join(' · ')}를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다${/SAA010/i.test(lyr)?' (🏭 공업관 · 노랑)':''}${items.length?cadMaAbTxt(S):''} · 관경·재질 그대로 · Ctrl+Z ${items.length&&n2?'두 번':'한 번'}에 되돌리기`:'바꾼 관로가 없습니다.')}
 function cadMaSrcTxtF(f){const P=f.p||{},K=cadMaFacKeys(P,facKindInfo(f.k));return [facKindInfo(f.k).name,P[K.dia]?P[K.dia]+'mm':'',P[K.typ]||''].filter(Boolean).join(' ')}
 /* ===== 레이어 켜고 끄기 (2026-12-15 사용자 'LOL 선택레이어만 남기기, LOF 선택레이어만 끄기, RE 새로고침')
  관로 레이어 = _레이어 칸(MA와 같은 기준) → PIPE.lyH(끈 레이어, 새로고침 F5 하면 풀림). 시설물 레이어 = 종류 → FAC.hidden(레이어 창 체크와 같음, 기억됨).
