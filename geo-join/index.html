@@ -8978,7 +8978,8 @@ function bg3Add(f){const B=window.__BG3||(window.__BG3={q:[],t:0});B.q.push(f);i
 function pcHold(rd,on){if(!rd)return;if(on){if(!rd._redrawRequest)rd._redrawRequest=-1}else if(rd._redrawRequest===-1){rd._redrawRequest=null;if(rd._map)rd._redraw()}}
 function pcHid(f){return !!(PIPE.hidS&&PIPE.hidS.has(pipeCat(attrOf(f),PIPE.hidBy)))||!!(PIPE.lyH&&PIPE.lyH.size&&PIPE.lyH.has(pLyK(f)))||!!(UI.pAbH&&f.properties&&f.properties._폐관)||bhPipe(f)}
 /* 관로 레이어 이름(_레이어 칸, 캐드 MA·LOL·LOF 기준). PIPE.lyH = 캐드 LOL·LOF로 끈 레이어(새로고침하면 풀림) */
-function pLyK(f){const P=f&&f.properties||{};return String(P._레이어||P['레이어']||'').trim()||'(레이어 이름 없음)'}
+/* 2026-12-22 사용자 'LOF 명령어로 폐관을 선택했는데 상수관로 같이 꺼짐': 폐관은 쓰는 관로와 _레이어 이름이 같아 한 레이어로 묶였음 → 폐관은 '이름 · 🗑 폐관' 따로 레이어 */
+function pLyK(f){const P=f&&f.properties||{},k=String(P._레이어||P['레이어']||'').trim()||'(레이어 이름 없음)';return P._폐관?k+' · 🗑 폐관':k}
 function pcBox(f){let w=1e9,s=1e9,e=-1e9,n=-1e9;lineParts(f.geometry).forEach(p=>p.forEach(c=>{const x=c[0],y=c[1];if(x<w)w=x;if(x>e)e=x;if(y<s)s=y;if(y>n)n=y}));return[w,s,e,n]}
 function pcPut(pc,i){const b=pc.bb[i];if(!b||b[0]>b[2])return;for(let gx=Math.floor(b[0]/PC_C);gx<=Math.floor(b[2]/PC_C);gx++)for(let gy=Math.floor(b[1]/PC_C);gy<=Math.floor(b[3]/PC_C);gy++){const k=gx+','+gy;let a=pc.grid.get(k);if(!a)pc.grid.set(k,a=[]);a.push(i)}}
 function pcMake(list,opt){const g=L.geoJSON(null,opt),pc={list:list.slice(),bb:[],grid:new Map(),on:new Map(),all:list.length<=3000,raf:0};g._pc=pc;
@@ -17241,14 +17242,21 @@ function mkAllOff(){if(typeof MK==='undefined')return false;const gs=mkGLive();r
 function cadLoApply(){PLY_C=null;try{if(window.gwLaySync)window.gwLaySync()}catch(_){}try{if(map)map.closePopup()}catch(_){}if(PIPE.fc)pipeRecolor();try{PLB.key='';plblSoon()}catch(_){}try{facCfgSave();facAreas();facDraw();facKindsUi()}catch(_){}
  try{if(FE.on&&FE.obj==='pipe'){if(PE.sel>=0&&PIPE.hm&&PIPE.hm[PE.sel]){PE.sel=-1;PE.v=null}feUi();peDraw()}else if(FE.on&&FE.obj==='fac'){feUi();facDraw()}}catch(_){}}
 function cadLoKeyP(fi){return{t:'p',k:pLyK(PIPE.feats[fi])}}
+/* 2026-12-22 사용자 'LOF로 폐관 골랐는데 상수관로 같이 꺼짐': peHit는 쓰는 관로를 먼저 잡음(폐관이 4px 넘게 더 가까울 때만 폐관) → 폐관 점선 옆 본관이 꺼짐.
+   LOF·LOL은 화면에 보이는 관로 중 누른 자리에 가장 가까운 것(쓰는 관·폐관 구분 없음, 🚫 폐관만이면 폐관만) */
+function cadLoPipeAt(cp){try{if(!PIPE.grid||!PIPE.segs)return -1;const ll=map.containerPointToLatLng(cp),m=feMpp(),R=PE_HIT*m,[px,py]=toM(ll.lng,ll.lat),C=100,ab=cadAbOnly(),n=Math.ceil(R/C);let best=R,bf=-1;
+ for(let x=Math.floor(px/C)-n;x<=Math.floor(px/C)+n;x++)for(let y=Math.floor(py/C)-n;y<=Math.floor(py/C)+n;y++){const a=PIPE.grid.get(x+','+y);if(!a)continue;
+  for(const si of a){const sg=PIPE.segs[si],fi=sg[4];if(fi<0||PIPE.hm&&PIPE.hm[fi])continue;const P=PIPE.feats[fi]&&PIPE.feats[fi].properties;if(!P||P._빈||ab&&!P._폐관)continue;const d=segDist(px,py,sg);if(d<best||d===best&&P._폐관){best=d;bf=fi}}}
+ return bf}catch(_){return -1}}
 function cadLoKeyF(i){return{t:'f',k:FAC.kinds[FAC.k[i]]}}
-function cadLoHit(cp){let fi=-1,fa=-1;const tp=()=>{fi=PIPE.feats&&PIPE.feats.length?peHit(cp,true):-1},tf=()=>{fa=typeof facHitAt==='function'?facHitAt(cp):-1};
+function cadLoHit(cp){let fi=-1,fa=-1;const tp=()=>{fi=PIPE.feats&&PIPE.feats.length?cadLoPipeAt(cp):-1},tf=()=>{fa=typeof facHitAt==='function'?facHitAt(cp):-1};
  /* 아이콘(시설·사진·그림)이 관로 위에 그려지므로 먼저 봄 */
  tf();if(fa>=0)return cadLoKeyF(fa);{const kd=cadPhHit(cp);if(kd)return{t:'ph',k:kd}}if(cadElHit(cp))return{t:'el'};
  try{if(typeof MK!=='undefined'&&!MK.off){const m=mkHit(cp,8);if(m)return{t:'mk',k:m.g}}}catch(_){}
+ /* 최근 관로(자홍, 392)는 상수관로(390) 위에 그려짐 → 먼저 봄(2026-12-22: 겹친 자리에서 상수관로 레이어가 꺼지던 것) */
+ try{if(typeof P2!=='undefined'&&P2.on&&p2HitAt(map.containerPointToLatLng(cp))>=0)return{t:'p2'}}catch(_){}
  tp();if(fi>=0)return cadLoKeyP(fi);
- try{if(typeof PT!=='undefined'&&!PT.off&&ptHitAt(cp)>=0)return{t:'pt'}}catch(_){}
- try{if(typeof P2!=='undefined'&&P2.on&&p2HitAt(map.containerPointToLatLng(cp))>=0)return{t:'p2'}}catch(_){}return null}
+ try{if(typeof PT!=='undefined'&&!PT.off&&ptHitAt(cp)>=0)return{t:'pt'}}catch(_){}return null}
 function cadLoNm(ks){const u=t=>[...new Set(ks.filter(x=>x.t===t).map(x=>x.k))];
  return [...u('p').map(k=>'관로 <b>'+esc(k)+'</b>'),...u('f').map(k=>'시설 <b>'+esc(facKindInfo(k).name)+'</b>'),...u('ph').map(k=>'사진 <b>'+esc((PH_KD[k]||{}).n||k)+'</b>'),...u('mk').map(k=>'그리기 묶음 <b>'+esc(cadMkGrpNm(k))+'</b>'),...(ks.some(x=>x.t==='pt')?['<b>수용가 점</b>']:[]),...(ks.some(x=>x.t==='el')?['<b>관망해석 표고·수압</b>']:[]),...(ks.some(x=>x.t==='p2')?['<b>최근 관로</b>']:[])].join(', ')}
 function cadLoDo(id,ks){const P=new Set(ks.filter(x=>x.t==='p').map(x=>x.k)),F=new Set(ks.filter(x=>x.t==='f').map(x=>x.k)),p2=ks.some(x=>x.t==='p2'),KD=new Set(ks.filter(x=>x.t==='ph').map(x=>x.k)),MG=new Set(ks.filter(x=>x.t==='mk').map(x=>x.k)),pt=ks.some(x=>x.t==='pt'),el=ks.some(x=>x.t==='el');cadLoSnap();
@@ -17262,7 +17270,7 @@ function cadLoDo(id,ks){const P=new Set(ks.filter(x=>x.t==='p').map(x=>x.k)),F=n
   if(KD.size)cadKdSet([...(UI.kdHid||[]),...KD]);if(MG.size)cadMkSet([...MK.hide,...MG],MK.off);if(pt&&!PT.off)ptToggle();if(el)cadElSet('off')}
  cadLoApply();return cadLoNm(ks)}
 async function cadLoStart(id){const o=FE.obj;const cur=cadCur();if(cur==='line'||cur==='br'){if(cur==='line')PE.draw=[];cadBtn('[data-pt="sel"]')}
- cadClr();CAD.cmd=null;CAD.st='';CAD.base=null;CAD.p1=null;CAD.fi=-1;CAD.fac=null;CAD.many=null;CAD.obj=o;CAD.last=id;
+ cadClr();CAD.cmd=id;/* 명령 중이어야 selOk가 미리 고른 폐관을 안 뺌 */CAD.st='';CAD.base=null;CAD.p1=null;CAD.fi=-1;CAD.fac=null;CAD.many=null;CAD.obj=o;CAD.last=id;
  let ks=o==='pipe'?cadManyPipes().map(cadLoKeyP):o==='fac'?cadManyFacs().map(f=>cadLoKeyF(FAC.pt.indexOf(f))):[];
  if(!ks.length&&o==='pipe'&&PE.sel>=0&&PIPE.feats[PE.sel])ks=[cadLoKeyP(PE.sel)];
  if(!ks.length&&o==='fac'&&FE.sel>=0&&FAC.pt[FE.sel])ks=[cadLoKeyF(FE.sel)];
@@ -17273,7 +17281,7 @@ async function cadLoPick(cur,cp){const h=cadLoHit(cp);if(!h){cadSay('누른 자�
 function cadLon(){const v=CAD.loPrev;CAD.loPrev=null;
  if(v){PIPE.lyH=new Set(v.ly);FAC.hidden.clear();v.fh.forEach(k=>FAC.hidden.add(k));if(v.p2!=null&&typeof P2!=='undefined'&&!!P2.on!==v.p2)p2SetOn(v.p2);
   try{cadKdSet(v.kd||[])}catch(_){}try{if(v.mkh)cadMkSet(v.mkh,v.mko)}catch(_){}try{if(v.pt!=null&&!!PT.off!==v.pt)ptToggle()}catch(_){}if(v.es)cadElSet(v.es)}
- else{PIPE.lyH=new Set();FAC.kinds.forEach(k=>FAC.hidden.delete(k));try{cadKdSet([])}catch(_){}try{cadMkSet([],false)}catch(_){}try{if(PT.off)ptToggle()}catch(_){}}
+ else{PIPE.lyH=new Set();FAC.kinds.forEach(k=>FAC.hidden.delete(k));try{cadKdSet([])}catch(_){}try{cadMkSet([],false)}catch(_){}try{if(PT.off)ptToggle()}catch(_){}try{if(typeof P2!=='undefined'&&P2.feats&&P2.feats.length&&!P2.on)p2SetOn(true)}catch(_){}}
  cadLoApply();if(typeof FE!=='undefined'&&FE.on)cadEnd();cadLoSay(v?'👁 LOL·LOF 하기 전으로 레이어를 되돌렸습니다':'👁 관로 레이어·시설물·사진 종류·그리기·수용가 점을 모두 켰습니다')}
 function cadRe(){try{map.invalidateSize()}catch(_){}if(PIPE.fc)pipeRecolor();try{facDraw()}catch(_){}try{if(typeof P2!=='undefined'&&P2.on)p2Draw(true)}catch(_){}try{PLB.key='';plblSoon()}catch(_){}
  try{if(typeof MK!=='undefined')mkDraw(true)}catch(_){}try{if(FE.on){feUi();if(FE.obj==='pipe')peDraw()}}catch(_){}if(typeof FE!=='undefined'&&FE.on&&cadCur()==null)cadEnd();
