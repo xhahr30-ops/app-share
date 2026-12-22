@@ -16991,8 +16991,13 @@ async function cadTrim(fi,cp){const f=PIPE.feats[fi],parts0=lineParts(f.geometry
  if(!parts0.length)return;const rest=parts0.filter((_,j)=>j!==pi).map(pp=>pp.map(c=>[c[0],c[1]])),parts=[parts0[pi]];
  const p=parts[0].map(c=>[c[0],c[1]]),{M,cum}=cadCum(p),LEN=cum[cum.length-1];let bc=0,bd=Infinity;
  for(let k=1;k<M.length;k++){const a=M[k-1],b=M[k],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;if(!L2)continue;let t=((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L2;t=t<0?0:t>1?1:t;const d=Math.hypot(a[0]+t*dx-q[0],a[1]+t*dy-q[1]);if(d<bd){bd=d;bc=cum[k-1]+t*Math.sqrt(L2)}}
- const E=.05,cs=cadCuts(fi,M,cum).filter(c=>c>E&&c<LEN-E),lo=cs.filter(c=>c<bc-E),hi=cs.filter(c=>c>bc+E),A=lo.length?Math.max(...lo):null,B=hi.length?Math.min(...hi):null;
- if(A==null&&B==null){cadSay('이 관로와 만나는 다른 관로가 없어 자를 기준이 없습니다. (✂️ 나누기 또는 E 지우기를 쓰세요)');return}
+ const E=.05,cA=cadCuts(fi,M,cum),cs=cA.filter(c=>c>E&&c<LEN-E),lo=cs.filter(c=>c<bc-E),hi=cs.filter(c=>c>bc+E),A=lo.length?Math.max(...lo):null,B=hi.length?Math.min(...hi):null;
+ /* 2026-12-22 사용자 '20mm는 TR 안 됨': 큰 관로~폐관 사이 꼬리가 따로 한 관로(끝이 둘 다 다른 관로에 닿음)면 안쪽에 만나는 점이 없어 못 잘랐음
+   → 양 끝이 모두 다른 관로에 닿은 토막만 통째로 지움(Ctrl+Z 되살리기). 한쪽만 닿은 급수관 등은 실수로 안 지워지게 예전처럼 안내만 */
+ if(A==null&&B==null){if(!(cA.some(c=>c<=E)&&cA.some(c=>c>=LEN-E))){cadSay('이 관로와 만나는 다른 관로가 없어 자를 기준이 없습니다. (✂️ 나누기 또는 E 지우기를 쓰세요)');return}
+  PE.sel=-1;PE.v=null;
+  if(rest.length){await pedSetGeom(fi,rest,`잘라내기 (TR) 토막 ${LEN.toFixed(2)}m 지움`)}else await cadPedDel([fi]);
+  CAD.st='pick';cadSay(`✂ 만나는 점 사이 ${LEN.toFixed(2)}m 통째로 지웠습니다 (되살리기 Ctrl+Z) · 다음 또는 Enter 끝`);return}
  PE.sel=fi;PE.v=null;
  if(rest.length){const keep=A!=null&&B==null?cadSub(p,cum,0,A):A==null?cadSub(p,cum,B,LEN):null;
   if(keep){await pedSetGeom(fi,[keep,...rest],`잘라내기 (TR) ${A!=null?'끝 '+(LEN-A).toFixed(2):'앞 '+B.toFixed(2)}m 지움`);cadSay(`✂ ${A!=null?'끝 '+(LEN-A).toFixed(2):'앞 '+B.toFixed(2)}m 지웠습니다 · 다음 또는 Enter 끝`);return}
