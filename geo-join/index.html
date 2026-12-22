@@ -16952,11 +16952,16 @@ async function cadMoveTo(s){if(FE.obj==='mk')return cadMkMoveTo(s);if(FE.obj==='
  FE.sel=FAC.pt.indexOf(f);feUi();facDraw();cadSay(`⧉ ${esc(facKindInfo(f.k).name)} 복사했습니다 (${d}m) · 다음 놓을 곳 또는 Enter 끝`)}
 async function cadRot(v){if(FE.obj==='mk')return cadMkRot(v);const i=FAC.pt.indexOf(CAD.fac);if(i<0){cadEnd();return}v=Math.round((((v%360)+360)%360||360)*10)/10;await facEdit(i,{rotation:String(v)},'회전 '+v+'°');FE.sel=i;feUi();cadEnd();cadSay('↻ 회전 '+v+'°')}
 /* 반직선(미터 좌표)이 처음 만나는 다른 관로 */
-function cadRay(x,y,dx,dy,R,ex){const C=100,S=PIPE.segs,G=PIPE.grid;if(!S||!G)return null;const x2=x+dx*R,y2=y+dy*R,seen=new Set();let bt=Infinity,bs=-1;
- for(let gx=Math.floor(Math.min(x,x2)/C);gx<=Math.floor(Math.max(x,x2)/C);gx++)for(let gy=Math.floor(Math.min(y,y2)/C);gy<=Math.floor(Math.max(y,y2)/C);gy++){const a=G.get(gx+','+gy);if(!a)continue;
-  for(const si of a){if(seen.has(si))continue;seen.add(si);const s=S[si];if(s[4]<0||s[4]===ex||PIPE.feats[s[4]]&&PIPE.feats[s[4]].properties._폐관&&!cadAbOnly())continue;
+/* 2026-12-22 사용자 'TR·EX 안 됨'(가지관 끝이 큰 관로에 몇 cm 못 미치거나 넘친 T자 자리) 원인: 만나는 점을 0.05mm 오차로만 찾음 →
+   관로 끝이 다른 관로 선에서 CAD_TOL(화면 4px, 0.2~1.5m) 안이면 만난 것으로 봄 */
+/* 폐관(빨간 점선)도 지도에 보이면 TR·EX 경계로 씀 — 2026-12-22 'Φ50이 폐관 점선에서 끝난 자리 TR·EX 안 됨'(폐관을 경계에서 빼고 있었음). 폐관 숨김(UI.pAbH)이면 뺌 */
+function cadAbBnd(){return cadAbOnly()||!UI.pAbH}
+function cadTol(){let m=.5;try{m=feMpp()*4}catch(_){}return Math.min(1.5,Math.max(.2,m))}
+function cadRay(x,y,dx,dy,R,ex){const C=100,S=PIPE.segs,G=PIPE.grid;if(!S||!G)return null;const x2=x+dx*R,y2=y+dy*R,seen=new Set(),TL=cadTol();let bt=Infinity,bs=-1;
+ for(let gx=Math.floor((Math.min(x,x2)-TL)/C);gx<=Math.floor((Math.max(x,x2)+TL)/C);gx++)for(let gy=Math.floor((Math.min(y,y2)-TL)/C);gy<=Math.floor((Math.max(y,y2)+TL)/C);gy++){const a=G.get(gx+','+gy);if(!a)continue;
+  for(const si of a){if(seen.has(si))continue;seen.add(si);const s=S[si];if(s[4]<0||s[4]===ex||PIPE.feats[s[4]]&&PIPE.feats[s[4]].properties._폐관&&!cadAbBnd())continue;
    const sx=s[2]-s[0],sy=s[3]-s[1],den=dx*sy-dy*sx;if(Math.abs(den)<1e-9)continue;const wx=s[0]-x,wy=s[1]-y,t=(wx*sy-wy*sx)/den,u=(wx*dy-wy*dx)/den;
-   if(u<-1e-6||u>1+1e-6||t<=.05||t>R)continue;if(t<bt){bt=t;bs=si}}}
+   const tu=TL/(Math.hypot(sx,sy)||1);if(u<-tu||u>1+tu||t<=.05||t>R)continue;if(t<bt){bt=t;bs=si}}}
  return bs<0?null:{t:bt,fi:S[bs][4]}}
 async function cadExtend(fi,cp){const f=PIPE.feats[fi],parts=lineParts(f.geometry).map(p=>p.map(c=>[c[0],c[1]])),ll=map.containerPointToLatLng(cp),q=toM(ll.lng,ll.lat);let bd=Infinity,bp=-1,bv=0;
  parts.forEach((p,pi)=>[0,p.length-1].forEach(vi=>{const m=toM(p[vi][0],p[vi][1]),d=Math.hypot(m[0]-q[0],m[1]-q[1]);if(d<bd){bd=d;bp=pi;bv=vi}}));
@@ -16971,19 +16976,25 @@ function cadCum(p){const M=p.map(c=>toM(c[0],c[1])),cum=[0];for(let k=1;k<M.leng
 function cadSub(p,cum,s,e){const at=c=>{let k=1;while(k<cum.length-1&&cum[k]<c)k++;const t=(c-cum[k-1])/((cum[k]-cum[k-1])||1);return[p[k-1][0]+(p[k][0]-p[k-1][0])*t,p[k-1][1]+(p[k][1]-p[k-1][1])*t]};
  const r=[at(s)];for(let k=0;k<p.length;k++)if(cum[k]>s+1e-6&&cum[k]<e-1e-6)r.push([p[k][0],p[k][1]]);r.push(at(e));return r}
 /* 관로 fi(한 토막)가 다른 관로와 만나는 자리들(처음부터 거리 m) */
-function cadCuts(fi,M,cum){const C=100,S=PIPE.segs,G=PIPE.grid,out=[];if(!S||!G)return out;
- for(let k=1;k<M.length;k++){const a=M[k-1],b=M[k],ex=b[0]-a[0],ey=b[1]-a[1],sl=Math.hypot(ex,ey);if(sl<1e-6)continue;const seen=new Set();
-  for(let gx=Math.floor(Math.min(a[0],b[0])/C);gx<=Math.floor(Math.max(a[0],b[0])/C);gx++)for(let gy=Math.floor(Math.min(a[1],b[1])/C);gy<=Math.floor(Math.max(a[1],b[1])/C);gy++){const arr=G.get(gx+','+gy);if(!arr)continue;
-   for(const si of arr){if(seen.has(si))continue;seen.add(si);const s=S[si];if(s[4]<0||s[4]===fi||PIPE.feats[s[4]]&&PIPE.feats[s[4]].properties._폐관&&!cadAbOnly())continue;
+function cadCuts(fi,M,cum){const C=100,S=PIPE.segs,G=PIPE.grid,out=[],TL=cadTol();if(!S||!G)return out;
+ for(let k=1;k<M.length;k++){const a=M[k-1],b=M[k],ex=b[0]-a[0],ey=b[1]-a[1],sl=Math.hypot(ex,ey);if(sl<1e-6)continue;const seen=new Set(),tt=TL/sl;
+  for(let gx=Math.floor((Math.min(a[0],b[0])-TL)/C);gx<=Math.floor((Math.max(a[0],b[0])+TL)/C);gx++)for(let gy=Math.floor((Math.min(a[1],b[1])-TL)/C);gy<=Math.floor((Math.max(a[1],b[1])+TL)/C);gy++){const arr=G.get(gx+','+gy);if(!arr)continue;
+   for(const si of arr){if(seen.has(si))continue;seen.add(si);const s=S[si];if(s[4]<0||s[4]===fi||PIPE.feats[s[4]]&&PIPE.feats[s[4]].properties._폐관&&!cadAbBnd())continue;
     const sx=s[2]-s[0],sy=s[3]-s[1],den=ex*sy-ey*sx;if(Math.abs(den)<1e-9)continue;const wx=s[0]-a[0],wy=s[1]-a[1],t=(wx*sy-wy*sx)/den,u=(wx*ey-wy*ex)/den;
-    if(t<-1e-6||t>1+1e-6||u<-1e-6||u>1+1e-6)continue;out.push(cum[k-1]+Math.min(Math.max(t,0),1)*sl)}}}
+    const tu=TL/(Math.hypot(sx,sy)||1);if(t<-tt||t>1+tt||u<-tu||u>1+tu)continue;out.push(cum[k-1]+Math.min(Math.max(t,0),1)*sl)}}}
  return out}
-async function cadTrim(fi,cp){const f=PIPE.feats[fi],parts=lineParts(f.geometry);if(parts.length!==1){cadSay('여러 토막으로 된 관로는 잘라내기를 할 수 없습니다.');return}
- const p=parts[0].map(c=>[c[0],c[1]]),{M,cum}=cadCum(p),LEN=cum[cum.length-1],ll=map.containerPointToLatLng(cp),q=toM(ll.lng,ll.lat);let bc=0,bd=Infinity;
+async function cadTrim(fi,cp){const f=PIPE.feats[fi],parts0=lineParts(f.geometry).filter(p=>p.length>1),ll=map.containerPointToLatLng(cp),q=toM(ll.lng,ll.lat);
+ /* 여러 토막(MultiLineString)이면 누른 자리에 가까운 토막만 자르고 나머지 토막은 그대로 */
+ let pi=0;if(parts0.length>1){let md=Infinity;parts0.forEach((pp,j)=>{for(let k=1;k<pp.length;k++){const a=toM(pp[k-1][0],pp[k-1][1]),b=toM(pp[k][0],pp[k][1]),d=segDist(q[0],q[1],[a[0],a[1],b[0],b[1]]);if(d<md){md=d;pi=j}}})}
+ if(!parts0.length)return;const rest=parts0.filter((_,j)=>j!==pi).map(pp=>pp.map(c=>[c[0],c[1]])),parts=[parts0[pi]];
+ const p=parts[0].map(c=>[c[0],c[1]]),{M,cum}=cadCum(p),LEN=cum[cum.length-1];let bc=0,bd=Infinity;
  for(let k=1;k<M.length;k++){const a=M[k-1],b=M[k],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;if(!L2)continue;let t=((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L2;t=t<0?0:t>1?1:t;const d=Math.hypot(a[0]+t*dx-q[0],a[1]+t*dy-q[1]);if(d<bd){bd=d;bc=cum[k-1]+t*Math.sqrt(L2)}}
  const E=.05,cs=cadCuts(fi,M,cum).filter(c=>c>E&&c<LEN-E),lo=cs.filter(c=>c<bc-E),hi=cs.filter(c=>c>bc+E),A=lo.length?Math.max(...lo):null,B=hi.length?Math.min(...hi):null;
- if(A==null&&B==null){cadSay('이 관로와 만나는 다른 관로가 없어 자를 기준이 없습니다. (✂️ 나누기를 쓰세요)');return}
+ if(A==null&&B==null){cadSay('이 관로와 만나는 다른 관로가 없어 자를 기준이 없습니다. (✂️ 나누기 또는 E 지우기를 쓰세요)');return}
  PE.sel=fi;PE.v=null;
+ if(rest.length){const keep=A!=null&&B==null?cadSub(p,cum,0,A):A==null?cadSub(p,cum,B,LEN):null;
+  if(keep){await pedSetGeom(fi,[keep,...rest],`잘라내기 (TR) ${A!=null?'끝 '+(LEN-A).toFixed(2):'앞 '+B.toFixed(2)}m 지움`);cadSay(`✂ ${A!=null?'끝 '+(LEN-A).toFixed(2):'앞 '+B.toFixed(2)}m 지웠습니다 · 다음 또는 Enter 끝`);return}
+  await pedSetGeom(fi,[cadSub(p,cum,0,A),cadSub(p,cum,B,LEN),...rest],`잘라내기 (TR) 가운데 ${(B-A).toFixed(2)}m 지움`);cadSay(`✂ 가운데 ${(B-A).toFixed(2)}m 지웠습니다 · 다음 또는 Enter 끝`);return}
  if(A!=null&&B==null){await pedSetGeom(fi,[cadSub(p,cum,0,A)],`잘라내기 (TR) 끝 ${(LEN-A).toFixed(2)}m 지움`);cadSay(`✂ 끝 ${(LEN-A).toFixed(2)}m 지웠습니다 · 다음 또는 Enter 끝`);return}
  if(A==null){await pedSetGeom(fi,[cadSub(p,cum,B,LEN)],`잘라내기 (TR) 앞 ${B.toFixed(2)}m 지움`);cadSay(`✂ 앞 ${B.toFixed(2)}m 지웠습니다 · 다음 또는 Enter 끝`);return}
  const r=pedBegin(fi);r.g=pedGeom([cadSub(p,cum,0,A)],f.geometry.type);
