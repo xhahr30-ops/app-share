@@ -268,6 +268,10 @@ details.x summary{cursor:pointer;font-weight:700;font-size:12.5px}
 .leaflet-control-zoom.zdrag{opacity:.88;box-shadow:0 6px 18px rgba(0,0,0,.3)}.leaflet-control-zoom.zdrag .zgrip{cursor:grabbing;background:#e0e7ff;color:#3730a3}
 .bgbtn a.hi{background:#fde68a}
 #map.bgoff{background:#fff}
+#map.bgfade{background:#fff}html.dark #map.bgfade{background:#111827}
+.bgopw{padding:2px 2px 4px;min-width:170px}.bgoph{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;margin:2px 0}.bgoph b{color:#0f766e;min-width:34px;text-align:right}
+.bgopr{width:100%;margin:4px 0;accent-color:#0f766e;cursor:pointer}.bgopq{display:flex;gap:4px}.bgopq button{flex:1;font-size:11px;padding:2px 0;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;cursor:pointer;color:#334155}.bgopq button.on{background:#0f766e;color:#fff;border-color:#0f766e}
+html.dark .bgopq button{background:#1f2937;color:#e5e7eb;border-color:#475569}html.dark .bgopq button.on{background:#0f766e;color:#fff}
 html.dark #map.bgoff{background:#111827}
 html.dark .leaflet-control-zoom .zlv{background:#1f2937;color:#e5e7eb;border-color:#374151}html.dark .leaflet-control-zoom .zgrip{background:#111827;color:#9ca3af;border-color:#374151}#map .leaflet-map-pane{-webkit-user-select:none;user-select:none}#map .leaflet-popup{-webkit-user-select:text;user-select:text}
 html.dark #map{background:#1a2539}
@@ -8596,9 +8600,27 @@ if($('mColorBy').value!=='mode')mLegend();
 function mapLyrRestore(){if(!map||!lyrCtl||!lyrCtl._layers)return;const Ls=lyrCtl._layers;
  if(UI.base){const b=Ls.find(x=>!x.overlay&&x.name===UI.base);if(b&&!map.hasLayer(b.layer)){Ls.forEach(x=>{if(!x.overlay&&map.hasLayer(x.layer))map.removeLayer(x.layer)});b.layer.addTo(map)}}
  if(Array.isArray(UI.ovl))Ls.forEach(x=>{if(x.overlay&&UI.ovl.includes(x.name)&&!map.hasLayer(x.layer))x.layer.addTo(map)});
- try{lyrCtl._update()}catch(_){}}
+ try{lyrCtl._update()}catch(_){}
+ try{bgOpInit();bgOpApply()}catch(e){console.warn('배경 투명도',e)}}
+/* ===== 2026-12-22 사용자 '위성지도 투명도 조절기능': 오른쪽 위 레이어 메뉴 맨 아래 투명도 밀대 0~90%(+0·30·50·70 단추).
+   배경 칸(일반·위성, OSM·Esri·브이월드)에만 setOpacity → 지명·도로·지적도·관로·시설물은 그대로 진함, 흐려진 만큼 흰 바탕(다크는 어두운 바탕)이 비침.
+   UI.bgOp(%)로 기억, 배경을 바꿔도 같은 값. 캡처·지금 화면 출력은 options.opacity(globalAlpha)를 이미 따름 ===== */
+let bgOpBox=null;
+function bgOpBases(){return lyrCtl&&lyrCtl._layers?lyrCtl._layers.filter(x=>!x.overlay):[]}
+function bgOpApply(){if(!map)return;const t=Math.max(0,Math.min(90,Math.round(+UI.bgOp||0))),o=+(1-t/100).toFixed(2);
+ bgOpBases().forEach(x=>{if((x.layer.options.opacity==null?1:x.layer.options.opacity)!==o)x.layer.setOpacity(o)});
+ map.getContainer().classList.toggle('bgfade',t>0);const B=bgOpBox;if(!B)return;
+ if(+B.r.value!==t)B.r.value=t;B.v.textContent=t+'%';B.q.forEach(b=>b.classList.toggle('on',+b.dataset.v===t));
+ const sat=bgOpBases().some(x=>/위성/.test(x.name)&&map.hasLayer(x.layer));B.n.textContent=(sat?'🛰 위성 지도':'🗺 배경 지도')+' 투명도'}
+function bgOpInit(){if(bgOpBox||!map||!lyrCtl||!lyrCtl._container)return;const f=lyrCtl._section||lyrCtl._container.querySelector('.leaflet-control-layers-list');if(!f)return;
+ const d=L.DomUtil.create('div','bgopw',f);d.innerHTML='<div class="leaflet-control-layers-separator"></div><div class="bgoph"><span class="bgopn"></span><b class="bgopv"></b></div><input type="range" min="0" max="90" step="5" class="bgopr" aria-label="배경 지도 투명도" title="오른쪽으로 끌수록 위성·배경 지도가 흐려져 관로·시설물이 잘 보입니다"><div class="bgopq">'+[0,30,50,70].map(v=>'<button type="button" data-v="'+v+'">'+v+'%</button>').join('')+'</div>';
+ L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
+ bgOpBox={r:d.querySelector('.bgopr'),v:d.querySelector('.bgopv'),n:d.querySelector('.bgopn'),q:[...d.querySelectorAll('.bgopq button')]};
+ const set=(v,save)=>{UI.bgOp=Math.max(0,Math.min(90,+v||0));bgOpApply();if(save)uiSave()};
+ bgOpBox.r.addEventListener('input',()=>set(bgOpBox.r.value,false));bgOpBox.r.addEventListener('change',()=>set(bgOpBox.r.value,true));
+ bgOpBox.q.forEach(b=>b.addEventListener('click',e=>{e.preventDefault();set(b.dataset.v,true)}))}
 if(map){mapLyrRestore();
- map.on('baselayerchange',e=>{UI.base=e.name;uiSave()});
+ map.on('baselayerchange',e=>{UI.base=e.name;uiSave();try{bgOpApply()}catch(_){}});
  map.on('overlayadd overlayremove',e=>{if(!e.name)return;const s=new Set(UI.ovl||[]);e.type==='overlayadd'?s.add(e.name):s.delete(e.name);UI.ovl=[...s];uiSave()});
  let vt=0;map.on('moveend',()=>{clearTimeout(vt);vt=setTimeout(()=>{const c=map.getCenter();if(!isFinite(c.lat)||!map.getSize().x)return;UI.view=[+c.lat.toFixed(6),+c.lng.toFixed(6),map.getZoom()];uiSave()},600)})}
 
