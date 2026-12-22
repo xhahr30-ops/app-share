@@ -11727,7 +11727,7 @@ function mtHtml(i){const f=FAC.pt[i];if(!f)return '';const P=f.p||{},R=mtRows(P)
  const sum=last?`${last[1]}차까지 · 마지막 ${esc(last[0].d||'')}${last[0].ty?' '+esc(last[0].ty):''} ${mtBadge(last[0].st)}`:(memo||ph.loose.size?'아직 회차 기록 없음':'기록 없음');
  const items=[];
  R.forEach(([r,n])=>items.push({d:r.d||'',t:r.t||0,h:r.auto?`<div class="mta">⚙️ ${esc(r.d||'')} · ${esc(r.tx||'')}${r.by?' · '+esc(r.by):''} <button type="button" class="mtx" title="이 자동 기록 지우기" onclick="mtDel(${i},'${esc(r.id)}')">✕</button></div>`
-  :`<details class="mtr"${MT.sub===r.id?' open':''} ontoggle="if(this.open)MT.sub='${esc(r.id)}'"><summary><b>${n}차</b> ${esc(r.d||'')}${r.by?' · '+esc(r.by):''}${r.ty?' · '+esc(r.ty):''} ${mtBadge(r.st)}${(ph.by.get(r.id)||[]).length?' · 📷'+ph.by.get(r.id).length:''}${r.old?' <small>(기존 비고)</small>':''}</summary>
+  :`<details class="mtr"${MT.sub===r.id?' open':''} ontoggle="if(this.open)MT.sub='${esc(r.id)}'"><summary><b>${n}차</b> ${esc(r.d||'')}${r.by?' · '+esc(r.by):''}${r.ty?' · '+esc(r.ty):''} ${mtBadge(r.st)}${+r.q>0?' · 🚒 '+esc(r.q)+'㎥/h':''}${(ph.by.get(r.id)||[]).length?' · 📷'+ph.by.get(r.id).length:''}${r.old?' <small>(기존 비고)</small>':''}</summary>
    ${r.tx?`<div class="mtt">${esc(r.tx)}</div>`:''}${ph.by.get(r.id)?mtThumbs(ph.by.get(r.id)):''}${r.eb&&r.et?`<small class="mute">고침 ${esc(fmtDT(r.et))}${' · '+esc(r.eb)}</small>`:''}
    <div class="bt"><button type="button" class="kl" onclick="mtPh(${i},'${esc(r.id)}','cam')">📸 사진 더</button><button type="button" class="kl" onclick="mtPh(${i},'${esc(r.id)}','alb')">🖼️ 앨범</button><button type="button" class="kl" onclick="mtEdit(${i},'${esc(r.id)}')">✏️ 고치기</button><button type="button" class="kl" onclick="mtDel(${i},'${esc(r.id)}')">🗑 지우기</button></div></details>`}));
  ph.loose.forEach((ids,d)=>items.push({d,t:0,h:`<div class="mtl">📷 ${esc(d)} 사진 ${ids.length}장 <small>(회차 없음)</small> <button type="button" class="kl" onclick="mtNew(${i},'${esc(d)}')" title="이 날 사진을 묶어 회차 기록으로">➕ 이 사진으로 기록</button></div>`}));
@@ -11742,6 +11742,7 @@ function mtFormHtml(i){const F=MT.form,P=FAC.pt[i].p||{},r=F.id?mtAll(P).find(x=
  return `<div class="mtf" onkeydown="event.stopPropagation()"><b>${F.id?'✏️ '+n+'차 기록 고치기':'➕ '+n+'차 기록'}</b>
   <div class="g"><span>날짜</span><input type="date" data-m="d" value="${esc(r.d||F.d||fmtD(Date.now()))}"><span>작업자</span><input data-m="by" value="${esc(F.id?r.by||'':mtMe())}" placeholder="직원 공유 이름"><span>작업</span><select data-m="ty">${op(MT_TY,r.ty||'점검')}</select><span>상태</span><select data-m="st"><option value="">(고르지 않음)</option>${op(MT_ST,r.st||'')}</select></div>
   <textarea data-m="tx" rows="3" placeholder="예: 스핀들 그리스 주입, 18회전 확인, 밸브실 토사 제거">${esc(r.tx||'')}</textarea>
+  ${fqFacOk(i)||r.q?`<div class="g"><span>🚒 방수량 ㎥/h</span><input data-m="q" inputmode="decimal" value="${esc(r.q||'')}" placeholder="🎬 재기 또는 직접"><span>총 퇴수량 ㎥</span><input data-m="qv" inputmode="decimal" value="${esc(r.qv||'')}"><span>계산 방법</span><input data-m="qm" value="${esc(r.qm||'')}"></div><div class="bt"><button type="button" class="kl" onclick="mtFq(${i})">🎬 영상으로 방수량 재기</button></div>`:''}
   ${F.pre&&F.pre.length?`<small>📷 ${esc(F.d||'')} 사진 ${F.pre.length}장을 이 기록에 묶습니다.</small>`:''}
   ${F.id?'':`<div class="bt"><button type="button" class="kl" onclick="mtPick('cam')">📸 찍어 넣기</button><button type="button" class="kl" onclick="mtPick('alb')">🖼️ 앨범에서</button><small id="mtFn">${MT.files.length?'사진 '+MT.files.length+'장 고름':''}</small></div>`}
   <div class="bt"><button type="button" class="kl mtgo" onclick="mtSave(${i},this)">💾 저장</button><button type="button" class="kl" onclick="MT.form=null;MT.files=[];mtRefresh(${i})">취소</button></div></div>`}
@@ -11756,11 +11757,11 @@ async function mtPut(i,rec,label){const f=FAC.pt[i];if(!f)return;const P=f.p||(f
 async function mtAddPh(i,id,files){if(!files||!files.length||typeof phAdd!=='function')return 0;const key=facKey(i),kd=PH_VALVE.has(FAC.kinds[FAC.k[i]])?'bv':'fc',n0=PH.list.length;
  await phAdd(files,{lat:FAC.y[i],lng:FAC.x[i]},{all:true,kd,fc:key,vr:id});return PH.list.length-n0}
 window.mtSave=async(i,btn)=>{const box=btn.closest('.mtf'),F=MT.form;if(!box||!F)return;const v={};box.querySelectorAll('[data-m]').forEach(el=>v[el.dataset.m]=String(el.value||'').trim());
- if(!v.tx&&!v.st&&!MT.files.length&&!(F.pre&&F.pre.length)&&!confirm('내용·상태·사진이 비어 있습니다. 그래도 저장할까요?'))return;
+ if(!v.tx&&!v.st&&!v.q&&!MT.files.length&&!(F.pre&&F.pre.length)&&!confirm('내용·상태·사진이 비어 있습니다. 그래도 저장할까요?'))return;
  const P=FAC.pt[i].p||(FAC.pt[i].p={}),t=Date.now(),me=mtMe();let rec,label;
- if(F.id){const o=mtAll(P).find(r=>r.id===F.id);if(!o)return;rec={...o,d:v.d||o.d,by:v.by,ty:v.ty,st:v.st,tx:v.tx,et:t};if(me)rec.eb=me;label='유지관리 기록 고침'}
+ if(F.id){const o=mtAll(P).find(r=>r.id===F.id);if(!o)return;rec={...o,d:v.d||o.d,by:v.by,ty:v.ty,st:v.st,tx:v.tx,et:t};['q','qv','qm'].forEach(k=>{if(v[k]!=null){if(v[k])rec[k]=v[k];else delete rec[k]}});if(me)rec.eb=me;label='유지관리 기록 고침'}
  else{if(!mtRows(P).some(([r])=>!r.auto)){const memo=String(P['현장메모']??'').trim();if(memo)(P._유지||(P._유지=[])).push({id:mtId(),d:P._et?fmtD(P._et):v.d||fmtD(t),by:P._eb||'',ty:'기타',st:'',tx:memo,t:Math.min(t-1,P._et||t-1),old:1})}
-  rec={id:mtId(),d:v.d||fmtD(t),by:v.by,ty:v.ty,st:v.st,tx:v.tx,t};label=(mtRows({_유지:mtAll(P).concat([rec])}).find(([r])=>r.id===rec.id)||[])[1]+'차 유지관리 기록'+(v.ty?' ('+v.ty+')':'')}
+  rec={id:mtId(),d:v.d||fmtD(t),by:v.by,ty:v.ty,st:v.st,tx:v.tx,t};['q','qv','qm'].forEach(k=>{if(v[k])rec[k]=v[k]});label=(mtRows({_유지:mtAll(P).concat([rec])}).find(([r])=>r.id===rec.id)||[])[1]+'차 유지관리 기록'+(v.ty?' ('+v.ty+')':'')}
  const files=MT.files,pre=F.pre||[];MT.form=null;MT.files=[];MT.sub=rec.id;MT.open=i;
  await mtPut(i,rec,label);
  if(pre.length){const key=facKey(i);pre.forEach(id=>{const m=PH.byId.get(id);if(m){m.vr=rec.id;if(!m.fc)m.fc=key}});await phSaveMeta(true);try{phRefresh();phViewsRefresh()}catch(_){}try{shKick(true)}catch(_){}}
@@ -11775,11 +11776,11 @@ window.mtPh=(i,id,mode)=>{let inp=document.getElementById('mtIn2');if(!inp){inp=
 /* 📊 유지관리 대장 엑셀: 회차별 + 시설별 요약 (관리번호·종류·소블록만, 고객 정보 없음) */
 window.mtXlsx=()=>{const vc=new Map();if(typeof PH!=='undefined')PH.list.forEach(m=>{if(m.vr)vc.set(m.vr,(vc.get(m.vr)||0)+1)});const rows=[],sum=[];
  FAC.feats.forEach(f=>{const P=f.p||{};if(!facHasMt(P))return;const R=mtRows(P);if(!R.length)return;const I=facKindInfo(f.k),kind=I.sym==='gate'?facVKind(P):I.name,c=f.c||[],b=poly&&c.length?blkAt(c[0],c[1]):'';
-  R.forEach(([r,n])=>rows.push({'관리번호':P['관리번호']??'','종류':kind,'지물부호':f.k,'소블록':b||'','차수':r.auto?'자동':n,'날짜':r.d||'','작업':r.auto?'(자동)':r.ty||'','상태':r.st||'','내용':r.tx||'','사진 수':vc.get(r.id)||0,'경도':c[0]??'','위도':c[1]??''}));
+  R.forEach(([r,n])=>rows.push({'관리번호':P['관리번호']??'','종류':kind,'지물부호':f.k,'소블록':b||'','차수':r.auto?'자동':n,'날짜':r.d||'','작업':r.auto?'(자동)':r.ty||'','상태':r.st||'','내용':r.tx||'','방수량(㎥/h)':+r.q>0?+r.q:'','방수량(L/분)':+r.q>0?Math.round(+r.q*1000/60):'','총 퇴수량(㎥)':+r.qv>0?+r.qv:'','계산 방법':r.qm||'','사진 수':vc.get(r.id)||0,'경도':c[0]??'','위도':c[1]??''}));
   const man=R.filter(([r])=>!r.auto),l=man.length?man[man.length-1][0]:null;sum.push({'관리번호':P['관리번호']??'','종류':kind,'소블록':b||'','기록 차수':man.length,'마지막 날짜':l?l.d:'','마지막 작업':l?l.ty:'','마지막 상태':l?l.st:'','자동 기록 수':R.length-man.length,'사진 수':man.reduce((s,[r])=>s+(vc.get(r.id)||0),0)})});
  if(!rows.length){alert('유지관리 기록이 있는 시설이 없습니다.');return}
  rows.sort((a,b)=>String(a['관리번호']).localeCompare(String(b['관리번호']))||String(a['날짜']).localeCompare(String(b['날짜'])));
- try{const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(rows),ws2=XLSX.utils.json_to_sheet(sum);ws['!cols']=[{wch:14},{wch:12},{wch:8},{wch:10},{wch:6},{wch:11},{wch:10},{wch:6},{wch:44},{wch:7},{wch:12},{wch:12}];ws2['!cols']=[{wch:14},{wch:12},{wch:10},{wch:9},{wch:11},{wch:10},{wch:9},{wch:10},{wch:7}];
+ try{const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(rows),ws2=XLSX.utils.json_to_sheet(sum);ws['!cols']=[{wch:14},{wch:12},{wch:8},{wch:10},{wch:6},{wch:11},{wch:10},{wch:6},{wch:44},{wch:11},{wch:11},{wch:11},{wch:36},{wch:7},{wch:12},{wch:12}];ws2['!cols']=[{wch:14},{wch:12},{wch:10},{wch:9},{wch:11},{wch:10},{wch:9},{wch:10},{wch:7}];
   XLSX.utils.book_append_sheet(wb,ws,'회차별');XLSX.utils.book_append_sheet(wb,ws2,'시설별 요약');XLSX.writeFile(wb,`시설물_유지관리대장_${fmtD(Date.now()).replace(/-/g,'')}.xlsx`,{compression:true})}catch(e){alert('엑셀 만들기 실패: '+((e&&e.message)||e))}};
 function phFacAdd(el,mode){const i=+el.dataset.fi;if(!FAC.pt[i])return;const key=facKey(i),kd=PH_VALVE.has(FAC.kinds[FAC.k[i]])?'bv':'fc',ll={lat:FAC.y[i],lng:FAC.x[i]},nm=facName(i);
  let inp=document.getElementById('phFacIn');if(!inp){inp=document.createElement('input');inp.type='file';inp.id='phFacIn';inp.hidden=true;document.body.appendChild(inp)}
@@ -23312,6 +23313,7 @@ function fldEdit(r0){const w=fldWin(),bd=w.querySelector('.fldBd'),isN=!r0.id;w.
   <div class="fldPh"><b>📷 징후 사진</b> <small class="mute">(📸 위치 캡처 = 번호.png 위치도 → 이어 찍기 번호-1 원경 · 번호-2 근경)</small><div class="fldPhS">${fldLkPh(r)}</div>
   <button type="button" class="btn ol sm" data-lkcam="1">📷 위치 캡처·원경·근경 찍기</button></div>
   ${sndFldBlock(r)}
+  ${fqFldBlock(r)}
   <label class="f">징후 내용<textarea data-k="memo" rows="2" placeholder="예: 도로 물 고임, 맨홀 물 흐름">${esc(r.memo||'')}</textarea></label>
   <div class="fldLk2"><button type="button" class="btn ol" data-lk="no">❌ 누수 아님 (끝냄)</button><button type="button" class="btn" data-lk="ts" style="background:#059669">✅ 누수적출 확인</button></div>
   <p class="hint">탐사로 확인한 뒤 누르세요. ❌ 누수 아님 = 이 건을 끝내고 징후 사진은 휴지통으로(지도에서 지움) · ✅ 누수적출 확인 = 탐사 칸이 열리고 사진이 🎧 누수탐사 ★(미수리)로 바뀝니다.</p>`
@@ -23323,6 +23325,7 @@ function fldEdit(r0){const w=fldWin(),bd=w.querySelector('.fldBd'),isN=!r0.id;w.
   <div class="g2">${inp('part','누수부위',{list:'fldDlPart'})}${inp('co','공사업체',{list:'fldDlCo'})}</div>
   <label class="f">주소 <small class="mute">(이 기기에만 저장)</small><span class="fldAd"><input data-x="addr" value="${esc(r._addr??'')}" placeholder="📸 위치 캡처 때 자동으로 들어감 · 직접 고쳐도 됨"><button type="button" class="btn ol sm" data-adr="1">📍 주소 찾기</button></span><small class="c-ind">💡 📸 위치 캡처를 하면 빨간 점 자리 주소가 이 칸에 자동으로 들어갑니다(같은 탐사연번).</small></label>
   ${sndFldBlock(r)}
+  ${fqFldBlock(r)}
   <label class="f">현장내용<textarea data-k="memo" rows="2">${esc(r.memo||'')}</textarea></label>${inp('note','비고(조치계획)')}
   ${r.res==='오탐'?'':r.cd||r.fixd||FLD.fxOpen===(r.id||'_new')?`<div class="fldFx"><b>🔧 누수수리</b>${inp('fixd','수선내용',{ph:'예: PE20mm 직관 교체'})}
   <div class="fldTm"><span>공사일자</span><input type="date" data-k="cd" value="${esc(r.cd||'')}"><button type="button" class="btn sm" data-today="cd">오늘</button></div><small class="mute">공사일자를 넣고 저장하면 수리 완료(복구결과 정탐) · 사진 ★ 파랑</small></div>`
@@ -23335,6 +23338,7 @@ function fldEdit(r0){const w=fldWin(),bd=w.querySelector('.fldBd'),isN=!r0.id;w.
   <div class="g2">${inp('mat','누수관종',{list:'fldDlMat'})}${inp('dia','누수관경(mm)',{list:'fldDlDia',im:'numeric'})}</div>
   <div class="g2">${inp('cause','누수원인',{list:'fldDlCause'})}${inp('part','누수부위',{list:'fldDlPart'})}</div>
   <div class="g2">${sel('gl','누수구분',FLD_L.gl)}${inp('fix','관정비여부')}</div>
+  ${fqFldBlock(r)}
   <label class="f">현장내용<textarea data-k="memo" rows="2" placeholder="예: PE25mm 새들 누수, 새들 교체">${esc(r.memo||'')}</textarea></label>`}
  <div class="fldLoc"><span>${loc()}</span><button type="button" class="btn ol sm" data-loc="1">📍 지금 위치로</button></div>
  <p class="hint fldMsg"></p>
@@ -23352,6 +23356,7 @@ function fldEdit(r0){const w=fldWin(),bd=w.querySelector('.fldBd'),isN=!r0.id;w.
   else if(b.dataset.adr){const no=String(r.no||'').trim().normalize('NFC'),P=no?ldgPhotos(no):null;let ll=P&&P.loc&&P.loc.lat!=null?L.latLng(P.loc.lat,P.loc.lng):r.lat&&r.lng?L.latLng(+r.lat,+r.lng):null;
    if(!ll){const g=await fldGps();if(g)ll=L.latLng(g.lat,g.lng)}if(!ll){msg('⚠ 위치 캡처·위치가 없어 주소를 못 찾습니다. 직접 넣어 주세요.');return}
    msg('📍 주소 찾는 중…'+(P&&P.loc?' (위치 캡처 빨간 점)':''));try{const a=await shutAddrOf(ll);if(a){r._addr=a;bd.querySelector('[data-x="addr"]').value=a;msg('📍 주소 넣음'+(P&&P.loc?' (위치 캡처 빨간 점 자리)':''))}else msg('주소를 찾지 못했습니다. 직접 넣어 주세요.')}catch(err){msg('⚠ '+((err&&err.message)||err))}}
+  else if(b.dataset.fq)fqFld(r,bd,msg);
   else if(b.dataset.lkcam)fldLkCam(r,msg);
   else if(b.dataset.lk)fldLkGo(r,b.dataset.lk,msg);
   else if(b.dataset.save)fldSave(r,false,msg);
@@ -23394,10 +23399,10 @@ async function fldSave(r,del,msg){if(FLD.busy)return;if(r.res==='누수징후'&&
  if(!del&&r.no){const no=String(r.no).trim().normalize('NFC');if(r._addr!=null)ldxPut(no,'addr',r._addr);if(r.src!=='탐사'&&r._agent!=null)ldxPut(no,'agent',r._agent)}
  if(!del&&!r.no&&!confirm((r.src==='탐사'?'탐사연번':'접수번호')+'이 비어 있습니다. 번호 없이 저장할까요? (대장과 맞출 수 없어 따로 한 줄로 나갑니다)'))return;
  if(!r.id)r.id='f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
- const rec={};['id','src','d','sd','no','res','mat','dia','cause','part','memo','co','blk','lat','lng','tA','tB','tC','tD','fix','gl','cd','edia','fixd','note','road','pave','gps'].forEach(k=>{if(r[k]!=null&&r[k]!=='')rec[k]=r[k]});
+ const rec={};['id','src','d','sd','no','res','mat','dia','cause','part','memo','co','blk','lat','lng','tA','tB','tC','tD','fix','gl','cd','edia','fixd','note','road','pave','gps','lq','lqv','lqm'].forEach(k=>{if(r[k]!=null&&r[k]!=='')rec[k]=r[k]});
  const it={rec,base:r.at||0};if(del)it.del=true;FLD.busy=true;msg('⏳ 서버로 보내는 중…');
- try{if(!fldSrvOk())throw new Error('nosrv');const j=await shReq('fldput',it);const n=j.rec||rec;FLD.recs=FLD.recs.filter(x=>x.id!==n.id);if(!del)FLD.recs.push(n);FLD.q=FLD.q.filter(x=>x.rec.id!==rec.id);fldQSave();
-  if(typeof phToast==='function')phToast(del?'🗑 현장 일지를 지웠습니다.':`💾 현장 일지 저장${n.warn?' · ⚠ '+n.warn:''}`)}
+ try{if(!fldSrvOk())throw new Error('nosrv');const j=await shReq('fldput',it);const n=j.rec||rec;let lqOld=0;if(!del&&rec.lq&&n.lq==null){['lq','lqv','lqm'].forEach(k=>{if(rec[k]!=null)n[k]=rec[k]});lqOld=1}/* 예전 서버(누수량 칸 모름): 이 기기에만 */FLD.recs=FLD.recs.filter(x=>x.id!==n.id);if(!del)FLD.recs.push(n);FLD.q=FLD.q.filter(x=>x.rec.id!==rec.id);fldQSave();
+  if(typeof phToast==='function')phToast(del?'🗑 현장 일지를 지웠습니다.':`💾 현장 일지 저장${n.warn?' · ⚠ '+n.warn:''}${lqOld?' · ⚠ 공유 서버가 예전 판이라 누수량은 이 기기에만 남습니다(서버 새 버전 배포 필요)':''}`,lqOld?{ms:9000}:undefined)}
  catch(e){FLD.q=FLD.q.filter(x=>x.rec.id!==rec.id);FLD.q.push(it);fldQSave();if(typeof phToast==='function')phToast('📴 서버에 못 보내 이 기기에 모아 두었습니다 — 연결되면 📋 현장 일지를 열 때 다시 보냅니다.',{ms:7000})}
  finally{FLD.busy=false}FLD.cur=null;fldList()}
 /* 📒 대장 묶음 (2026-11-19 B안): 민원 대장(xlsm) 매크로는 엑셀 옆 '사진' 폴더에서 셀 값 이름 그대로 그림을 넣음
@@ -24146,8 +24151,193 @@ function fldXl(){if(typeof XLSX==='undefined'){alert('엑셀 도구(XLSX)를 아
  const m=[['순번','접수날짜','접수번호','공사업체','접수','도착','착공','준공','대리인','현장주소','민원원인','누수관종','누수관경','누수원인','누수부위','관정비여부','현장내용','월','년']].concat(M.map((r,i)=>[i+1,r.d,nm(r.no),r.co||'',r.tA||'',r.tB||'',r.tC||'',r.tD||'','','',r.res||'',r.mat||'',nm(r.dia),r.cause||'',r.part||'',r.fix||'',r.memo||'',r.d?+r.d.slice(5,7):'',r.d?+r.d.slice(0,4):'']));
  const t=[['탐사연번','블록명','탐사일자','공사일자','복구결과','주소','도로폭','추정관경','포장종류','현장내용','구경','관종','누수원인','누수부위','수선내용','공사업체','비고(조치계획)','탐사자','공사업체']].concat(T.map(r=>[nm(r.no),r.blk||'',r.d||'',r.cd||'',r.res||'','',nm(r.road),nm(r.edia),r.pave||'',r.memo||'',nm(r.dia),r.mat||'',r.cause||'',r.part||'',r.fixd||'',r.co||'',r.note||'','',r.co||'']));
  const p=[['구분','날짜','번호','소블록','위도','경도','도착 위치','착공 위치','준공 위치']].concat(A.map(r=>[r.src,r.d,r.no||'',r.blk||'',nm(r.lat),nm(r.lng)].concat(['B','C','D'].map(k=>r.gps&&r.gps[k]?r.gps[k].join(', '):''))));
- try{const wb=XLSX.utils.book_new();[['민원(리스트 칸)',m,[6,11,9,12,7,7,7,7,8,10,9,9,9,10,12,10,36,5,6]],['누수탐사(총괄표 칸)',t,[9,9,11,11,9,10,7,9,9,30,7,8,10,12,24,12,20,8,12]],['위치',p,[8,11,9,9,11,11,22,22,22]]].concat((()=>{const a=sndFldAoa(T);return a.length>1?[['청음(음도)',a,a[0].map(()=>11)]]:[]})()).forEach(([n,a,w])=>{const ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)});
+ try{const wb=XLSX.utils.book_new();[['민원(리스트 칸)',m,[6,11,9,12,7,7,7,7,8,10,9,9,9,10,12,10,36,5,6]],['누수탐사(총괄표 칸)',t,[9,9,11,11,9,10,7,9,9,30,7,8,10,12,24,12,20,8,12]],['위치',p,[8,11,9,9,11,11,22,22,22]]].concat((()=>{const a=sndFldAoa(T);return a.length>1?[['청음(음도)',a,a[0].map(()=>11)]]:[]})()).concat((()=>{const Q=A.filter(r=>+r.lq>0);if(!Q.length)return [];const a=[['구분','날짜','번호','소블록','시간당 누수량(㎥/h)','분당(L/분)','하루 환산(㎥/일)','누수 기간(일)','총 누수량(㎥)','징후 발견일','공사일자','계산 방법']].concat(Q.map(r=>{const q=+r.lq,dd=fqFldDays(r);return [r.src,r.d||'',nm(r.no),r.blk||'',q,Math.round(q*1000/60),+(q*24).toFixed(1),dd||'',nm(r.lqv),r.sd||'',r.cd||'',r.lqm||'']}));return [['누수량(영상 어림)',a,[6,11,9,9,12,9,11,9,11,11,11,40]]]})()).forEach(([n,a,w])=>{const ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)});
   XLSX.writeFile(wb,`현장일지_대장칸_${(typeof SITE==='object'&&SITE.name)||'현장'}_${fldToday().replace(/-/g,'')}.xlsx`,{compression:true})}catch(e){alert('엑셀 만들기 실패: '+((e&&e.message)||e))}}
+
+/* ===== 💧 영상으로 유량 재기 (2026-12-22 B안: 누수량·소화전 방수량) =====
+   누수·소화전 퇴수 영상(또는 사진)을 앱 안에서 장면별로 넘기며 재서 시간당 유량을 어림합니다.
+   ① 🪣 통 채우기 Q = 부피 ÷ 찬 시간 (영상에서 ⏱ 시작·끝 시각 찍기, 가장 정확)
+   ② 💦 물줄기 거리(궤적법) v = X·√(g/2Y), Q = Cd·A·v (장면 고정 → 토출구 양 끝(또는 아는 길이)으로 축척 → 토출구 중심 → 낙하 지점, 돋보기)
+   ③ 🕳 구멍+수압(오리피스) Q = Cd·A·√(2gH), H = 압력 kgf/㎠ × 10 m
+   ④ 🚒 피토(소화전) Q(L/분) = 0.653·D²·√P (D 노즐 mm, P kgf/㎠)
+   결과는 어림값(정산·보고용 정확값은 유량계). 영상 파일은 서버에 올리지 않고 이 기기에서만 재생, 고른 장면(최대 4장)만 사진으로 붙임.
+   원본 영상은 🎬 동영상 연결(유튜브)로 붙이면 됨. 참고: 사용자 보낸 '소화전 퇴수 유량 측정기(MVP)' 궤적법·Cd 0.90·돋보기·퇴수 타이머 */
+const FQ={w:null,url:'',opt:null,m:'fill',v:{},src:null,pts:[],ptr:null,shots:[],t:{a:null,b:null},tm:null,t0:0,acc:0};
+const FQ_M={fill:['🪣','통 채우기'],jet:['💦','물줄기 거리'],ori:['🕳','구멍+수압'],pit:['🚒','피토 압력']};
+const FQ_G=9.81;
+function fqDef(){try{return JSON.parse(localStorage.getItem('geo-fq')||'{}')||{}}catch(_){return {}}}
+function fqDefSave(){const v=FQ.v,o={};['d','cd','sc','sl','oc','pd','sh'].forEach(k=>{if(v[k]!=null&&v[k]!=='')o[k]=v[k]});try{localStorage.setItem('geo-fq',JSON.stringify(o))}catch(_){}}
+const fqNum=x=>{const n=parseFloat(String(x??'').replace(/,/g,''));return isFinite(n)?n:NaN};
+const fqR=(x,d)=>isFinite(x)?(+x.toFixed(d==null?2:d)).toLocaleString('ko-KR',{maximumFractionDigits:d==null?2:d}):'--';
+/* 계산 (순수 함수: 시험용) → {q ㎥/h, v 유속 m/s, t 설명} */
+function fqCalc(m,v){const n=k=>fqNum(v[k]);let q=NaN,vv=NaN,t='';
+ if(m==='fill'){const V=n('V'),s=n('s');if(V>0&&s>0){q=V/1000/s*3600;t=`통 채우기 ${V}L ÷ ${s}초`}}
+ else if(m==='jet'){const d=n('d'),cd=n('cd')>0?n('cd'):0.9,x=n('x'),y=n('y');if(d>0&&x>0&&y>0){const A=Math.PI*(d/1000)**2/4;vv=x*Math.sqrt(FQ_G/(2*y));q=cd*A*vv*3600;t=`물줄기 Φ${d}mm·X ${x.toFixed(2)}m·Y ${y.toFixed(2)}m·Cd ${cd}`}}
+ else if(m==='ori'){const p=n('p'),cd=n('oc')>0?n('oc'):0.6;let A=NaN,s='';if(v.sh==='r'){const l=n('ol'),w=n('ow');if(l>0&&w>0){A=l*w/1e6;s=`균열 ${l}×${w}mm`}}else{const d=n('od');if(d>0){A=Math.PI*(d/1000)**2/4;s=`구멍 Φ${d}mm`}}
+  if(A>0&&p>0){vv=Math.sqrt(2*FQ_G*p*10);q=cd*A*vv*3600;t=`${s}·수압 ${p}kgf/㎠·Cd ${cd}`}}
+ else if(m==='pit'){const D=n('pd'),P=n('pp');if(D>0&&P>0){q=0.653*D*D*Math.sqrt(P)*60/1000;vv=NaN;t=`피토 노즐 Φ${D}mm·${P}kgf/㎠`}}
+ return {q,v:vv,t}}
+/* 총량: 누수 = ㎥/h × 24 × 일수, 소화전 = ㎥/h ÷ 60 × 분 */
+function fqTot(q,o,v){if(!(q>0))return NaN;if(o.kind==='fire'){const mn=fqNum(v.min);return mn>0?q/60*mn:NaN}const dd=fqNum(v.days);return dd>0?q*24*dd:NaN}
+function fqCss(){if($('fqCss'))return;const s=document.createElement('style');s.id='fqCss';s.textContent=`
+#fqW{position:fixed;inset:0;z-index:2147482100;background:rgba(15,23,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:max(8px,env(safe-area-inset-top)) 6px 6px;font-family:'Noto Sans KR',system-ui,sans-serif}
+#fqW[hidden]{display:none}
+#fqW .fqBox{background:#fff;color:#0f172a;border-radius:12px;width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.35);overflow:hidden}
+#fqW .fqHd{display:flex;align-items:center;gap:6px;padding:9px 12px;background:linear-gradient(90deg,#4338ca,#2563eb);color:#fff}
+#fqW .fqHd b{flex:1;font-size:15px}#fqW .fqHd button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:6px;padding:4px 10px;font-size:15px;cursor:pointer}
+#fqW .fqBd{overflow:auto;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+#fqW .fqSec{border:1px solid #e2e8f0;border-radius:9px;padding:8px}
+#fqW .fqSec>h4{margin:0 0 6px;font-size:13px;color:#3730a3}
+#fqW .fqRow{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+#fqW button.fb{border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;border-radius:7px;padding:6px 9px;font-size:13px;font-weight:600;cursor:pointer;min-height:34px}
+#fqW button.fb.pri{background:#4f46e5;border-color:#4f46e5;color:#fff}#fqW button.fb.on{background:#4f46e5;color:#fff;border-color:#4f46e5}
+#fqW button.fb:disabled{opacity:.45;cursor:default}
+#fqW .fqV video{display:block;max-width:100%;max-height:42vh;margin:0 auto;background:#000;border-radius:6px}
+#fqW .fqSl{width:100%;margin:6px 0 2px}
+#fqW .fqTm{font:700 13px ui-monospace,monospace;color:#334155;margin-left:auto}
+#fqW .fqTt{font-size:12.5px;color:#0f766e;font-weight:700}
+#fqW .fqM canvas{display:block;width:100%;max-height:60vh;object-fit:contain;touch-action:none;cursor:crosshair;background:#000;border-radius:6px}
+#fqW .fqStep{background:#fef3c7;color:#92400e;border-radius:7px;padding:6px 8px;font-size:13px;font-weight:700;margin-bottom:6px}
+#fqW .fqStep.ok{background:#dcfce7;color:#166534}
+#fqW .fqTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#fqW .fqTabs button{padding:6px 2px;font-size:12.5px}
+#fqW .fqIn{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:6px}
+#fqW .fqIn label{display:flex;flex-direction:column;font-size:11.5px;color:#64748b;gap:2px}
+#fqW .fqIn input,#fqW .fqIn select{font-size:15px;font-weight:700;padding:6px 7px;border:1.5px solid #cbd5e1;border-radius:7px;color:#0f172a;background:#fff;min-width:0}
+#fqW .fqRes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#fqW .fqK{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;text-align:center}
+#fqW .fqK small{display:block;color:#64748b;font-size:11px}#fqW .fqK b{font-size:20px;color:#1e3a8a}#fqW .fqK i{font-style:normal;font-size:11px;color:#64748b;margin-left:2px}
+#fqW .fqK.big{background:#eef2ff;border-color:#a5b4fc}#fqW .fqK.tot{background:#ecfdf5;border-color:#6ee7b7}#fqW .fqK.tot b{color:#047857}
+#fqW .fqSub{font-size:11.5px;color:#64748b;margin-top:4px}
+#fqW .fqShots{display:flex;gap:4px;flex-wrap:wrap}#fqW .fqShots img{height:54px;border-radius:5px;border:1px solid #cbd5e1}
+#fqW .fqFt{display:flex;gap:6px;justify-content:flex-end;position:sticky;bottom:-12px;background:#fff;padding:6px 0 0}
+#fqW .hint{font-size:11.5px;color:#64748b;margin:0}
+html.dark #fqW .fqBox,html.dark #fqW .fqFt{background:#111827;color:#e5e7eb}html.dark #fqW .fqSec{border-color:#374151}html.dark #fqW .fqK{background:#1f2937;border-color:#374151}html.dark #fqW .fqK b{color:#93c5fd}
+html.dark #fqW .fqIn input,html.dark #fqW .fqIn select{background:#0f172a;color:#e5e7eb;border-color:#475569}html.dark #fqW button.fb{background:#1e1b4b;color:#c7d2fe;border-color:#3730a3}
+@media(max-width:560px){#fqW .fqRes{grid-template-columns:1fr 1fr}#fqW .fqK b{font-size:17px}#fqW .fqTabs button{font-size:11.5px}}`;document.head.appendChild(s)}
+/* 열기: o={title, kind:'leak'|'fire', m(처음 방법), days(누수 기간 일), min(퇴수 분), onSave(res)} */
+function fqOpen(o){fqCss();FQ.opt=o||{};const d=fqDef();FQ.v=Object.assign({d:'65',cd:'0.90',sc:'dia',sl:'1',oc:'0.6',sh:'c',pd:'65'},d,o.v||{});
+ if(o.days!=null)FQ.v.days=String(o.days);if(o.min!=null)FQ.v.min=String(o.min);if(FQ.v.min==null&&o.kind==='fire')FQ.v.min='10';
+ FQ.m=o.m||(o.kind==='fire'?'jet':'fill');FQ.pts=[];FQ.src=null;FQ.shots=[];FQ.t={a:null,b:null};FQ.acc=0;FQ.t0=0;clearInterval(FQ.tm);FQ.tm=null;
+ let w=$('fqW');if(!w){w=document.createElement('div');w.id='fqW';w.setAttribute('role','dialog');w.setAttribute('aria-label','영상으로 유량 재기');document.body.appendChild(w);
+  w.addEventListener('click',fqClick);w.addEventListener('input',fqInput);w.addEventListener('change',fqInput);w.addEventListener('keydown',e=>e.stopPropagation())}
+ FQ.w=w;w.hidden=false;const fire=o.kind==='fire';
+ w.innerHTML=`<div class="fqBox"><div class="fqHd"><b>${fire?'🚒':'💧'} ${esc(o.title||'영상으로 유량 재기')}</b><button type="button" data-a="x" title="닫기">✕</button></div><div class="fqBd">
+ <div class="fqSec"><h4>① 영상·사진 불러오기</h4><div class="fqRow"><button type="button" class="fb pri" data-a="rec">📹 지금 찍기</button><button type="button" class="fb" data-a="pick">🖼 영상·사진 고르기</button><small class="mute">영상은 이 기기에서만 재생하고 서버에 올리지 않습니다.</small></div>
+  <div class="fqV" hidden><video playsinline muted preload="auto"></video><input type="range" class="fqSl" min="0" max="1000" value="0" aria-label="영상 위치">
+   <div class="fqRow"><button type="button" class="fb" data-a="s-1">⏪ 1초</button><button type="button" class="fb" data-a="s-f">◀ 한 장</button><button type="button" class="fb" data-a="pp">▶ 재생</button><button type="button" class="fb" data-a="s+f">한 장 ▶</button><button type="button" class="fb" data-a="s+1">1초 ⏩</button><span class="fqTm">0.00s</span></div>
+   <div class="fqRow" style="margin-top:5px"><button type="button" class="fb" data-a="ta">⏱ 시작 시각</button><button type="button" class="fb" data-a="tb">⏱ 끝 시각</button><span class="fqTt"></span><button type="button" class="fb pri" data-a="frz" style="margin-left:auto">📸 이 장면 고정해 물줄기 재기</button></div>
+   <p class="hint">🪣 통 채우기: 물이 통에 들기 시작한 장면에서 ⏱ 시작, 찬 장면에서 ⏱ 끝 · 💦 물줄기: 물줄기가 잘 보이는 장면에서 📸 고정</p></div>
+  <div class="fqM" hidden><div class="fqStep"></div><canvas></canvas><div class="fqRow" style="margin-top:5px"><button type="button" class="fb" data-a="undo">↩ 한 단계 취소</button><button type="button" class="fb" data-a="rst">🔄 다시 찍기</button><button type="button" class="fb" data-a="shot">🖼 이 장면 저장</button><span class="fqShots"></span></div>
+   <p class="hint">폰은 누른 채 끌면 돋보기로 맞추고 손을 떼면 찍힙니다. 폰을 물줄기 바로 옆에서 수평으로 찍은 영상이어야 맞습니다.</p></div></div>
+ <div class="fqSec"><h4>② 계산 방법</h4><div class="fqTabs">${Object.entries(FQ_M).map(([k,[ic,n]])=>`<button type="button" class="fb" data-m="${k}">${ic} ${n}</button>`).join('')}</div><div class="fqIn"></div></div>
+ <div class="fqSec"><h4>③ 결과 <small class="mute">(어림값 · 정산·보고용 정확값은 유량계)</small></h4><div class="fqRes"></div><div class="fqSub"></div>
+  <div class="fqIn fqDur" style="margin-top:8px">${fire?`<label>퇴수 시간 (분)<input data-v="min" inputmode="decimal" value="${esc(FQ.v.min||'')}"></label><div class="fqRow" style="align-self:end"><button type="button" class="fb" data-a="tmr">▶ 퇴수 타이머</button><span class="fqTt fqClk"></span></div>`
+   :`<label>누수 기간 (일)<input data-v="days" inputmode="decimal" value="${esc(FQ.v.days||'')}" placeholder="징후 발견일~수리일"></label><small class="mute" style="align-self:end">${esc(o.daysNote||'모르면 비워 두면 총 누수량은 빈칸')}</small>`}</div></div>
+ <div class="fqFt"><button type="button" class="fb" data-a="x">닫기</button><button type="button" class="fb pri" data-a="ok">💾 ${fire?'방수량':'누수량'} 넣기</button></div></div></div>`;
+ const vd=w.querySelector('video');vd.addEventListener('loadedmetadata',fqTimeUi);vd.addEventListener('timeupdate',fqTimeUi);vd.addEventListener('seeked',fqTimeUi);vd.addEventListener('play',fqTimeUi);vd.addEventListener('pause',fqTimeUi);
+ w.querySelector('.fqSl').addEventListener('input',e=>{const v=vd;if(isFinite(v.duration)&&v.duration)v.currentTime=v.duration*(+e.target.value/1000)});
+ fqCanvasInit(w.querySelector('.fqM canvas'));fqForm();fqRes()}
+function fqClose(){const w=FQ.w;if(!w)return;clearInterval(FQ.tm);FQ.tm=null;const v=w.querySelector('video');if(v){try{v.pause()}catch(_){}v.removeAttribute('src');try{v.load()}catch(_){}}if(FQ.url){URL.revokeObjectURL(FQ.url);FQ.url=''}w.hidden=true;w.innerHTML='';FQ.src=null}
+function fqForm(){const w=FQ.w,v=FQ.v,m=FQ.m;w.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+ const f=(k,n,o={})=>`<label>${n}<input data-v="${k}" inputmode="decimal" value="${esc(v[k]??'')}"${o.ph?` placeholder="${esc(o.ph)}"`:''}></label>`;
+ const sel=(k,n,a)=>`<label>${n}<select data-v="${k}">${a.map(([x,t])=>`<option value="${x}"${String(v[k])===x?' selected':''}>${t}</option>`).join('')}</select></label>`;
+ const H={fill:f('V','통 부피 (L)',{ph:'예: 20'})+f('s','찬 시간 (초)',{ph:'⏱ 시작·끝으로 자동'}),
+  jet:f('d','토출구 안지름 (mm)',{ph:'65 · 100'})+f('cd','보정계수 Cd',{ph:'0.90 (0.70~1.00)'})+sel('sc','축척 기준',[['dia','토출구 양 끝 (= 안지름)'],['len','아는 길이 (줄자 등)']])+(v.sc==='len'?f('sl','아는 길이 (m)',{ph:'예: 1'}):'')+f('x','수평 거리 X (m)',{ph:'장면에서 자동'})+f('y','낙하 높이 Y (m)',{ph:'장면에서 자동'}),
+  ori:sel('sh','새는 모양',[['c','둥근 구멍'],['r','갈라짐 (길이×폭)']])+(v.sh==='r'?f('ol','갈라진 길이 (mm)')+f('ow','갈라진 폭 (mm)'):f('od','구멍 지름 (mm)'))+f('p','수압 (kgf/㎠)',{ph:'수압계·관망해석 값'})+f('oc','유출계수 Cd',{ph:'0.6'}),
+  pit:f('pd','노즐 안지름 (mm)',{ph:'65'})+f('pp','피토 압력 (kgf/㎠)',{ph:'피토 게이지 눈금'})};
+ const io=w.querySelector('.fqSec .fqIn');io.innerHTML=H[m]+(m==='jet'?`<div class="fqRow" style="grid-column:1/-1">${['65','100'].map(x=>`<button type="button" class="fb${String(v.d)===x?' on':''}" data-dset="${x}">Φ${x}</button>`).join('')}<small class="mute">물이 토출구를 꽉 채워 수평으로 나올 때 맞습니다.</small></div>`:'')
+ +(m==='ori'?'<small class="mute" style="grid-column:1/-1">땅속·포장 밑 누수는 구멍 크기를 몰라 오차가 큽니다. 수리 때 본 구멍·갈라짐 크기를 넣으세요.</small>':'')+(m==='fill'?'<small class="mute" style="grid-column:1/-1">물이 통에 다 들어갈 때만 맞습니다(가장 정확).</small>':'')}
+function fqRes(){const w=FQ.w;if(!w||w.hidden)return;const o=FQ.opt,r=fqCalc(FQ.m,FQ.v),tot=fqTot(r.q,o,FQ.v),fire=o.kind==='fire';FQ.r=Object.assign(r,{tot});
+ w.querySelector('.fqRes').innerHTML=`<div class="fqK big"><small>시간당</small><b>${fqR(r.q)}</b><i>㎥/h</i></div><div class="fqK"><small>분당</small><b>${fqR(r.q*1000/60,0)}</b><i>L/분</i></div><div class="fqK"><small>하루 환산</small><b>${fqR(r.q*24,1)}</b><i>㎥/일</i></div>
+  <div class="fqK tot" style="grid-column:1/-1"><small>${fire?'총 퇴수량 (퇴수 시간 동안)':'총 누수량 (누수 기간 동안)'}</small><b>${fqR(tot,1)}</b><i>㎥</i></div>`;
+ const P=FQ.pts,mm=fqMmPx();w.querySelector('.fqSub').textContent=[r.t,isFinite(r.v)?'유속 '+r.v.toFixed(2)+'m/s':'',FQ.m==='jet'&&mm?'축척 '+mm.toFixed(2)+'mm/px':'',P.length&&FQ.m==='jet'&&P.length<4?'장면 재기 '+P.length+'/4':''].filter(Boolean).join(' · ')||'값을 넣으면 바로 계산합니다.';
+ w.querySelector('[data-a="ok"]').disabled=!(r.q>0)}
+function fqTimeUi(){const w=FQ.w;if(!w)return;const v=w.querySelector('video');if(!v)return;const t=v.currentTime||0,d=isFinite(v.duration)?v.duration:0;w.querySelector('.fqTm').textContent=t.toFixed(2)+'s'+(d?' / '+d.toFixed(1)+'s':'');
+ const sl=w.querySelector('.fqSl');if(d&&document.activeElement!==sl)sl.value=Math.round(t/d*1000);w.querySelector('[data-a="pp"]').textContent=v.paused?'▶ 재생':'⏸ 멈춤';
+ const T=FQ.t;w.querySelector('.fqV .fqTt').textContent=(T.a!=null?'시작 '+T.a.toFixed(2)+'s':'')+(T.b!=null?' · 끝 '+T.b.toFixed(2)+'s':'')+(T.a!=null&&T.b!=null?' → '+(T.b-T.a).toFixed(2)+'초':'')}
+function fqLoad(file){if(!file)return;const w=FQ.w;if(FQ.url){URL.revokeObjectURL(FQ.url);FQ.url=''}FQ.url=URL.createObjectURL(file);FQ.name=file.name||'';
+ if(/^image\//.test(file.type)||/\.(jpe?g|png|webp|heic)$/i.test(file.name||'')){const im=new Image();im.onload=()=>{w.querySelector('.fqV').hidden=true;fqFreeze(im,im.naturalWidth,im.naturalHeight)};im.onerror=()=>alert('사진을 읽지 못했습니다.');im.src=FQ.url;return}
+ const v=w.querySelector('video');v.src=FQ.url;w.querySelector('.fqV').hidden=false;w.querySelector('.fqM').hidden=true;FQ.t={a:null,b:null};
+ v.onerror=()=>alert('이 영상을 재생하지 못했습니다(기기가 지원하지 않는 형식일 수 있음). 폰 카메라로 찍은 mp4를 쓰세요.');
+ v.addEventListener('loadeddata',()=>{try{const d=isFinite(v.duration)?v.duration:1;v.currentTime=Math.min(0.05,d)}catch(_){}},{once:true})}
+function fqFreeze(srcEl,W,H){if(!W||!H){alert('장면을 읽지 못했습니다. 영상을 조금 재생한 뒤 다시 눌러 주세요.');return}const k=Math.min(1,1600/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);
+ c.getContext('2d').drawImage(srcEl,0,0,c.width,c.height);FQ.src=c;FQ.pts=[];const cv=FQ.w.querySelector('.fqM canvas');cv.width=c.width;cv.height=c.height;FQ.w.querySelector('.fqM').hidden=false;
+ if(FQ.m!=='jet'){FQ.m='jet';fqForm()}fqDraw();fqStep();fqRes();setTimeout(()=>{try{FQ.w.querySelector('.fqM').scrollIntoView({block:'start',behavior:'smooth'})}catch(_){}},50)}
+/* 축척 mm/px */
+function fqMmPx(){const P=FQ.pts;if(P.length<2)return 0;const px=Math.hypot(P[1].x-P[0].x,P[1].y-P[0].y);if(px<3)return 0;const v=FQ.v,L=v.sc==='len'?fqNum(v.sl)*1000:fqNum(v.d);return L>0?L/px:0}
+function fqStep(){const w=FQ.w,P=FQ.pts,el=w.querySelector('.fqStep'),len=FQ.v.sc==='len';
+ const T=[len?'1/4 · 아는 길이(줄자 등) 한쪽 끝을 누르세요':'1/4 · 토출구(노즐) 입구 한쪽 끝을 누르세요',len?'2/4 · 아는 길이의 다른 끝을 누르세요':'2/4 · 토출구 입구 반대쪽 끝을 누르세요 (두 점 사이 = 안지름 '+(FQ.v.d||'?')+'mm)','3/4 · 물이 나오는 토출구 중심을 누르세요','4/4 · 물줄기 중심이 바닥(기준면)에 닿는 낙하 지점을 누르세요','✅ 재기 끝 — 수평 거리 X·낙하 높이 Y를 넣었습니다'];
+ el.textContent=T[Math.min(P.length,4)];el.classList.toggle('ok',P.length>=4)}
+function fqApply(){const P=FQ.pts,mm=fqMmPx();if(P.length>=4&&mm){const X=Math.abs(P[3].x-P[2].x)*mm/1000,Y=(P[3].y-P[2].y)*mm/1000;FQ.v.x=X.toFixed(3);FQ.v.y=Y.toFixed(3);
+  const io=FQ.w.querySelectorAll('[data-v="x"],[data-v="y"]');io.forEach(i=>i.value=FQ.v[i.dataset.v])}}
+function fqPlace(x,y){const P=FQ.pts;if(P.length>=4)return;
+ if(P.length===1&&Math.hypot(x-P[0].x,y-P[0].y)<4){phToast&&phToast('두 점이 너무 가깝습니다. 반대쪽 끝을 누르세요.');return}
+ if(P.length===3){if(y<=P[2].y+3){phToast&&phToast('낙하 지점은 토출구 중심보다 아래여야 합니다.');return}if(Math.abs(x-P[2].x)<4){phToast&&phToast('수평 거리가 너무 짧습니다. 물줄기가 날아간 곳을 누르세요.');return}}
+ P.push({x,y});fqApply();fqStep();fqDraw();fqRes()}
+function fqCanvasInit(cv){const pos=e=>{const r=cv.getBoundingClientRect();if(!r.width)return {x:0,y:0};
+  /* object-fit:contain 여백 빼고 원본 픽셀로 */const s=Math.min(r.width/cv.width,r.height/cv.height),ox=(r.width-cv.width*s)/2,oy=(r.height-cv.height*s)/2;
+  return {x:Math.max(0,Math.min(cv.width,(e.clientX-r.left-ox)/s)),y:Math.max(0,Math.min(cv.height,(e.clientY-r.top-oy)/s))}};
+ cv.addEventListener('pointerdown',e=>{if(!FQ.src||FQ.pts.length>=4)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}FQ.ptr=Object.assign(pos(e),{on:1,touch:e.pointerType!=='mouse'});fqDraw();e.preventDefault()});
+ cv.addEventListener('pointermove',e=>{if(!FQ.src||FQ.pts.length>=4)return;if(e.pointerType==='mouse'||FQ.ptr&&FQ.ptr.on){FQ.ptr=Object.assign(pos(e),{on:1,touch:e.pointerType!=='mouse'});fqDraw()}});
+ cv.addEventListener('pointerup',e=>{if(!FQ.src||!FQ.ptr)return;const p=pos(e);FQ.ptr=null;fqPlace(p.x,p.y)});
+ cv.addEventListener('pointerleave',()=>{if(FQ.ptr&&!FQ.ptr.touch){FQ.ptr=null;fqDraw()}});cv.addEventListener('pointercancel',()=>{FQ.ptr=null;fqDraw()})}
+function fqDraw(noLoupe){const cv=FQ.w&&FQ.w.querySelector('.fqM canvas');if(!cv||!FQ.src)return;const c=cv.getContext('2d'),W=cv.width,H=cv.height,P=FQ.pts,u=Math.max(W,H)/900;
+ c.clearRect(0,0,W,H);c.drawImage(FQ.src,0,0);
+ const dot=(p,col,lb)=>{c.beginPath();c.arc(p.x,p.y,6*u,0,7);c.fillStyle=col;c.fill();c.lineWidth=2.2*u;c.strokeStyle='#fff';c.stroke();if(lb){c.font=`800 ${15*u}px "Noto Sans KR",sans-serif`;const tw=c.measureText(lb).width;c.fillStyle='rgba(15,23,42,.82)';c.fillRect(p.x+9*u,p.y-12*u,tw+10*u,22*u);c.fillStyle='#fff';c.fillText(lb,p.x+14*u,p.y+4*u)}};
+ const line=(a,b,col,dash)=>{c.save();c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.lineWidth=3*u;c.strokeStyle=col;if(dash)c.setLineDash([8*u,6*u]);c.stroke();c.restore()};
+ if(P[1])line(P[0],P[1],'#f59e0b');if(P[0])dot(P[0],'#f59e0b',FQ.v.sc==='len'?'길이 끝':'토출구 끝');if(P[1])dot(P[1],'#f59e0b',(FQ.v.sc==='len'?(FQ.v.sl||'?')+'m':'Φ'+(FQ.v.d||'?')+'mm'));
+ if(P[3]){const C={x:P[3].x,y:P[2].y};line(P[2],C,'#22d3ee',1);line(C,P[3],'#a3e635',1);
+  /* 실제 포물선 y = Y·(x/X)² */c.save();c.beginPath();for(let i=0;i<=30;i++){const f=i/30;c.lineTo(P[2].x+(P[3].x-P[2].x)*f,P[2].y+(P[3].y-P[2].y)*f*f)}c.lineWidth=2*u;c.strokeStyle='rgba(96,165,250,.95)';c.stroke();c.restore();
+  const X=fqNum(FQ.v.x),Y=fqNum(FQ.v.y);c.font=`800 ${15*u}px "Noto Sans KR",sans-serif`;c.fillStyle='#22d3ee';c.fillText('X '+(X>0?X.toFixed(2):'?')+'m',(P[2].x+C.x)/2-20*u,P[2].y-8*u);c.fillStyle='#a3e635';c.fillText('Y '+(Y>0?Y.toFixed(2):'?')+'m',C.x+8*u,(C.y+P[3].y)/2)}
+ if(P[2])dot(P[2],'#ef4444','토출구 중심');if(P[3])dot(P[3],'#10b981','낙하 지점');
+ const p=FQ.ptr;if(!noLoupe&&p&&p.on&&P.length<4){const R=Math.min(W,H)*.17,lx=p.x>W/2?R+10*u:W-R-10*u,ly=R+10*u,z=3;
+  c.save();c.beginPath();c.arc(lx,ly,R,0,7);c.clip();c.drawImage(FQ.src,p.x-R/z,p.y-R/z,2*R/z,2*R/z,lx-R,ly-R,2*R,2*R);c.strokeStyle='#ef4444';c.lineWidth=1.5*u;c.beginPath();c.moveTo(lx-R,ly);c.lineTo(lx+R,ly);c.moveTo(lx,ly-R);c.lineTo(lx,ly+R);c.stroke();c.restore();
+  c.beginPath();c.arc(lx,ly,R,0,7);c.lineWidth=3*u;c.strokeStyle='#fff';c.stroke();c.beginPath();c.arc(p.x,p.y,10*u,0,7);c.strokeStyle='#ef4444';c.lineWidth=2*u;c.stroke()}}
+function fqShotsUi(){const s=FQ.w.querySelector('.fqShots');s.innerHTML=FQ.shots.map(x=>`<img src="${x.u}" alt="저장한 장면">`).join('')+(FQ.shots.length?`<small class="mute">${FQ.shots.length}/4장 · 넣을 때 사진으로 붙음</small>`:'')}
+async function fqClick(e){const b=e.target.closest('button');if(!b)return;const w=FQ.w,v=w.querySelector('video'),a=b.dataset.a;
+ if(b.dataset.m){FQ.m=b.dataset.m;fqForm();fqRes();return}
+ if(b.dataset.dset){FQ.v.d=b.dataset.dset;fqDefSave();fqForm();fqApply();fqStep();fqDraw();fqRes();return}
+ if(a==='x'){if(FQ.shots.length&&!confirm('저장한 장면 사진이 아직 안 넣어졌습니다. 닫을까요?'))return;fqClose();return}
+ if(a==='rec'||a==='pick'){let inp=$('fqIn');if(!inp){inp=document.createElement('input');inp.type='file';inp.id='fqIn';inp.hidden=true;document.body.appendChild(inp)}
+  inp.accept=a==='rec'?'video/*':'video/*,image/*';if(a==='rec')inp.setAttribute('capture','environment');else inp.removeAttribute('capture');inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.value='';fqLoad(f)};inp.click();return}
+ if(!v)return;const fr=1/30;
+ if(a==='pp'){if(v.paused)v.play().catch(()=>{});else v.pause()}
+ else if(/^s[+-]/.test(a||'')){v.pause();const d={'s-1':-1,'s-f':-fr,'s+f':fr,'s+1':1}[a];{const D=isFinite(v.duration)?v.duration:1e9;v.currentTime=Math.max(0,Math.min(D,(v.currentTime||0)+d))}}
+ else if(a==='ta'||a==='tb'){FQ.t[a==='ta'?'a':'b']=v.currentTime||0;const T=FQ.t;if(T.a!=null&&T.b!=null){if(T.b<=T.a){alert('끝 시각이 시작보다 뒤여야 합니다.');FQ.t.b=null}else{FQ.v.s=(T.b-T.a).toFixed(2);if(FQ.m!=='fill'){FQ.m='fill'}fqForm();fqRes()}}fqTimeUi()}
+ else if(a==='frz'){v.pause();fqFreeze(v,v.videoWidth,v.videoHeight)}
+ else if(a==='undo'){FQ.pts.pop();if(FQ.pts.length<4){delete FQ.v.x;delete FQ.v.y;fqForm()}fqStep();fqDraw();fqRes()}
+ else if(a==='rst'){FQ.pts=[];delete FQ.v.x;delete FQ.v.y;fqForm();fqStep();fqDraw();fqRes()}
+ else if(a==='shot'){if(FQ.shots.length>=4){alert('장면 사진은 4장까지 저장합니다.');return}const cv=w.querySelector('.fqM canvas');fqDraw(true);
+  cv.toBlob(bl=>{if(!bl)return;FQ.shots.push({b:bl,u:URL.createObjectURL(bl)});fqShotsUi();fqDraw()},'image/jpeg',0.85)}
+ else if(a==='tmr'){if(FQ.tm){clearInterval(FQ.tm);FQ.tm=null;FQ.acc+=Date.now()-FQ.t0;b.textContent='▶ 이어서';}else{FQ.t0=Date.now();b.textContent='⏸ 멈춤';FQ.tm=setInterval(()=>{const ms=FQ.acc+Date.now()-FQ.t0,mn=ms/60000,ck=w.querySelector('.fqClk');if(ck)ck.textContent=new Date(ms).toISOString().slice(11,19);FQ.v.min=mn.toFixed(1);const i=w.querySelector('[data-v="min"]');if(i)i.value=FQ.v.min;fqRes()},1000)}}
+ else if(a==='ok'){const r=FQ.r||fqCalc(FQ.m,FQ.v);if(!(r.q>0))return;fqDefSave();const o=FQ.opt,files=FQ.shots.map((x,i)=>new File([x.b],`장면${i+1}.jpg`,{type:'image/jpeg',lastModified:Date.now()}));
+  const res={q:+r.q.toFixed(3),lpm:Math.round(r.q*1000/60),m:FQ.m,t:FQ_M[FQ.m][1]+': '+r.t,tot:isFinite(r.tot)?+r.tot.toFixed(1):'',days:fqNum(FQ.v.days),min:fqNum(FQ.v.min),files};
+  FQ.shots.forEach(x=>URL.revokeObjectURL(x.u));FQ.shots=[];fqClose();try{await (o.onSave&&o.onSave(res))}catch(err){alert('넣기 실패: '+((err&&err.message)||err))}}}
+function fqInput(e){const k=e.target.dataset&&e.target.dataset.v;if(!k)return;FQ.v[k]=String(e.target.value).trim();
+ if(e.type==='change'&&(k==='sc'||k==='sh')){fqForm();fqStep()}if(k==='d'||k==='sl'||k==='sc'){fqApply();fqDraw();fqStep()}if(e.type==='change'&&['d','cd','sc','sl','oc','pd','sh'].includes(k))fqDefSave();
+ if(k==='min'&&FQ.tm){clearInterval(FQ.tm);FQ.tm=null;FQ.acc=0;const t=FQ.w.querySelector('[data-a="tmr"]');if(t)t.textContent='▶ 퇴수 타이머'}fqRes()}
+/* 현장 일지(누수) 칸 */
+function fqFldDays(r){const a=r.sd||r.d,b=r.cd||fldToday();if(!a)return null;const d=(Date.parse(b)-Date.parse(a))/864e5;return isFinite(d)&&d>=0?Math.max(1,Math.round(d)):null}
+function fqFldBlock(r){const v=k=>esc(r[k]??'');return `<div class="fldPh fqFld"><b>💧 누수량</b> <small class="mute">(영상으로 어림 · 정확값은 유량계)</small>
+ <div class="g2"><label class="f">시간당 누수량(㎥/h)<input data-k="lq" inputmode="decimal" value="${v('lq')}"></label><label class="f">총 누수량(㎥)<input data-k="lqv" inputmode="decimal" value="${v('lqv')}" placeholder="시간당 × 24 × 누수 기간"></label></div>
+ <label class="f">계산 방법<input data-k="lqm" value="${v('lqm')}" placeholder="🎬 재기를 누르면 자동으로 들어감"></label>
+ <button type="button" class="btn ol sm" data-fq="1" style="width:100%">🎬 영상으로 누수량 재기 (통 채우기·물줄기·구멍+수압)</button></div>`}
+async function fqFld(r,bd,msg){const days=fqFldDays(r),T=r.src==='탐사';
+ fqOpen({title:(T?'누수탐사 ':'민원 ')+(r.no?r.no+' ':'')+'누수량 재기',kind:'leak',m:'fill',days,daysNote:days?`${r.sd||r.d} ~ ${r.cd||'오늘'} (${days}일)`:'징후 발견일·탐사일자가 없어 기간을 직접 넣으세요',
+  onSave:async res=>{r.lq=String(res.q);r.lqv=res.tot===''?'':String(res.tot);r.lqm=res.t.slice(0,80);
+   ['lq','lqv','lqm'].forEach(k=>{const i=bd.querySelector(`[data-k="${k}"]`);if(i)i.value=r[k]});
+   let n=0;if(res.files.length){const no=String(r.no||'').trim();if(!no){msg('⚠ 번호가 없어 장면 사진은 붙이지 않았습니다(번호를 넣고 다시 재면 붙음).')}
+    else{const fs=res.files.map((f,i)=>new File([f],`${no}-9-${i+1}.jpg`,{type:'image/jpeg',lastModified:f.lastModified}));const n0=PH.list.length;
+     try{await phAdd(fs,r.lat&&r.lng?{lat:+r.lat,lng:+r.lng}:null,{all:true,kd:T?(r.res==='누수징후'?'sg':'ts'):'mw'});n=PH.list.length-n0}catch(e){console.warn('장면 사진',e)}}}
+   msg(`💧 누수량 ${res.q}㎥/h${res.tot!==''?' · 총 '+res.tot+'㎥':''} 넣음${n?' · 장면 사진 '+n+'장('+String(r.no).trim()+'-9-n)':''} — 💾 저장을 눌러야 서버로 갑니다.`)}})}
+/* 시설물 유지관리 기록(소화전 방수량) */
+const fqFacOk=i=>{try{return /소화|급수전|이토|배수|퇴수|방수/.test(facKindInfo(FAC.pt[i].k).name||'')}catch(_){return false}};
+window.mtFq=i=>{const box=document.querySelector('.mtf');if(!box)return;const nm=(typeof facName==='function'?facName(i):'')||'시설물';
+ fqOpen({title:nm+' 방수량 재기',kind:'fire',m:'jet',onSave:async res=>{const set=(k,x)=>{const el=box.isConnected?box.querySelector(`[data-m="${k}"]`):document.querySelector(`.mtf [data-m="${k}"]`);if(el)el.value=x};
+  set('q',String(res.q));set('qm',res.t.slice(0,80));set('qv',res.tot===''?'':String(res.tot));const ta=document.querySelector('.mtf [data-m="tx"]');if(ta&&!ta.value.trim())ta.value=`방수량 ${res.q}㎥/h (${res.lpm.toLocaleString()}L/분)${res.tot!==''?' · 퇴수 '+(res.min||'')+'분 총 '+res.tot+'㎥':''}`;
+  if(res.files.length){const F=MT.form;if(F&&F.id){const n=await mtAddPh(i,F.id,res.files);phToast(`🖼 장면 사진 ${n}장을 이 회차에 넣었습니다.`)}else{MT.files=MT.files.concat(res.files);const s=$('mtFn');if(s)s.textContent='사진 '+MT.files.length+'장 고름'}}
+  phToast(`🚒 방수량 ${res.q}㎥/h (${res.lpm.toLocaleString()}L/분) 넣음 — 💾 저장을 누르세요.`,{ms:6000})}})};
 
 /* ===== 🚨 긴급 점검 (2026-11-15 B안) =====
    긴급상황(출수불량·대형 누수·관 파손·가압장 정지·수질사고) 신고 지점을 넣으면
