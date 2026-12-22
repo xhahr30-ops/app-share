@@ -8142,7 +8142,8 @@ function tf(c,t,from){const p=x=>proj4(from,'EPSG:4326',x);
  if(t==='Polygon'||t==='MultiLineString')return c.map(r=>r.map(p));if(t==='MultiPolygon')return c.map(a=>a.map(r=>r.map(p)));return c}
 const inKR=c=>c[0]>124&&c[0]<132.5&&c[1]>32.5&&c[1]<39;
 function firstXY(g){let c=g.coordinates;while(Array.isArray(c[0]))c=c[0];return c}
-function buildPoly(){
+function buildPoly(noFit){/* noFit: 경계 고친 뒤 반영·변경분·되돌리기 — 지금 보던 화면 그대로(전체 맞춤·결합 뒤 맞춤 안 함) */
+ noFit=noFit===true||vHold()||(typeof BE!=='undefined'&&!!BE.noFit);
  const feats=rawFC.features.filter(f=>f.geometry);
  if(!feats.length){$('shpMsg').textContent='도형이 없습니다. 면(Polygon) SHP인지 확인하세요.';return}
  const pr=firstXY(feats[0].geometry),sel=$('crs').value;let used=null;
@@ -8151,13 +8152,13 @@ function buildPoly(){
  if(!used){$('shpMsg').textContent='좌표계를 판별하지 못했습니다(첫 좌표 '+pr.slice(0,2).join(', ')+'). 원본 좌표계를 직접 선택하세요.';return}
  $('crs').value=used;
  poly={type:'FeatureCollection',features:feats.map(f=>{const g=JSON.parse(JSON.stringify(f));g.geometry.coordinates=tf(g.geometry.coordinates,g.geometry.type,used);g.properties=g.properties||{};g.properties._bbox=turf.bbox(g);return g})};
- if(map){shpL.clearLayers();blkPaneInit();const gl=L.geoJSON(poly,{pane:'blkPane',style:blkBase(),onEachFeature:(ft,l)=>l.bindPopup(Object.entries(ft.properties).filter(([k])=>k!=='_bbox').map(([k,v])=>`${esc(k)}: ${esc(v)}`).join('<br>'))});polyL=gl;shpL.addLayer(gl);blkHidApply();blkHaloSync();if(!vHold()&&!(typeof BE!=='undefined'&&BE.noFit))map.fitBounds(gl.getBounds())}
+ if(map){shpL.clearLayers();blkPaneInit();const gl=L.geoJSON(poly,{pane:'blkPane',style:blkBase(),onEachFeature:(ft,l)=>l.bindPopup(Object.entries(ft.properties).filter(([k])=>k!=='_bbox').map(([k,v])=>`${esc(k)}: ${esc(v)}`).join('<br>'))});polyL=gl;shpL.addLayer(gl);blkHidApply();blkHaloSync();if(!noFit)map.fitBounds(gl.getBounds())}
  const keys=Object.keys(poly.features[0].properties).filter(k=>k!=='_bbox');
  $('blkField').innerHTML=keys.map(k=>`<option>${esc(k)}</option>`).join('');
  $('blkField').value=blkFieldAuto(keys);
  drawLabels();if(!out.length&&PIPE.feats.length)pipeBlockStats();blkPersist();billCodes();blkColorApply();
  $('shpMsg').textContent=`로드 완료: 폴리곤 ${poly.features.length}개, 좌표계 ${used}`+(used!==sel?` (선택한 ${sel}은 범위가 맞지 않아 자동 보정)`:'');
- if(out.length){if(blkRestoring)joinCheck();else joinAll()}
+ if(out.length){if(blkRestoring)joinCheck();else joinAll(noFit)}
 }
 $('crs').onchange=()=>{if(rawFC)buildPoly()};
 $('f2').onchange=async e=>{const f=e.target.files[0];if(!f)return;
@@ -10227,7 +10228,7 @@ function blkCur(){return poly?poly.features.map(f=>{const p={...f.properties};de
 async function blkSnap(){let v=null;try{v=await IDB.get('blocks')}catch(_){}return v||(rawFC?{name:blkFile||'소블록 경계',at:Date.now(),crs:$('crs').value,field:$('blkField').value,fc:rawFC,hist:BLK_HIST.slice()}:null)}
 async function blkApply(merged,kind,file,cnt,crs){const before=out.map(blkOfRow);const snap=await blkSnap();if(snap){try{await IDB.set('blocks_prev',snap)}catch(_){}}
  BLK_HIST=BLK_HIST.concat([{at:Date.now(),kind,file:file||'',add:cnt.add||0,upd:cnt.upd||0,del:cnt.del||0,n:merged.length}]).slice(-200);
- rawFC={type:'FeatureCollection',features:merged};$('crs').value=crs||'EPSG:4326';buildPoly();blkPersist();
+ rawFC={type:'FeatureCollection',features:merged};$('crs').value=crs||'EPSG:4326';buildPoly(!!poly);blkPersist();
  setTimeout(()=>blkChangeReport(before,kind,cnt),60)}
 function blkChangeReport(before,kind,cnt){const ch=[];out.forEach((o,i)=>{const a=before[i]||'',b=blkOfRow(o);if(a!==b)ch.push([i,a,b])});
  const head=`✅ 소블록 경계 ${esc(kind)}${cnt?`: <span class="c-em">+${cnt.add||0}</span> · <span class="c-am">~${cnt.upd||0}</span> · <span class="c-rd">−${cnt.del||0}</span>`:''} → 블록 ${poly?poly.features.length:0}개`;
@@ -10257,7 +10258,7 @@ async function blkUpdate(buf,file){const msg=$('shpMsg');if(!poly){msg.textConte
 async function blkUndo(){let p=null;try{p=await IDB.get('blocks_prev')}catch(_){}if(!p||!p.fc){alert('되돌릴 이전 버전이 없습니다.');return}
  if(!confirm(`소블록 경계를 바로 이전 버전(블록 ${p.fc.features.length}개, ${fmtDT(p.at)})으로 되돌릴까요?`))return;
  const before=out.map(blkOfRow);BLK_HIST=BLK_HIST.concat([{at:Date.now(),kind:'되돌리기',file:'',n:p.fc.features.length}]);blkFile=p.name||blkFile;
- rawFC=p.fc;$('crs').value=p.crs||$('crs').value;buildPoly();if(p.field)blkFieldSet(p.field);
+ rawFC=p.fc;$('crs').value=p.crs||$('crs').value;buildPoly(!!poly);if(p.field)blkFieldSet(p.field);
  try{await IDB.del('blocks_prev')}catch(_){}blkPersist();setTimeout(()=>blkChangeReport(before,'되돌리기',null),60)}
 async function blkCardExtra(v){const box=$('bSaveBtns');if(!box)return;box.hidden=!v;if(!v)return;
  let has=false;try{has=!!(await IDB.get('blocks_prev'))}catch(_){}$('bUndo').hidden=!has;
