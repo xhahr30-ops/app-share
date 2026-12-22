@@ -2824,7 +2824,9 @@ const TABS=[
   {n:'다른 모니터',b:[['dw','mon','대시보드 새 창',1]]}]},
  /* 2026-11-26 사용자 '도움말 앞에 유수율보기 탭 만들어서 바로 보기': 소블록 유수율·야간최소·공급량 추세 색칠·3D를 한 번에 */
  {k:'nrw',n:'유수율보기',g:[
-  {n:'소블록 추세 (전년 같은 달 대비)',b:[['nt:ng','drop','유수율 구간',1],['nt:nt','drop','유수율 추세',1],['nt:mt','leak','야간최소 추세',1],['nt:st','up','공급량 추세',1],['nt:mw','leak','야간 전주 대비'],['nt:sw','up','공급 전주 대비'],['nt:off','eyeoff','추세 끄기']]},
+  /* 2026-12-22 사용자 '유수율라벨 끄고 켜기 기능추가'+'이 기능을 정리하면 될듯': 색칠 기준(무엇으로 칠할지)과 지도 표시(라벨·끄기)를 나눔. 🏷 유수율 라벨 = 색칠은 두고 소블록 위 유수율·추세 글자만 끄고 켬 */
+   {n:'소블록 추세 색칠',b:[['nt:ng','drop','유수율 구간',1],['nt:nt','drop','유수율 추세',1],['nt:mt','leak','야간최소 추세',1],['nt:st','up','공급량 추세',1],['nt:mw','leak','야간 전주 대비'],['nt:sw','up','공급 전주 대비']]},
+   {n:'지도 표시',b:[['nt:lbl','tag','유수율 라벨 끄기'],['nt:off','eyeoff','추세 색칠 끄기']]},
   /* 2026-12-09 사용자 '검토에 유수율 보기를 유수율보기 탭으로 이동': 검토 › 관망 점검의 '유수율 보기'(📈 지도 위 창)를 여기로 */
   {n:'소블록 보기',b:[['nt:3d','chart','3D 추세',1],['nt:quick','kpi','현황 보기',1],['nt:list','table','현황 표 (왼쪽)',1],['nt:sh','chart','유수율 보기',1],['bp','poly','소블록별 출력',1]]},
   {n:'자료 · 직원 공유',b:[['nt:in','xls','유수율 분석 엑셀 넣기',1],['nt:up','up','직원과 공유 (올리기)'],['nt:down','dl','직원 받기 (지금)']]}]},
@@ -2856,7 +2858,7 @@ function A(k){const d=k.indexOf(':'),h=d>0?k.slice(0,d):k,v=d>0?k.slice(d+1):'';
   /* 2026-11-23 리본 도움말 › 📚 백과사전: 📖 창을 열고 바로 백과사전 갈래로 */kb:()=>{F('hlpOpen');const w=$('hlpW'),f=G('hcMode');if(w&&f){f(w,'kb');setTimeout(()=>{const q=$('hcQ');if(q)try{q.focus()}catch(_){}},60)}},dw:()=>{const b=document.querySelector('header .dwBtn');if(b)b.click()},
   /* 유수율보기 탭: 추세 색칠 바꾸기 · 지도 가운데(또는 강조한) 소블록 3D·현황 */
   nt:()=>{if(v==='list'){F('nrwLeftOpen');return}if(v==='sh'){F('nrwShOpen');return}if(/^(nt|ng|mt|st|mw|sw)$/.test(v)){const e=$('blkColor');if(e&&e.disabled){msg('소블록 경계(② 소블록)를 먼저 넣어 주세요');return}F('uiSel','blkColor',v);if(e&&e.value===v)F('blkColorApply');msg({ng:'📈 유수율 구간 (☑ 눌러 양호·주의·심각 켜고 끄기)',nt:'📈 유수율',mt:'📈 야간최소유량',st:'📈 공급량',mw:'📈 야간최소유량 (전주 대비)',sw:'📈 공급량 (전주 대비)'}[v]+' 추세를 켰습니다 · 추세 라벨을 누르면 그 자리 3D (확대 14 이상이면 작은 그래프)');return}
-   if(v==='off'){F('uiSel','blkColor','none');try{nrwMapSync()}catch(_){}msg('추세 색칠을 껐습니다');return}
+   if(v==='lbl'){const on=!F('btLblOn');F('btLblSet',on);if(on&&!F('btLblAvail'))msg('유수율 라벨을 켰습니다 — 추세 색칠(유수율 구간·추세 등)을 고르면 보입니다');setTimeout(sync,0);return}    if(v==='off'){F('uiSel','blkColor','none');try{nrwMapSync()}catch(_){}msg('추세 색칠을 껐습니다');return}
    if(v==='up'){msg('☁️ 유수율 자료를 공유 서버에 올리는 중…');F('refUpOne','nrw',true);return}
    if(v==='down'){F('refDown',false);return}
    if(v==='in'){F('nxPick');msg('📊 유수율 분석 엑셀을 고르세요 — 부과량·유수율·일별 공급량을 한 번에 읽어 모든 기능에 반영합니다 (자료 › 유수율 분석 엑셀과 같은 칸)');return}
@@ -2924,6 +2926,7 @@ const HAS={'win:addr':()=>(G('out')||[]).length,'win:blk':()=>{const p=G('poly')
  'win:fac':()=>{const f=G('FAC');return f?f.feats.length:0},'win:elev':()=>{const e=G('ELEV');return e?e.n:0},'win:bill':()=>{const b=G('BILL');return b&&b.R?b.R.length:0},'win:ph':()=>{const p=G('PH');return p?p.list.length:0}};
 /* 2026-11-23 지도 위 창(🪜 단계시험·🚨 긴급 점검·🧮 수리 계산 등)·표·창 안 단추도 data-a를 써서, 리본이 자기 단추로 알고 눌림·켜짐(on)·막힘을 걸던 것 막음 (예: 단계시험 '다시 만들기'=mk → 🖍 지도 그리기가 같이 켜지고 글자 안 보임) */
 function ribEl(b){return !b.closest('#gwMapSlot,#gwDockB,#gwWinB,#gwPropB,#gwLblB,#gwLayB,.leaflet-container')}
+window.gwSync=()=>{try{sync()}catch(_){}};
 function sync(){if(!S.on)return;
  gw.querySelectorAll('[data-a]').forEach(b=>{if(!ribEl(b))return;const k=b.dataset.a,d=k.indexOf(':'),h=d>0?k.slice(0,d):k,v=d>0?k.slice(d+1):'';
   const x=h==='win'||h==='dock'||h==='ui'||h==='lay'||h==='report'?false:dis(h);if(b.disabled!==x)b.disabled=x;b.classList.toggle('on',isOn(h,v));
@@ -2931,6 +2934,7 @@ function sync(){if(!S.on)return;
  const t=$('gwDark');if(t)t.textContent=R.classList.contains('dark')?'☀️ 라이트':'🌙 다크';
  const bg=gw.querySelector('[data-a="bg"] span');if(bg)bg.textContent=isOn('bg')?'배경 지도 켜기':'배경 지도 끄기';
  const pt=gw.querySelector('[data-a="pt"] span');if(pt)pt.textContent=isOn('pt')?'수용가 점 켜기':'수용가 점 끄기';
+ const nl=gw.querySelector('[data-a="nt:lbl"] span');if(nl){const o=!!F('btLblOn');nl.textContent=o?'유수율 라벨 끄기':'유수율 라벨 켜기';nl.parentElement.setAttribute('aria-pressed',String(o))}
  const al=gw.querySelector('[data-a="allOff"] span');if(al)al.textContent=isOn('allOff')?'표시 다시 켜기':'표시 모두 끄기';
  const po=gw.querySelector('[data-a="po"] span');if(po)po.textContent='출력: '+(($('po')||{}).value==='landscape'?'가로':'세로');
  const hs=$('hStat'),hd=$('hDot');if(hs)$('gwStT').textContent=hs.textContent;if(hd)$('gwDot').className=hd.className;
@@ -2947,6 +2951,7 @@ const LAY=[
  {k:'blk',n:'소블록 경계',s:'#ea580c',c:()=>{const p=G('poly');return p&&p.features?p.features.length:0},on:()=>{const m=G('map'),l=G('polyL');return !!(m&&l&&m.hasLayer(l))},set:o=>{const m=G('map'),l=G('polyL');if(!m||!l)return;o?l.addTo(m):m.removeLayer(l)}},
  /* 2026-12-22 사용자 '레이어 순서 정리해 … 다 각자 떨어져 있어': 이름·라벨 줄을 짝이 되는 레이어 바로 아래로 (소블록 이름 → 소블록 경계 아래, 관로 라벨 → 최근 관로 아래, 수용가 라벨 → 대수용가 아래) */
  {k:'bl',n:'소블록 이름',s:'#475569',c:()=>null,on:()=>selOn('lblMode'),set:o=>selSet('lblMode',o,'auto'),ok:()=>!!G('polyL')},
+ {k:'btl',n:'유수율 라벨',s:'#0d9488',c:()=>null,on:()=>!!F('btLblOn'),set:o=>F('btLblSet',!!o),ok:()=>!!G('polyL')&&!!F('btLblAvail')},
  {k:'mb',n:'관리블록 경계',s:'#7c3aed',c:()=>{const m=G('MB');return m&&m.fc?m.fc.features.length:0},on:()=>{const m=G('MB');return !!m&&!!m.on},set:o=>F('mbSetOn',!!o)},
  {k:'mz',n:'유량계구역 경계',s:'#16a34a',c:()=>{const m=G('MZ');return m&&m.fc?m.fc.features.length:0},on:()=>{const m=G('MZ');return !!m&&!!m.on},set:o=>F('mzSetOn',!!o)},
  {k:'sz',n:'급수구역 경계',s:'#b45309',c:()=>{const m=G('SZ');return m&&m.fc?m.fc.features.length:0},on:()=>{const m=G('SZ');return !!m&&!!m.on},set:o=>F('szSetOn',!!o)},
@@ -3020,6 +3025,7 @@ function laySym(k){try{switch(k){
  case 'tp':return SV(20,14,'<line x1="1" y1="4" x2="19" y2="4" stroke="#06b6d4" stroke-width="5" stroke-opacity=".7" stroke-linecap="round"/><line x1="1" y1="10.5" x2="19" y2="10.5" stroke="#ef4444" stroke-width="4" stroke-opacity=".5" stroke-linecap="round"/>');
  case 'big':return SV(20,14,'<path d="M10 1.5L15.5 7L10 12.5L4.5 7Z" fill="#7c2d12" stroke="#fff" stroke-width="1.2"/>');
  case 'cl':return SV(20,14,'<rect x="1.6" y="6.6" width="4.8" height="4.8" fill="#1f8a4c" stroke="#fff"/><text x="13" y="8" text-anchor="middle" font-size="7.5" font-weight="800" fill="#334155" stroke="#fff" stroke-width="2" paint-order="stroke">123</text>');
+ case 'btl':return SV(20,14,'<text x="10" y="11" text-anchor="middle" font-size="9" font-weight="800" fill="#0d9488" stroke="#fff" stroke-width="2.4" paint-order="stroke">%</text>');
  case 'bl':return SV(20,14,'<text x="10" y="11" text-anchor="middle" font-size="11" font-weight="800" fill="#334155" stroke="#fff" stroke-width="2.4" paint-order="stroke">가</text>');
  case 'pl':return SV(20,14,'<line x1="0" y1="12" x2="20" y2="12" stroke="#3b82f6" stroke-width="1.6"/><text x="10" y="9" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1e40af">D100</text>');
  case 'leg':return SV(20,14,'<rect x="2" y="1" width="16" height="12" rx="2" fill="#fff" stroke="#64748b"/><circle cx="5.5" cy="4.5" r="1.5" fill="#1f8a4c"/><circle cx="5.5" cy="9.5" r="1.5" fill="#1c5fa5"/><path d="M8.5 4.5H15M8.5 9.5H15" stroke="#64748b" stroke-width="1.3"/>');
@@ -3090,6 +3096,7 @@ function layEmpty(){try{const p=G('poly'),P=G('PIPE'),f=G('FAC');if((p&&p.featur
 function layEmptyH(e){if(!e)return'';
  const t=e===3?'⬇️ 공유 서버에서 기준자료를 받는 중입니다… 다 받으면 레이어가 켜집니다.':e===1?'공유 서버에서 받지 못했거나 아직 받기 전입니다. 아래 <b>⬇️ 지금 받기</b>를 눌러 주세요.':'이 기기에 <b>공유 키</b>가 없어 공유 서버에서 자료를 못 받았습니다. 관리자에게 받은 공유 키를 넣거나 <b>💾 백업 파일</b>을 불러오세요.';
  return `<tr class="emp"><td colspan="3"><div class="gwl-emp"><b>⚠️ 이 기기에 지도 자료가 없습니다</b><span>소블록·관로·시설물이 0개라 레이어를 켤 수 없습니다. ${t}</span><div class="gwl-bb">${e===2?'<button type="button" data-lemp="key">🔑 공유 키 넣기</button>':`<button type="button" data-lemp="get"${e===3?' disabled':''}>⬇️ 지금 받기</button>`}<button type="button" data-lemp="bk">📂 백업 불러오기</button></div></div></td></tr>`}
+window.gwLayRefresh=()=>{layKey='';try{layRender()}catch(_){}};
 function layRender(){const tb=$('gwLayB');if(!tb||$('gwLay').hidden)return;
  const rows=LAY.filter(r=>r.g||!window.FEAT||!FEAT.layOk||FEAT.layOk(r.k)).map(r=>{if(r.g)return{g:r.g};/* 관리자가 끈 기능의 레이어 항목은 뺌 */let c=null,on=false,ok=true;try{c=r.c();on=r.on();ok=r.ok?r.ok():(c==null||c>0)}catch(_){ok=false}
   const z2=r.k==='p2'&&!ok;if(z2)ok=true;/* 최근 관로 0개: 흐리게 막지 않고 누르면 받기 안내 */const can=LX_K.has(r.k)&&ok,sub=can&&LX.has(r.k)?laySub(r.k):'';return{r,c,on,ok,can,sub,sym:laySym(r.k),z2,rz:ok?lszH(r.k,r.n):''}});
@@ -4175,7 +4182,7 @@ function bpMiniTxt(n){const N=bpNrwOf(n);if(!N)return'';const T=bpLast12(N).filt
 const BT={L:null,on:false,ov:null,n:'',yaw:-30,pit:34,hit:[]};
 function btPanes(m){[['btMini',455],['b3Pane',660]].forEach(([k,z])=>{if(!m.getPane(k)){const p=m.createPane(k);p.style.zIndex=z}})}
 function bpTrendMini(on){const m=G('map');if(!m)return;BT.on=!!on;if(!BT.L){btPanes(m);BT.L=L.layerGroup();m.on('zoomend',btMiniVis)}
- BT.L.clearLayers();if(on&&BP.nrw){const H=new Set((G('UI')||{}).bHid||[]);bpBlocks().forEach(b=>{if(H.has(b.n))return;const sv=bpMiniTxt(b.n);if(!sv)return;let pt;try{pt=turf.pointOnFeature(b.fs[0]).geometry.coordinates}catch(_){return}
+ BT.L.clearLayers();if(on&&BP.nrw&&(G('UI')||{}).btLbl!=='off'){const H=new Set((G('UI')||{}).bHid||[]);bpBlocks().forEach(b=>{if(H.has(b.n))return;const sv=bpMiniTxt(b.n);if(!sv)return;let pt;try{pt=turf.pointOnFeature(b.fs[0]).geometry.coordinates}catch(_){return}
   const mk=L.marker([pt[1],pt[0]],{pane:'btMini',keyboard:false,icon:L.divIcon({className:'btMini',iconSize:[120,0],iconAnchor:[60,-14],html:sv})});mk.on('click',()=>bp3dAt(b.n));mk.addTo(BT.L)})}
  btMiniVis()}
 function btMiniVis(){const m=G('map');if(!m||!BT.L)return;const on=BT.on&&m.getZoom()>=14;if(on&&!m.hasLayer(BT.L))BT.L.addTo(m);else if(!on&&m.hasLayer(BT.L))m.removeLayer(BT.L)}
@@ -7995,10 +8002,10 @@ function drawLabels(){if(!map||!lblL)return;lblL.clearLayers();if(!poly)return;
  /* 2026-12-18 유수율·추세 글자는 블록명 A−/A＋(라벨 탭 따로 크기)를 따라 커지지 않게: ⚙ 블록명 기본 크기의 0.82배로 고정 */
  const tst=`font-size:${Math.round((+$('lblSize').value||12)*8.2)/10}px`;
  /* 2026-12-18 '표안 숫자 겹침': 블록명을 A＋로 키우면 이름표(블록명+유수율 줄)가 아래로 늘어나 14px 아래 유수율 상자(btMini) 첫 줄을 덮음 → 이름표 반 높이만큼 상자를 내림(--btm) */
- {const by0=$('blkColor').value,two=!!(blkTrBy(by0)&&BTM),ts=(+$('lblSize').value||12)*.82,half=(fs+(two?ts:0))*1.45/2;try{map.getContainer().style.setProperty('--btm',Math.max(0,Math.ceil(half+3-14))+'px')}catch(_){}}
+ {const by0=$('blkColor').value,two=!!(blkTrBy(by0)&&BTM&&UI.btLbl!=='off'),ts=(+$('lblSize').value||12)*.82,half=(fs+(two?ts:0))*1.45/2;try{map.getContainer().style.setProperty('--btm',Math.max(0,Math.ceil(half+3-14))+'px')}catch(_){}}
  const bh=new Set(UI.bHid||[]);poly.features.forEach(g=>{const nm=String(g.properties[fld]??'').trim();if(!nm||bh.has(nm))return;
   let pt;try{pt=turf.pointOnFeature(g).geometry.coordinates}catch(_){const b=g.properties._bbox;pt=[(b[0]+b[2])/2,(b[1]+b[3])/2]}
-  const by=$('blkColor').value,tr=blkTrBy(by)&&BTM&&!NB_OFF.has(nm)?blkTrTxt(BTM.get(nm),by):'',tv=tr?blkTrOf(nm,by):null,tc=tv==null?'':by==='ng'?(NG_C[ngOf(tv)]||''):by==='nt'?(tv<=-2?'#b91c1c':tv>=2?'#15803d':''):(tv>=3?'#b91c1c':tv<=-3?'#1d4ed8':'');
+  const by=$('blkColor').value,tr=blkTrBy(by)&&BTM&&!NB_OFF.has(nm)&&UI.btLbl!=='off'?blkTrTxt(BTM.get(nm),by):'',tv=tr?blkTrOf(nm,by):null,tc=tv==null?'':by==='ng'?(NG_C[ngOf(tv)]||''):by==='nt'?(tv<=-2?'#b91c1c':tv>=2?'#15803d':''):(tv>=3?'#b91c1c':tv<=-3?'#1d4ed8':'');
   L.marker([pt[1],pt[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'blk-lbl',iconSize:[0,0],html:`<span style="${bst}">${esc(nm)}${tr?`<br><em class="btTx" data-n="${esc(nm)}" title="눌러서 ${esc(nm)} 3D 추세" style="${tst}${tc?`;color:${tc}`:''}">${esc(tr)}</em>`:''}</span>`})}).addTo(lblL)});
  if(!drawLabels.tr){drawLabels.tr=1;/* 추세 라벨 누르면 그 소블록 3D (지도 클릭보다 먼저 잡아 정보창 안 뜨게) */const ct=map.getContainer();const go=e=>{const t=e.target&&e.target.closest&&e.target.closest('.blk-lbl .btTx[data-n]');if(!t)return;e.stopPropagation();if(e.type==='click'){e.preventDefault()}if(e.type==='click'&&typeof window.bp3dAt==='function'){try{map.closePopup()}catch(_){}bp3dAt(t.dataset.n)}};['click','mousedown','pointerdown','touchstart','dblclick'].forEach(ev=>ct.addEventListener(ev,go,true))}
  lblShow()}
@@ -9502,7 +9509,7 @@ function blkColorApply(){if(!polyL||!map||!polyL.setStyle)return;blkHidApply();i
  const by=$('blkColor').value;if(!blkLeg){const C=L.Control.extend({options:{position:'bottomleft'},onAdd(){const d=L.DomUtil.create('div','pleg');L.DomEvent.disableClickPropagation(d);return d}});blkLeg=new C();map.addControl(blkLeg)}
  const el=blkLeg.getContainer?blkLeg.getContainer():null;if(!el)return;const sy=blkSysBy(by);
  if(blkTrBy(by)){if(!UI.leg){el.style.display='none';return}el.style.display='';const t0=BTM&&BTM.size?[...BTM.values()].reduce((a,t)=>!a||t.y*12+t.m>a.y*12+a.m?t:a,null):null,cnt=new Map();if(BTM)BTM.forEach((t,n)=>{const c=blkFillOf(n);if(c)cnt.set(c,(cnt.get(c)||0)+1)});
-  el.innerHTML=`<div class="btChips" role="group" aria-label="블록 색칠 기준">${['ng','nt','mt','mw','st','sw'].map(k=>`<button type="button" data-bt="${k}" class="${k===by?'on':''}" aria-pressed="${k===by}" title="${TR_NM[k]}" style="--c:${k==='ng'||k==='nt'?'#0d9488':k==='mt'||k==='mw'?'#dc2626':'#2563eb'}"><i class="bd"></i>${{ng:'유수율 구간',nt:'유수율 추세',mt:'야간최소',st:'공급량',mw:'야간 전주',sw:'공급 전주'}[k]}</button>`).join('')}</div>${blkFillRow()}<b>블록 · ${TR_NM[by]}</b><br><small>${by==='ng'?`${t0?`${t0.y}.${t0.m}월 `:''}유수율 값 · ☑ 눌러 구간 켜고 끄기`:TR_WK(by)?(()=>{const w=BTM&&[...BTM.values()].find(t=>t.wd);return (w?w.wd+' 까지 ':'')+'최근 7일 평균 vs 그 앞 7일 평균'})():`${t0?`${t0.y}.${t0.m}월 · `:''}전년 같은 달 대비`}</small>`+(BTM&&BTM.size?(TR_WK(by)&&!cnt.size?`<div><small>일별 자료 필요 — 확인 필요: 유수율 엑셀을 다시 넣으면 '공급량' 시트의 날마다 값을 읽습니다</small></div>`:by==='ng'?(()=>{const nc={};BTM.forEach(t=>{const g=ngOf(t.r);if(g)nc[g]=(nc[g]||0)+1});return trBands('ng').filter(b=>b[3]!=='ov'||nc.ov).map(b=>{const off=NG_OFF.has(b[3]);return`<div class="lbr ngr${off?' off':''}" data-c="${b[2]}" title="눌러서 이 색 블록 목록 보기"><button type="button" class="ngk" data-ngk="${b[3]}" aria-pressed="${!off}" title="${b[1]} 지도에서 ${off?'켜기':'끄기'}">${off?'☐':'☑'}</button><i style="background:${b[2]};height:9px"></i>${b[1]} <small>${nc[b[3]]||0}개${off?' (꺼짐)':' ▸'}</small></div>`}).join('')})():trBands(by).map(b=>`<div class="lbr" data-c="${b[2]}" title="눌러서 이 색 블록 목록 보기"><i style="background:${b[2]};height:9px"></i>${b[1]} <small>${cnt.get(b[2])||0}개 ▸</small></div>`).join('')):`<div><small>유수율 엑셀 '유수율(소블록별)' 필요 — 확인 필요</small></div>`)+`<div class="btNote"><small>확대 14 이상: 블록마다 작은 막대(유수율)+선(<b style="color:#dc2626">야간최소</b>·<b style="color:#2563eb">공급량</b>) · 추세 라벨을 누르면 그 자리 3D</small></div>`;
+  el.innerHTML=`<div class="btChips" role="group" aria-label="블록 색칠 기준">${['ng','nt','mt','mw','st','sw'].map(k=>`<button type="button" data-bt="${k}" class="${k===by?'on':''}" aria-pressed="${k===by}" title="${TR_NM[k]}" style="--c:${k==='ng'||k==='nt'?'#0d9488':k==='mt'||k==='mw'?'#dc2626':'#2563eb'}"><i class="bd"></i>${{ng:'유수율 구간',nt:'유수율 추세',mt:'야간최소',st:'공급량',mw:'야간 전주',sw:'공급 전주'}[k]}</button>`).join('')}</div>${blkFillRow()}${btLblRow()}<b>블록 · ${TR_NM[by]}</b><br><small>${by==='ng'?`${t0?`${t0.y}.${t0.m}월 `:''}유수율 값 · ☑ 눌러 구간 켜고 끄기`:TR_WK(by)?(()=>{const w=BTM&&[...BTM.values()].find(t=>t.wd);return (w?w.wd+' 까지 ':'')+'최근 7일 평균 vs 그 앞 7일 평균'})():`${t0?`${t0.y}.${t0.m}월 · `:''}전년 같은 달 대비`}</small>`+(BTM&&BTM.size?(TR_WK(by)&&!cnt.size?`<div><small>일별 자료 필요 — 확인 필요: 유수율 엑셀을 다시 넣으면 '공급량' 시트의 날마다 값을 읽습니다</small></div>`:by==='ng'?(()=>{const nc={};BTM.forEach(t=>{const g=ngOf(t.r);if(g)nc[g]=(nc[g]||0)+1});return trBands('ng').filter(b=>b[3]!=='ov'||nc.ov).map(b=>{const off=NG_OFF.has(b[3]);return`<div class="lbr ngr${off?' off':''}" data-c="${b[2]}" title="눌러서 이 색 블록 목록 보기"><button type="button" class="ngk" data-ngk="${b[3]}" aria-pressed="${!off}" title="${b[1]} 지도에서 ${off?'켜기':'끄기'}">${off?'☐':'☑'}</button><i style="background:${b[2]};height:9px"></i>${b[1]} <small>${nc[b[3]]||0}개${off?' (꺼짐)':' ▸'}</small></div>`}).join('')})():trBands(by).map(b=>`<div class="lbr" data-c="${b[2]}" title="눌러서 이 색 블록 목록 보기"><i style="background:${b[2]};height:9px"></i>${b[1]} <small>${cnt.get(b[2])||0}개 ▸</small></div>`).join('')):`<div><small>유수율 엑셀 '유수율(소블록별)' 필요 — 확인 필요</small></div>`)+`<div class="btNote"><small>확대 14 이상: 블록마다 작은 막대(유수율)+선(<b style="color:#dc2626">야간최소</b>·<b style="color:#2563eb">공급량</b>) · 추세 라벨을 누르면 그 자리 3D</small></div>`;
   if(!el.dataset.lbn){el.dataset.lbn='1';el.addEventListener('click',blkLegClick)}return}if(by==='none'||!sy&&!BILL.R.length||!UI.leg){el.style.display='none';return}el.style.display='';
  if(sy){const n=new Map();if(BSYS.m)BSYS.m.forEach(k=>{k=k||'';n.set(k,(n.get(k)||0)+1)});const it=[...BSYS.c].map(([k,c])=>[k,c,n.get(k)||0]);if(n.get(''))it.push(['계통 정보 없음 — 확인 필요',SYS_NO,n.get('')]);
   el.innerHTML=blkFillRow()+`<b>블록 · 급수계통별 (${by==='sys'?'대블록':'유입 유량계'})</b>`+(it.length?it.map(([k,c,m])=>`<div class="lbr" data-c="${c}" title="눌러서 이 색 블록 목록 보기"><i style="background:${c};height:9px"></i>${esc(k)} <small>${m}개 ▸</small></div>`).join(''):'<div><small>계통 정보 없음 — 유수율 엑셀 \'유수율(계통별)\' 시트 또는 경계 속성(대블록명) 확인 필요</small></div>');
@@ -9512,10 +9519,17 @@ function blkColorApply(){if(!polyL||!map||!polyL.setStyle)return;blkHidApply();i
  if(!el.dataset.lbn){el.dataset.lbn='1';el.addEventListener('click',blkLegClick)}}
 /* 2026-12-17 '범례에서 내부소블록 색상 없음 선택': 범례에 안쪽 색 채움/없음 단추(UI.bfill, ⚙ ▢ 채움과 같은 값) — 없음이면 색 선만 남고 블록 안쪽은 투명 */
 function blkFillRow(){const no=UI.bfill==='none';return `<div class="bfRow" title="소블록 안쪽 색 (⚙ 설정 ▢ 채움과 같은 값)">안쪽 색 <span class="bfSeg"><button type="button" data-bf="on" class="${no?'':'on'}" aria-pressed="${!no}">채움</button><button type="button" data-bf="none" class="${no?'on':''}" aria-pressed="${no}">없음</button></span></div>`}
+/* 2026-12-22 사용자 '유수율라벨 끄고 켜기 기능추가'(캡처: 소블록 위 '9월 107.6% · 오름 · 전년' 상자): 블록 색칠은 그대로 두고 유수율·추세 글자만 끄고 켬(UI.btLbl='off').
+   끄면 소블록 위 유수율 상자(btMini)와 블록명 아래 추세 한 줄이 같이 숨음. 블록명·색·범례·3D(블록 눌러 열기)는 그대로. 범례 '유수율 글자 보임/숨김'·레이어 창 '유수율 라벨' 줄·라벨 탭이 같은 값 */
+function btLblOn(){return UI.btLbl!=='off'}
+function btLblAvail(){try{return !!blkTrBy($('blkColor').value)}catch(_){return false}}
+function btLblSet(on){on=!!on;if(btLblOn()===on)return;UI.btLbl=on?'':'off';uiSave();try{drawLabels()}catch(_){}try{if(window.bpTrendMini&&btLblAvail())bpTrendMini(true)}catch(_){}try{blkColorApply()}catch(_){}try{window.gwSync&&gwSync();window.gwLayRefresh&&gwLayRefresh()}catch(_){}try{if(typeof phToast==='function')phToast(on?'🏷 유수율 라벨을 켰습니다':'🏷 유수율 라벨을 껐습니다 (블록 색칠은 그대로)')}catch(_){}}
+window.btLblOn=btLblOn;window.btLblSet=btLblSet;window.btLblAvail=btLblAvail;
+function btLblRow(){const on=btLblOn();return `<div class="bfRow" title="소블록 위 유수율·추세 글자 (레이어 창 '유수율 라벨'과 같은 값)">유수율 글자 <span class="bfSeg"><button type="button" data-btl="1" class="${on?'on':''}" aria-pressed="${on}">보임</button><button type="button" data-btl="0" class="${on?'':'on'}" aria-pressed="${!on}">숨김</button></span></div>`}
 function blkFillSet(v){if(v==='none'){if(UI.bfill==='none')return;UI.bfillP=UI.bfill||'';UI.bfill='none'}else{if(UI.bfill!=='none')return;UI.bfill=UI.bfillP&&UI.bfillP!=='none'?UI.bfillP:''}uiSave();try{blkUiSelSync()}catch(_){}blkColorApply()}
 /* 블록 범례: 색 줄을 누르면 그 색 블록 이름이 펼쳐지고, 이름을 누르면 그 블록으로 이동·강조 */
 function ngRefresh(){blkColorApply.tb='';blkColorApply();try{window.nrwMapSync&&nrwMapSync()}catch(_){}}window.ngRefresh=ngRefresh;
-function blkLegClick(e){const nk=e.target.closest('[data-ngk]');if(nk){e.stopPropagation();ngSet(nk.dataset.ngk,NG_OFF.has(nk.dataset.ngk));ngRefresh();return}const bf=e.target.closest('[data-bf]');if(bf){e.stopPropagation();blkFillSet(bf.dataset.bf);return}const tb=e.target.closest('[data-bt]');if(tb){uiSel('blkColor',tb.dataset.bt);return}const nb=e.target.closest('.lbn button');if(nb){hlBlock(nb.dataset.n);e.currentTarget.querySelectorAll('.lbn button').forEach(b=>b.classList.toggle('on',b===nb));return}
+function blkLegClick(e){const nk=e.target.closest('[data-ngk]');if(nk){e.stopPropagation();ngSet(nk.dataset.ngk,NG_OFF.has(nk.dataset.ngk));ngRefresh();return}const bf=e.target.closest('[data-bf]');if(bf){e.stopPropagation();blkFillSet(bf.dataset.bf);return}const bl=e.target.closest('[data-btl]');if(bl){e.stopPropagation();btLblSet(bl.dataset.btl==='1');return}const tb=e.target.closest('[data-bt]');if(tb){uiSel('blkColor',tb.dataset.bt);return}const nb=e.target.closest('.lbn button');if(nb){hlBlock(nb.dataset.n);e.currentTarget.querySelectorAll('.lbn button').forEach(b=>b.classList.toggle('on',b===nb));return}
  const row=e.target.closest('.lbr');if(!row)return;const nx=row.nextElementSibling,open=nx&&nx.classList.contains('lbn');
  e.currentTarget.querySelectorAll('.lbn').forEach(x=>x.remove());e.currentTarget.querySelectorAll('.lbr small').forEach(x=>x.textContent='▸');if(open||!poly)return;
  const fld=$('blkField').value,c=row.dataset.c,S=new Set();poly.features.forEach(f=>{const nm=String(f.properties[fld]??'').trim();if(nm&&blkFillOf(nm)===c)S.add(nm)});
@@ -17812,7 +17826,7 @@ const NM_TASK=[[/현황도|인쇄|pdf/i,'pdf','🖨 현황도'],[/한글|hwp/i,'
 const NM_OFFICE={phg:'경상북도 포항시 북구 천마로89번길 8'};
 const NM_SYN=[[/캡[처쳐]|스샷|스크린샷|화면\s*저장/,'shot'],[/백과|사전|용어/,'kb'],[/사용법|도움말|매뉴얼|설명서/,'ck:help'],[/단축키/,'win:keys'],[/백업\s*(불러|열)/,'bkLoad'],[/백업|저장/,'bkSave'],
  [/내\s*위치|현재\s*위치|여기/,'loc'],[/로드\s*뷰|거리\s*뷰/,'kv'],[/화면\s*고정|고정/,'lock'],[/사진\s*(찍|올)|카메라/,'phAdd'],[/갤러리/,'gal'],[/사진\s*편집/,'phEd'],[/탐사/,'ck:trk'],[/긴급/,'em'],[/맛집|밥/,'ck:fd'],
- [/공사비/,'ax'],[/라벨\s*(끄|꺼|없)/,'lblOff'],[/라벨/,'lblW'],[/추세\s*(끄|꺼)/,'nt:off'],[/야간/,'nt:mt'],[/공급량/,'nt:st'],[/유수율\s*추세|추세/,'nt:nt'],[/받기|내려\s*받/,'ck:ref'],[/올리기|올려/,'ck:up'],
+ [/공사비/,'ax'],[/유수율\s*(라벨|글자)/,'nt:lbl'],[/라벨\s*(끄|꺼|없)/,'lblOff'],[/라벨/,'lblW'],[/추세\s*(끄|꺼)/,'nt:off'],[/야간/,'nt:mt'],[/공급량/,'nt:st'],[/유수율\s*추세|추세/,'nt:nt'],[/받기|내려\s*받/,'ck:ref'],[/올리기|올려/,'ck:up'],
  [/거리|길이|면적|재기|재/,'hx:ms'],[/대시\s*보드/,'dw'],[/일지/,'fld'],[/주간/,'win:wr'],[/월간/,'win:wrm'],[/일일/,'win:wrd'],[/배경/,'bg'],[/수용가/,'pt'],[/엑셀/,'xl'],[/출력|인쇄|pdf/i,'vp'],[/변경\s*기록/,'ck:chg'],[/단계\s*시험/,'win:st'],[/표시\s*(모두\s*)?(끄|꺼)/,'allOff']];
 var NM={pref:null,seen:0};
 const nmN=s=>nmW(s).toUpperCase().replace(/[\s\-_·.()]/g,'');
