@@ -271,6 +271,9 @@ details.x summary{cursor:pointer;font-weight:700;font-size:12.5px}
 #map.bgfade{background:#fff}html.dark #map.bgfade{background:#111827}
 .bgopw{padding:2px 2px 4px;min-width:170px}.bgoph{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;margin:2px 0}.bgoph b{color:#0f766e;min-width:34px;text-align:right}
 .bgopr{width:100%;margin:4px 0;accent-color:#0f766e;cursor:pointer}.bgopq{display:flex;gap:4px}.bgopq button{flex:1;font-size:11px;padding:2px 0;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;cursor:pointer;color:#334155}.bgopq button.on{background:#0f766e;color:#fff;border-color:#0f766e}
+/* 🛰 위성 지도일 때 관로 흰 테두리(2026-12-22 A안): 관로 캔버스 창에 흰 그림자 2겹 → 색 뜻은 그대로, 파란 관로가 위성 사진에서 떠 보임 */
+#map.satpipe .leaflet-pipes-pane canvas,#map.satpipe .leaflet-p2Pane-pane canvas{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 .6px #fff)}
+.bgopk{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:11.5px;cursor:pointer;color:#334155}html.dark .bgopk{color:#e5e7eb}.bgopk input{accent-color:#0f766e;margin:0}
 html.dark .bgopq button{background:#1f2937;color:#e5e7eb;border-color:#475569}html.dark .bgopq button.on{background:#0f766e;color:#fff}
 html.dark #map.bgoff{background:#111827}
 html.dark .leaflet-control-zoom .zlv{background:#1f2937;color:#e5e7eb;border-color:#374151}html.dark .leaflet-control-zoom .zgrip{background:#111827;color:#9ca3af;border-color:#374151}#map .leaflet-map-pane{-webkit-user-select:none;user-select:none}#map .leaflet-popup{-webkit-user-select:text;user-select:text}
@@ -8609,13 +8612,15 @@ let bgOpBox=null;
 function bgOpBases(){return lyrCtl&&lyrCtl._layers?lyrCtl._layers.filter(x=>!x.overlay):[]}
 function bgOpApply(){if(!map)return;const t=Math.max(0,Math.min(90,Math.round(+UI.bgOp||0))),o=+(1-t/100).toFixed(2);
  bgOpBases().forEach(x=>{if((x.layer.options.opacity==null?1:x.layer.options.opacity)!==o)x.layer.setOpacity(o)});
- map.getContainer().classList.toggle('bgfade',t>0);const B=bgOpBox;if(!B)return;
+ map.getContainer().classList.toggle('bgfade',t>0);const sat=bgOpBases().some(x=>/위성/.test(x.name)&&map.hasLayer(x.layer));
+ map.getContainer().classList.toggle('satpipe',sat&&UI.satHalo!==false);const B=bgOpBox;if(!B)return;if(B.k){B.k.checked=UI.satHalo!==false;B.kw.style.display=sat?'':'none'}
  if(+B.r.value!==t)B.r.value=t;B.v.textContent=t+'%';B.q.forEach(b=>b.classList.toggle('on',+b.dataset.v===t));
- const sat=bgOpBases().some(x=>/위성/.test(x.name)&&map.hasLayer(x.layer));B.n.textContent=(sat?'🛰 위성 지도':'🗺 배경 지도')+' 투명도'}
+ B.n.textContent=(sat?'🛰 위성 지도':'🗺 배경 지도')+' 투명도'}
 function bgOpInit(){if(bgOpBox||!map||!lyrCtl||!lyrCtl._container)return;const f=lyrCtl._section||lyrCtl._container.querySelector('.leaflet-control-layers-list');if(!f)return;
- const d=L.DomUtil.create('div','bgopw',f);d.innerHTML='<div class="leaflet-control-layers-separator"></div><div class="bgoph"><span class="bgopn"></span><b class="bgopv"></b></div><input type="range" min="0" max="90" step="5" class="bgopr" aria-label="배경 지도 투명도" title="오른쪽으로 끌수록 위성·배경 지도가 흐려져 관로·시설물이 잘 보입니다"><div class="bgopq">'+[0,30,50,70].map(v=>'<button type="button" data-v="'+v+'">'+v+'%</button>').join('')+'</div>';
+ const d=L.DomUtil.create('div','bgopw',f);d.innerHTML='<div class="leaflet-control-layers-separator"></div><div class="bgoph"><span class="bgopn"></span><b class="bgopv"></b></div><input type="range" min="0" max="90" step="5" class="bgopr" aria-label="배경 지도 투명도" title="오른쪽으로 끌수록 위성·배경 지도가 흐려져 관로·시설물이 잘 보입니다"><div class="bgopq">'+[0,30,50,70].map(v=>'<button type="button" data-v="'+v+'">'+v+'%</button>').join('')+'</div><label class="bgopk" title="위성 지도에서 상수관로·최근 관로 둘레에 흰 테두리를 그려 잘 보이게 합니다 (색은 그대로)"><input type="checkbox" class="bgopkc"> 관로 흰 테두리 (위성)</label>';
  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
- bgOpBox={r:d.querySelector('.bgopr'),v:d.querySelector('.bgopv'),n:d.querySelector('.bgopn'),q:[...d.querySelectorAll('.bgopq button')]};
+ bgOpBox={r:d.querySelector('.bgopr'),v:d.querySelector('.bgopv'),n:d.querySelector('.bgopn'),q:[...d.querySelectorAll('.bgopq button')],k:d.querySelector('.bgopkc'),kw:d.querySelector('.bgopk')};
+ bgOpBox.k.addEventListener('change',()=>{UI.satHalo=bgOpBox.k.checked;bgOpApply();uiSave()});
  const set=(v,save)=>{UI.bgOp=Math.max(0,Math.min(90,+v||0));bgOpApply();if(save)uiSave()};
  bgOpBox.r.addEventListener('input',()=>set(bgOpBox.r.value,false));bgOpBox.r.addEventListener('change',()=>set(bgOpBox.r.value,true));
  bgOpBox.q.forEach(b=>b.addEventListener('click',e=>{e.preventDefault();set(b.dataset.v,true)}))}
