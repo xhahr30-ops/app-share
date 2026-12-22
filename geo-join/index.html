@@ -742,6 +742,11 @@ html.chipOn .chipbar .chnm a{background:#16a34a!important;color:#fff!important}
 html.chipOn .chipbar .chnm a:hover{background:#15803d!important}
 html.chipOn .chipbar .chrl a{background:#2563eb!important;color:#fff!important}
 html.chipOn .chipbar .chrl a:hover{background:#1d4ed8!important}
+/* 다크·라이트 칩: 다크일 땐 노랑(☀️ 라이트로), 라이트일 땐 남색(🌙 다크로) */
+html.chipOn .chipbar .chdk a{background:#334155!important;color:#fff!important}
+html.chipOn .chipbar .chdk a:hover{background:#1e293b!important}
+html.dark.chipOn .chipbar .chdk a{background:#d97706!important}
+html.dark.chipOn .chipbar .chdk a:hover{background:#b45309!important}
 /* 아이콘 끄기(아이콘 정리 창) · 왼쪽 세로 줄 옆으로 숨기기 */
 html.chipOn .chipbar>.chOff{display:none!important}
 html.chipOn:not(.chipV) .chipbar>.chhide{display:none!important}
@@ -2164,7 +2169,7 @@ html.qzon,html.qzon body{overflow:hidden!important}
  $('mFile').onchange=e=>{const f=e.target.files[0];if(!f||!cur)return;const r=new FileReader();
   r.onload=ev=>{const img=new Image();img.onload=()=>{const h=160,w=Math.round(img.width*h/img.height),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
    const d=c.toDataURL('image/png');set(cur.dataset.k,d);cur.classList.remove('empty');cur.src=d};img.src=ev.target.result};r.readAsDataURL(f)};
- const dm=$('dm'),sync=()=>{dm.textContent=document.documentElement.classList.contains('dark')?'☀️ 라이트':'🌙 다크'};sync();
+ const dm=$('dm'),sync=()=>{dm.textContent=document.documentElement.classList.contains('dark')?'☀️ 라이트':'🌙 다크';if(window.chipDkSync)chipDkSync()};sync();
  dm.onclick=()=>{const d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('geo-dark',d?'1':'0')}catch(_){}sync()};
  const po=$('po');try{po.value=localStorage.getItem('geo-po')||'portrait'}catch(_){}
  const ap=()=>{$('pgs').textContent='@page{size:A4 '+po.value+';margin:10mm}@page{@bottom-center{content:"- " counter(page) " -";font-size:9pt;color:#64748b}}';document.documentElement.setAttribute('data-po',po.value)};ap();
@@ -7227,7 +7232,7 @@ function chipOff(){let u=[];try{u=JSON.parse(localStorage.getItem('geo-chipoff')
 function chipOffApply(){const bar=chipBar();if(!bar)return;const off=chipOff();for(const x of bar.children)x.classList.toggle('chOff',off.includes(x.dataset.ck))}
 function chipHidWant(){try{return localStorage.getItem('geo-chiphid')==='1'}catch(_){return false}}
 function chipHidSet(v){try{localStorage.setItem('geo-chiphid',v?'1':'0')}catch(_){}chipTipHide();chipVApply()}
-function chipIx(k){if(k==='hide')return 10000;if(k==='out')return 9999.3;if(k==='nm')return 9999.6;if(k==='rl')return 9999.8;if(k==='ord')return 9999;const i=chipOrd().indexOf(k);return i<0?5000:i}
+function chipIx(k){if(k==='hide')return 10000;if(k==='out')return 9999.3;if(k==='nm')return 9999.6;if(k==='rl')return 9999.8;if(k==='dk')return 9999.9;if(k==='ord')return 9999;const i=chipOrd().indexOf(k);return i<0?5000:i}
 /* PC 메뉴 글씨 크기 (⚙ 설정 › 🖥 PC 메뉴 글씨 크기, geo-pcz 50~110%, 기기별, 처음 85): html --pcz를 바꾸고 칩 줄 높이·전체화면 레이어 창 자리를 다시 맞춤 */
 function pcZGet(){let z=85;try{const v=localStorage.getItem('geo-pcz');if(v)z=+v||85}catch(_){}return Math.max(50,Math.min(110,Math.round(z/5)*5))}
 function pcZApply(){const H=document.documentElement,z=pcZGet();if(z===85)H.style.removeProperty('--pcz');else H.style.setProperty('--pcz',String(z/100));
@@ -7330,6 +7335,10 @@ function chipOrdChip(bar){if(bar.querySelector('.chord'))return;const d=L.DomUti
  ra.href='#';ra.dataset.lb='새로고침';ra.title='새로고침 (새 판 받기)';ra.setAttribute('role','button');ra.setAttribute('aria-label',ra.title);
  ra.innerHTML='<svg class="ci" viewBox="0 0 24 24" aria-hidden="true" style="color:#fff"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>';
  L.DomEvent.on(ra,'click',e=>{L.DomEvent.preventDefault(e);appReload()});
+ /* 🌙/☀️ 다크·라이트 칩(새로고침 다음): 머리글 #dm 단추와 같은 일(geo-dark 기억). 폰 전체화면처럼 머리글이 안 보일 때도 바꿀 수 있게 */
+ const kd=L.DomUtil.create('div','leaflet-bar leaflet-control chdk np',bar),ka=L.DomUtil.create('a','',kd);kd.dataset.ck='dk';
+ ka.href='#';ka.setAttribute('role','button');
+ L.DomEvent.on(ka,'click',e=>{L.DomEvent.preventDefault(e);const b=$('dm');if(b)b.click();else{const d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('geo-dark',d?'1':'0')}catch(_){}}chipDkSync()});chipDkSync();
  /* ◀ 옆으로 숨기기(왼쪽 세로 줄일 때만 보임) → 줄이 화면 왼쪽 밖으로 들어가고 가장자리 손잡이만 남음. 손잡이를 누르거나 오른쪽으로 밀면 다시 나옴 */
  const hd=L.DomUtil.create('div','leaflet-bar leaflet-control chhide np',bar),ha=L.DomUtil.create('a','',hd);hd.dataset.ck='hide';
  ha.href='#';ha.dataset.lb='옆으로 숨기기';ha.title='아이콘 줄을 화면 옆으로 숨기기';ha.setAttribute('role','button');ha.setAttribute('aria-label',ha.title);
@@ -7341,19 +7350,23 @@ function chipOrdChip(bar){if(bar.querySelector('.chord'))return;const d=L.DomUti
  h.addEventListener('pointerup',e=>{if(sx!=null&&e.clientX-sx>-10)chipHidSet(false);sx=null});h.addEventListener('pointercancel',()=>{sx=null});
  h.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();chipHidSet(false)}})}
 /* 로그아웃: geo-lock만 지우고 새로 고침 → 시작 비밀번호 화면. 자료·설정·이름(geo-user)은 이 기기에 그대로 남음 */
+function chipDkSync(){const a=document.querySelector('.chipbar .chdk a');if(!a)return;const d=document.documentElement.classList.contains('dark');
+ a.dataset.lb=d?'라이트':'다크';a.title=d?'라이트 모드로 (밝은 화면)':'다크 모드로 (어두운 화면)';a.setAttribute('aria-label',a.title);
+ a.innerHTML=d?'<svg class="ci" viewBox="0 0 24 24" aria-hidden="true" style="color:#fff"><path d="M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>'
+  :'<svg class="ci" viewBox="0 0 24 24" aria-hidden="true" style="color:#fff"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>'}
 function chipNmSync(){const a=document.querySelector('.chipbar .chnm a');if(!a)return;let n='';try{n=localStorage.getItem('geo-user')||''}catch(_){}
  a.dataset.lb=n||'이름 넣기';a.title=(n?'로그인 이름: '+n+' · 누르면 이름 바꾸기':'내 이름 넣기');a.setAttribute('aria-label',a.title)}
 function appReload(){try{const u=new URL(location.href);u.searchParams.set('r',Date.now().toString(36));location.replace(u.toString())}catch(_){location.reload()}}
 function appLogout(){if(!confirm('로그아웃할까요?\n시작 비밀번호 화면으로 돌아갑니다. 다시 열려면 비밀번호를 넣어야 합니다.\n이 기기의 자료·설정은 그대로 남습니다.'))return;
  try{localStorage.removeItem('geo-lock')}catch(_){}try{sessionStorage.setItem('geo-lockmsg','로그아웃했습니다. 다시 열려면 비밀번호를 넣어 주세요.')}catch(_){}location.reload()}
 function chipBar(){return map&&map._controlContainer&&map._controlContainer.querySelector('.chipbar')}
-function chipResort(){const bar=chipBar();if(!bar)return;chipOffApply();bar.querySelectorAll(':scope>.chsep').forEach(x=>x.remove());const ks=chipOrd();ks.push('ord','out','nm','rl','hide');
+function chipResort(){const bar=chipBar();if(!bar)return;chipOffApply();bar.querySelectorAll(':scope>.chsep').forEach(x=>x.remove());const ks=chipOrd();ks.push('ord','out','nm','rl','dk','hide');
  const now=[...bar.children].map(x=>x.dataset.ck),want=ks.filter(k=>now.includes(k)).concat(now.filter(k=>!ks.includes(k)));
  if(now.join()===want.join())return;for(const k of want){const el=[...bar.children].find(x=>x.dataset.ck===k);if(el)bar.appendChild(el)}}
 /* 2026-12-02 위쪽 아이콘 줄 묶음 구분칸: ⇅ 아이콘 정리 창의 묶음(CHIP_GRP)이 바뀌는 자리마다 .chsep(세로 선+묶음 이름)을 넣음.
    보이는 칩만 따짐(꺼진 칩·관리자가 끈 기능 칩 빼고), 묶음이 다 꺼지면 그 구분칸도 안 보임. 아이콘 정리·로그아웃·이름·새로고침 앞에도 선 하나.
    구분칸은 data-ck가 없어 순서·켜고 끄기 계산에는 안 끼고, 칩 줄이 바뀔 때마다 다시 맞춤 */
-const CHIP_TAIL=['ord','out','nm','rl','hide'];
+const CHIP_TAIL=['ord','out','nm','rl','dk','hide'];
 function chipSepSync(){const bar=chipBar();if(!bar)return;if(getComputedStyle(bar).display==='none')return;
  const ch=[...bar.children].filter(x=>!x.classList.contains('chsep')),want=[];let pg=null;
  for(const x of ch){const k=x.dataset.ck;if(!k||getComputedStyle(x).display==='none')continue;const g=CHIP_TAIL.includes(k)?'tail':(CHIP_GRP[chipGrpOf(k)]||{}).k;
