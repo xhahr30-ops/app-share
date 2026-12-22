@@ -16290,7 +16290,7 @@ window.pipePopAb=async fi=>{fi=+fi;const f=PIPE.feats[fi];if(!f||!f.properties||
  if(on&&!confirm('이 관로를 폐관 표시(빨간 점선)할까요?\n· 현장 수정 기록 · 직원 공유\n· 되돌리기: 다시 정보창 ♻ 되살리기 또는 🛠 편집 Ctrl+Z'))return;
  try{map.closePopup()}catch(_){}await pedToggleDel(fi);try{p2MvToast(on?'🚫 폐관 표시했습니다 (빨간 점선)':'♻ 되살렸습니다')}catch(_){}};
 async function pedToggleDel(fi){const r=pedBegin(fi);r.del=r.del?0:Date.now();await pedCommit([r],r.del?'폐관 표시':'되살리기')}
-function pedGeom(parts,type){const ps=parts.map(p=>p.map(c=>[+(+c[0]).toFixed(7),+(+c[1]).toFixed(7)]));return ps.length===1&&type!=='MultiLineString'?{type:'LineString',coordinates:ps[0]}:{type:'MultiLineString',coordinates:ps}}
+function pedGeom(parts,type){const ps=parts.map(p=>p.map(c=>[+(+c[0]).toFixed(8),+(+c[1]).toFixed(8)]));return ps.length===1&&type!=='MultiLineString'?{type:'LineString',coordinates:ps[0]}:{type:'MultiLineString',coordinates:ps}}
 /* 2026-12-22 사용자 'TR 안 먹힘'(줌 26.5에서 0.17m 꼬리) 원인: '원래와 같은 모양인지'를 geoSig(점 개수+좌표 합 소수 5자리 ≈ 1m)로 봐서
    점 개수가 같고 1m 안쪽만 바뀐 TR·EX·LEN 등은 '안 바뀜'으로 지워짐 → 메시지만 나오고 관로는 그대로. 좌표를 그대로 비교(cadSetG와 같은 방식) */
 async function pedSetGeom(fi,parts,label){const r=pedBegin(fi),f=PIPE.feats[fi],g=pedGeom(parts,f.geometry.type);
@@ -16962,7 +16962,10 @@ async function cadRot(v){if(FE.obj==='mk')return cadMkRot(v);const i=FAC.pt.inde
    관로 끝이 다른 관로 선에서 CAD_TOL(화면 4px, 0.2~1.5m) 안이면 만난 것으로 봄 */
 /* 폐관(빨간 점선)도 지도에 보이면 TR·EX 경계로 씀 — 2026-12-22 'Φ50이 폐관 점선에서 끝난 자리 TR·EX 안 됨'(폐관을 경계에서 빼고 있었음). 폐관 숨김(UI.pAbH)이면 뺌 */
 function cadAbBnd(){return cadAbOnly()||!UI.pAbH}
-function cadTol(){let m=.5;try{m=feMpp()*4}catch(_){}return Math.min(1.5,Math.max(.2,m))}
+/* 2026-12-22 사용자 'TR 안 됨'(줌 26 넘어 2cm 꼬리) 원인: 길이 한도가 화면과 상관없이 고정이었음 — 끝 허용 오차 최소 0.2m, '같은 점' 5cm(TR 끝·EX 최소), 좌표 소수 7자리(≈1cm)
+   → 모두 화면 기준: 허용 오차 4px(5mm~1.5m), 같은 점 1.5px(1mm~5cm), 좌표 소수 8자리(≈1mm). 화면에 떨어져 보이면 잘리고 정말 겹친 점만 무시 */
+function cadTol(){let m=.5;try{m=feMpp()*4}catch(_){}return Math.min(1.5,Math.max(.005,m))}
+function cadEps(){let m=.03;try{m=feMpp()*1.5}catch(_){}return Math.min(.05,Math.max(.001,m))}
 /* TR·EX 경계 후보 선분 [ax,ay,bx,by,fi] — 상수관로(PIPE 격자) + 지도에 보이는 최근 관로(②-1b P2, fi = -2-i).
    2026-12-22 사용자 'TR 안 됨'(경계가 보라색 2025 HIVP Φ150 최근 관로) → 보이는 최근 관로도 경계로 */
 function cadP2Vis(i){try{if(!P2.on||!map||map.getZoom()<11)return false;const f=P2.feats[i];if(!f)return false;const MV=p2MvSet();if(MV.size&&MV.has(p2MvSig(f)))return false;
@@ -16974,16 +16977,16 @@ function cadSegsNear(x0,y0,x1,y1,ex){const C=100,S=PIPE.segs,G=PIPE.grid,out=[];
   for(let i=0;i<P2.feats.length;i++){const b=P2.bb[i];if(!b||b[0]>e||b[2]<w||b[1]>n||b[3]<so||!cadP2Vis(i))continue;
    lineParts(P2.feats[i].geometry).forEach(p=>{for(let k=1;k<p.length;k++){const A=toM(p[k-1][0],p[k-1][1]),B=toM(p[k][0],p[k][1]);out.push([A[0],A[1],B[0],B[1],-2-i])}})}}}catch(er){console.warn('최근 관로 경계',er)}
  return out}
-function cadRay(x,y,dx,dy,R,ex){if(!PIPE.segs||!PIPE.grid)return null;const x2=x+dx*R,y2=y+dy*R,TL=cadTol();let bt=Infinity,bs=null;
+function cadRay(x,y,dx,dy,R,ex){if(!PIPE.segs||!PIPE.grid)return null;const x2=x+dx*R,y2=y+dy*R,TL=cadTol();let bt=Infinity,bs=null;const EP=cadEps();
  for(const s of cadSegsNear(Math.min(x,x2)-TL,Math.min(y,y2)-TL,Math.max(x,x2)+TL,Math.max(y,y2)+TL,ex)){
    const sx=s[2]-s[0],sy=s[3]-s[1],den=dx*sy-dy*sx;if(Math.abs(den)<1e-9)continue;const wx=s[0]-x,wy=s[1]-y,t=(wx*sy-wy*sx)/den,u=(wx*dy-wy*dx)/den;
-   const tu=TL/(Math.hypot(sx,sy)||1);if(u<-tu||u>1+tu||t<=.05||t>R)continue;if(t<bt){bt=t;bs=s}}
+   const tu=TL/(Math.hypot(sx,sy)||1);if(u<-tu||u>1+tu||t<=EP||t>R)continue;if(t<bt){bt=t;bs=s}}
  return bs?{t:bt,fi:bs[4]}:null}
 async function cadExtend(fi,cp){const f=PIPE.feats[fi],parts=lineParts(f.geometry).map(p=>p.map(c=>[c[0],c[1]])),ll=map.containerPointToLatLng(cp),q=toM(ll.lng,ll.lat);let bd=Infinity,bp=-1,bv=0;
  parts.forEach((p,pi)=>[0,p.length-1].forEach(vi=>{const m=toM(p[vi][0],p[vi][1]),d=Math.hypot(m[0]-q[0],m[1]-q[1]);if(d<bd){bd=d;bp=pi;bv=vi}}));
- const p=parts[bp];if(!p||p.length<2)return;const E=toM(p[bv][0],p[bv][1]);let k=bv===0?1:p.length-2,P=toM(p[k][0],p[k][1]);
- while(Math.hypot(E[0]-P[0],E[1]-P[1])<.05&&(bv===0?k<p.length-1:k>0)){k+=bv===0?1:-1;P=toM(p[k][0],p[k][1])}
- let dx=E[0]-P[0],dy=E[1]-P[1];const L0=Math.hypot(dx,dy);if(L0<.05){cadSay('끝 선이 너무 짧아 방향을 잡지 못했습니다.');return}dx/=L0;dy/=L0;
+ const p=parts[bp];if(!p||p.length<2)return;const EP=cadEps(),E=toM(p[bv][0],p[bv][1]);let k=bv===0?1:p.length-2,P=toM(p[k][0],p[k][1]);
+ while(Math.hypot(E[0]-P[0],E[1]-P[1])<EP&&(bv===0?k<p.length-1:k>0)){k+=bv===0?1:-1;P=toM(p[k][0],p[k][1])}
+ let dx=E[0]-P[0],dy=E[1]-P[1];const L0=Math.hypot(dx,dy);if(L0<EP){cadSay('끝 선이 너무 짧아 방향을 잡지 못했습니다.');return}dx/=L0;dy/=L0;
  const h=cadRay(E[0],E[1],dx,dy,CAD_EXMAX,fi);if(!h){cadSay(`이 끝 방향으로 ${CAD_EXMAX}m 안에 만나는 관로가 없습니다.`);return}
  const n=fromM(E[0]+dx*h.t,E[1]+dy*h.t);p[bv]=[n[1],n[0]];PE.sel=fi;PE.v=null;let id='';try{id=(h.fi<=-2?p2Attr(P2.feats[-2-h.fi]).id:attrOf(PIPE.feats[h.fi]).id)||''}catch(_){}
  await pedSetGeom(fi,parts,`연장 (EX) ${h.t.toFixed(2)}m`+(id?` · ${id}까지`:''));CAD.st='pick';cadSay(`⟼ ${h.t.toFixed(2)}m 늘였습니다`+(id?` (관로 ${esc(id)}까지)`:'')+' · 다음 끝 또는 Enter 끝')}
@@ -17004,7 +17007,7 @@ async function cadTrim(fi,cp){const f=PIPE.feats[fi],parts0=lineParts(f.geometry
  if(!parts0.length)return;const rest=parts0.filter((_,j)=>j!==pi).map(pp=>pp.map(c=>[c[0],c[1]])),parts=[parts0[pi]];
  const p=parts[0].map(c=>[c[0],c[1]]),{M,cum}=cadCum(p),LEN=cum[cum.length-1];let bc=0,bd=Infinity;
  for(let k=1;k<M.length;k++){const a=M[k-1],b=M[k],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;if(!L2)continue;let t=((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L2;t=t<0?0:t>1?1:t;const d=Math.hypot(a[0]+t*dx-q[0],a[1]+t*dy-q[1]);if(d<bd){bd=d;bc=cum[k-1]+t*Math.sqrt(L2)}}
- const E=.05,cA=cadCuts(fi,M,cum),cs=cA.filter(c=>c>E&&c<LEN-E),lo=cs.filter(c=>c<bc-E),hi=cs.filter(c=>c>bc+E),A=lo.length?Math.max(...lo):null,B=hi.length?Math.min(...hi):null;
+ const E=cadEps(),cA=cadCuts(fi,M,cum),cs=cA.filter(c=>c>E&&c<LEN-E),lo=cs.filter(c=>c<bc-E),hi=cs.filter(c=>c>bc+E),A=lo.length?Math.max(...lo):null,B=hi.length?Math.min(...hi):null;
  /* 2026-12-22 사용자 '20mm는 TR 안 됨': 큰 관로~폐관 사이 꼬리가 따로 한 관로(끝이 둘 다 다른 관로에 닿음)면 안쪽에 만나는 점이 없어 못 잘랐음
    → 양 끝이 모두 다른 관로에 닿은 토막만 통째로 지움(Ctrl+Z 되살리기). 한쪽만 닿은 급수관 등은 실수로 안 지워지게 예전처럼 안내만 */
  if(A==null&&B==null){if(!(cA.some(c=>c<=E)&&cA.some(c=>c>=LEN-E))){cadSay('이 관로와 만나는 다른 관로가 없어 자를 기준이 없습니다. (✂️ 나누기 또는 E 지우기를 쓰세요)');return}
