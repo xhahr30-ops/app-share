@@ -16675,10 +16675,19 @@ let FEP={k:'',o:null};
 function feProp(){if(typeof window.propHtml!=='function'||!FE.on)return;let k='',o=null,h=null;
  if(FE.obj==='pipe'&&PE.sel>=0&&PIPE.feats[PE.sel]){o=PIPE.feats[PE.sel];k='p'+PE.sel+JSON.stringify(o.properties||{})}
  else if(FE.obj==='fac'&&FE.sel>=0&&FAC.pt[FE.sel]){o=FAC.pt[FE.sel];k='f'+FE.sel+(FAC.cl[FE.sel]?'c':'')+JSON.stringify(o.p||{})+o.c}
+ /* 2026-12-22 '소블록을 눌렀는데 소블록 속성이 안 보임': 🗺️ 소블록 탭(고칠 대상 소블록·관리블록·유량계구역·급수구역)도 */
+ else if(FE.obj==='blk'&&typeof BE!=='undefined'&&BE.sel>=0){const fc=beFC();o=fc&&fc.features[BE.sel];if(o){const d=BE.draft&&BE.draft.get(BE.sel);k='b'+BE.tg+':'+BE.sel+JSON.stringify(o.properties||{})+(d?JSON.stringify(d).length:'')}}
  if(!o||k===FEP.k&&o===FEP.o)return;FEP.k=k;FEP.o=o;
- try{if(k[0]==='p'){const p=lineParts(o.geometry)[0]||[],c=p.length===2?[(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2]:p[Math.floor(p.length/2)];h=pipePopFull(o,L.latLng(c[1],c[0]))}
+ try{if(k[0]==='b')h=feBlkProp(o,BE.sel,BE.tg);else if(k[0]==='p'){const p=lineParts(o.geometry)[0]||[],c=p.length===2?[(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2]:p[Math.floor(p.length/2)];h=pipePopFull(o,L.latLng(c[1],c[0]))}
   else h=facPopup(FE.sel)+elevPop(FAC.y[FE.sel],FAC.x[FE.sel])}catch(_){return}
  if(h)window.propHtml(h)}
+function feBlkProp(f,i,tg){const P=f.properties||{},d=BE.draft&&BE.draft.get(i);let ar=null;try{ar=turf.area(d?{type:'Feature',geometry:{type:f.geometry.type,coordinates:d},properties:{}}:f)}catch(_){}
+ const T={blk:['🔲 소블록','#c2410c'],mb:['🟪 관리블록',MB_C],mz:['💧 유량계구역',MZ_C],sz:['🟫 급수구역',SZ_C]}[tg]||['🔲 경계','#334155'];
+ const arH=ar!=null?`<div style="font-size:12px;margin-top:3px">면적 <b>${(ar/1e6).toFixed(3)}</b> km² (${Math.round(ar).toLocaleString()} m²)${d?' <small style="color:#b45309">· 고치는 중(반영 전)</small>':''}</div>`:'';
+ const hd=`<div style="font-size:11.5px;color:${T[1]};font-weight:700">${T[0]}</div>`;
+ if(tg==='blk')return hd+polyPopup(f)+arH;
+ const nm=tg==='mb'?mbName(f,i):tg==='mz'?mzName(f,i):szName(f,i),rows=Object.entries(P).filter(([k])=>k!=='_bbox');
+ return hd+`<b>${esc(nm)}</b>`+arH+(rows.length?`<table style="font-size:12px;margin-top:4px">${rows.map(([k,v])=>`<tr><td style="color:#64748b;padding-right:8px">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>`:'<div style="font-size:12px;color:#64748b">속성 칸 없음</div>')}
 {const _feUi=feUi;feUi=function(){const r=_feUi.apply(this,arguments);try{feProp()}catch(_){}return r}}
 function peClick(cp){if(Date.now()-PE.tapAt<400)return;const T=PE.tool;
  if(T==='new'){if(FE.cross){feMsg('십자선 켜짐: 지도를 움직여 맞춘 뒤 📍 점 찍기를 누르세요.');return}const s=peSnapAt(cp,-1);PE.draw.push(s);feUi();feMsg(`점 ${PE.draw.length}개 · `+(peSnapTxt(s)||'누른 자리'));peDraw();return}
