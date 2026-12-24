@@ -8753,15 +8753,21 @@ function mapLyrRestore(){if(!map||!lyrCtl||!lyrCtl._layers)return;const Ls=lyrCt
    배경 칸(일반·위성, OSM·Esri·브이월드)에만 setOpacity → 지명·도로·지적도·관로·시설물은 그대로 진함, 흐려진 만큼 흰 바탕이 비침(다크 화면도 흰 바탕).
    UI.bgOp(%)로 기억, 배경을 바꿔도 같은 값. 캡처·지금 화면 출력은 options.opacity(globalAlpha)를 이미 따름 ===== */
 let bgOpBox=null;
+/* 2026-12-24 사용자(위성 폰 캡처) '급수관 가독성': 흰 테두리만으로는 가는 하늘색 급수관이 밝은 지붕·흰 테두리에 묻힘 → 위성일 때(SATP) 급수관·100mm 이하 관은 진한 남색 테두리(pipeCase)+선 2.2px 이상 */
+let SATP=false;const SAT_CASE='#0b1f3a';
+function satThin(a){return a.use==='급수관'||a.dia==null||a.dia<=100}
+function pipeCase(l){if(!SATP||window.PIPE_WX||SHUT_PL||$('pBy').value==='bw')return;const f=l.feature,R=l._renderer,pts=l._parts;if(!f||!R||!R._drawing||!pts||!pts.length||l.options.dashArray||l.options.stroke===false)return;
+ if(f.properties&&f.properties._폐관)return;if(!satThin(attrOf(f)))return;const ctx=R._ctx;ctx.save();ctx.beginPath();for(const pt of pts){if(pt.length<2)continue;ctx.moveTo(pt[0].x,pt[0].y);for(let k=1;k<pt.length;k++)ctx.lineTo(pt[k].x,pt[k].y)}
+ ctx.setLineDash([]);ctx.globalAlpha=.9;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=SAT_CASE;ctx.lineWidth=(l.options.weight||1.6)+2.4;ctx.stroke();ctx.restore()}
 function bgOpBases(){return lyrCtl&&lyrCtl._layers?lyrCtl._layers.filter(x=>!x.overlay):[]}
 function bgOpApply(){if(!map)return;const t=Math.max(0,Math.min(90,Math.round(+UI.bgOp||0))),o=+(1-t/100).toFixed(2);
  bgOpBases().forEach(x=>{if((x.layer.options.opacity==null?1:x.layer.options.opacity)!==o)x.layer.setOpacity(o)});
  map.getContainer().classList.toggle('bgfade',t>0);const sat=bgOpBases().some(x=>/위성/.test(x.name)&&map.hasLayer(x.layer));
- map.getContainer().classList.toggle('satpipe',sat&&UI.satHalo!==false);const B=bgOpBox;if(!B)return;if(B.k){B.k.checked=UI.satHalo!==false;B.kw.style.display=sat?'':'none'}
+ map.getContainer().classList.toggle('satpipe',sat&&UI.satHalo!==false);{const v=!!(sat&&UI.satHalo!==false);if(v!==SATP){SATP=v;[PIPE.layer,PIPE.layerS].forEach(l=>{if(l&&l.setStyle)l.setStyle(pipeStyle)})}}const B=bgOpBox;if(!B)return;if(B.k){B.k.checked=UI.satHalo!==false;B.kw.style.display=sat?'':'none'}
  if(+B.r.value!==t)B.r.value=t;B.v.textContent=t+'%';B.q.forEach(b=>b.classList.toggle('on',+b.dataset.v===t));
  B.n.textContent=(sat?'🛰 위성 지도':'🗺 배경 지도')+' 투명도'}
 function bgOpInit(){if(bgOpBox||!map||!lyrCtl||!lyrCtl._container)return;const f=lyrCtl._section||lyrCtl._container.querySelector('.leaflet-control-layers-list');if(!f)return;
- const d=L.DomUtil.create('div','bgopw',f);d.innerHTML='<div class="leaflet-control-layers-separator"></div><div class="bgoph"><span class="bgopn"></span><b class="bgopv"></b></div><input type="range" min="0" max="90" step="5" class="bgopr" aria-label="배경 지도 투명도" title="오른쪽으로 끌수록 위성·배경 지도가 흐려져 관로·시설물이 잘 보입니다"><div class="bgopq">'+[0,30,50,70].map(v=>'<button type="button" data-v="'+v+'">'+v+'%</button>').join('')+'</div><label class="bgopk" title="위성 지도에서 상수관로·최근 관로 둘레에 흰 테두리를 그려 잘 보이게 합니다 (색은 그대로)"><input type="checkbox" class="bgopkc"> 관로 흰 테두리 (위성)</label>';
+ const d=L.DomUtil.create('div','bgopw',f);d.innerHTML='<div class="leaflet-control-layers-separator"></div><div class="bgoph"><span class="bgopn"></span><b class="bgopv"></b></div><input type="range" min="0" max="90" step="5" class="bgopr" aria-label="배경 지도 투명도" title="오른쪽으로 끌수록 위성·배경 지도가 흐려져 관로·시설물이 잘 보입니다"><div class="bgopq">'+[0,30,50,70].map(v=>'<button type="button" data-v="'+v+'">'+v+'%</button>').join('')+'</div><label class="bgopk" title="위성 지도에서 상수관로·최근 관로 둘레에 흰 테두리, 급수관·100mm 이하 가는 관에는 진한 남색 테두리를 그려 잘 보이게 합니다 (색은 그대로)"><input type="checkbox" class="bgopkc"> 관로 테두리 (위성)</label>';
  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
  bgOpBox={r:d.querySelector('.bgopr'),v:d.querySelector('.bgopv'),n:d.querySelector('.bgopn'),q:[...d.querySelectorAll('.bgopq button')],k:d.querySelector('.bgopkc'),kw:d.querySelector('.bgopk')};
  bgOpBox.k.addEventListener('change',()=>{UI.satHalo=bgOpBox.k.checked;bgOpApply();uiSave()});
@@ -8989,7 +8995,8 @@ function pipeStyle(f){const a=attrOf(f),by=$('pBy').value;let col='#64748b';
  const PX=window.PIPE_WX;let w=w0;if(PX)w=PX.fix||w0*(PX.mul||1);const mx=a=>PX&&(PX.fix||PX.mul)?w:Math.max(w,a);
  /* 📐 조판 '관로 색'(2026-12-15): PIPE_WX.col = 모든 상수관로 한 색 */
  if(PX&&PX.col){const pc=PX.col;if(f.properties&&f.properties._폐관)return{color:pc,weight:mx(1.5),opacity:.85,dashArray:'5 6'};return{color:pc,weight:w,opacity:1}}
- if(f.properties&&f.properties._폐관)return by==='bw'?{color:'#000',weight:mx(1.5),opacity:.8,dashArray:'5 6'}:{color:'#dc2626',weight:mx(2),opacity:.6,dashArray:'5 6'};if(SHUT_PL)return{color:'#94a3b8',weight:w,opacity:.75};if(by==='bw')return{color:col,weight:w,opacity:1};{const g=tbAllG(a);if(g)return{color:g===3?'#7c2d12':'#ca8a04',weight:mx(2.6),opacity:.95}}return{color:col,weight:w,opacity:.9}}
+ /* 2026-12-24 사용자 '폐관은 두께가 얇게해': 관경 상관없이 가는 선(1.2px, 삽도용 1px). 조판 종이 굵기(PIPE_WX)는 그대로 따름 */
+ if(f.properties&&f.properties._폐관){const tw=PX&&(PX.fix||PX.mul)?w:by==='bw'?1:1.2;return by==='bw'?{color:'#000',weight:tw,opacity:.8,dashArray:'4 4'}:{color:'#dc2626',weight:tw,opacity:.75,dashArray:'4 4'}}if(SHUT_PL)return{color:'#94a3b8',weight:w,opacity:.75};if(by==='bw')return{color:col,weight:w,opacity:1};{const g=tbAllG(a);if(g)return{color:g===3?'#7c2d12':'#ca8a04',weight:mx(2.6),opacity:.95}}return SATP&&satThin(a)?{color:col,weight:Math.max(w,2.2),opacity:1}:{color:col,weight:w,opacity:.9}}
 const catMap=new Map();function catCol(k){if(k==='미상')return '#94a3b8';if(!catMap.has(k))catMap.set(k,OTHER_COL[catMap.size%OTHER_COL.length]);return catMap.get(k)}
 function pipePopup(f){const a=attrOf(f),P=f.properties;
  const rows=[['레이어',a.layer||'-'],['관리번호',a.id||P._임시번호||''],['관경',a.dia!=null?a.dia+'mm':'-'],['재질',a.mat+(a.matRaw&&a.matRaw!==a.mat?` <small>(${esc(a.matRaw)})</small>`:'')],['용도',a.use],['설치연도',a.year??'-'],['경과연수',a.age!=null?a.age+'년'+(a.age>30?' ⚠️ 노후':''):'-'],['연장(계산)',(f._len||0).toFixed(1)+'m']];if(f._rk!=null)rows.push(['파손 위험',`<b>${f._rk}</b>점 · 누수 이력 ${f._rkn||0}건`]);
@@ -16577,7 +16584,7 @@ function hopXDraw(l){const hs=HOP.byX&&HOP.byX.get(l.feature);if(!hs||!hopOn())r
   ctx.beginPath();ctx.arc(p.x,p.y,r,0,2*Math.PI);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=1.6;ctx.strokeStyle='#0f766e';ctx.stroke();
   ctx.beginPath();const q=r*.62;ctx.moveTo(p.x-q,p.y);ctx.lineTo(p.x+q,p.y);ctx.moveTo(p.x,p.y-q);ctx.lineTo(p.x,p.y+q);ctx.lineWidth=1.5;ctx.stroke()}
  ctx.restore()}
-function pipeUpd(){hopUpd.call(this);try{if(this._renderer&&this._renderer._drawing&&this.feature&&HOP.byX&&HOP.byX.has(this.feature))hopXDraw(this)}catch(_){}try{if(this._renderer&&this._renderer._drawing&&this.feature&&faOn())faDraw(this)}catch(_){}}
+function pipeUpd(){try{pipeCase(this)}catch(_){}hopUpd.call(this);try{if(this._renderer&&this._renderer._drawing&&this.feature&&HOP.byX&&HOP.byX.has(this.feature))hopXDraw(this)}catch(_){}try{if(this._renderer&&this._renderer._drawing&&this.feature&&faOn())faDraw(this)}catch(_){}}
 function faRedraw(){const R=PIPE.rd;if(R&&R._redraw&&R._map){R._redrawBounds=null;R._redraw()}else renderPipes()}
 /* ---- 교차점 누르기: 정보창 + 넘어가는 관 바꾸기·숨기기·자동으로 ---- */
 function hopHitAt(cp){if(!hopOn()||!HOP.list.length)return -1;const ll=map.containerPointToLatLng(cp),R=HOP_HIT*156543.03392*Math.cos(ll.lat*Math.PI/180)/2**map.getZoom(),[px,py]=toM(ll.lng,ll.lat);let bd=R,bi=-1;
