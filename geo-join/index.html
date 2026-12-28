@@ -7155,7 +7155,7 @@ function plblP2(cand,b,fk){const w=b.getWest(),e=b.getEast(),s=b.getSouth(),n=b.
   if(!bs)return;const A=map.latLngToContainerPoint([bs[0][1],bs[0][0]]),B=map.latLngToContainerPoint([bs[1][1],bs[1][0]]),len=Math.hypot(B.x-A.x,B.y-A.y);
   if(len<24*fk)return;cand.push({c,A,B,len,p2:1})})}
 /* 🟦 시설관리팀 관로 라벨 후보(2026-12-23 '시설관리팀 관로 라벨 설정은?'): p3Draw와 같은 보이기 규칙(켜진 용도·용도별 시작 줌), 형식은 관로 라벨 설정(매설년도/관종/구경 등)을 따름. 글자는 진한 청록 */
-function plblP3(cand,b,fk){const w=b.getWest(),e=b.getEast(),s=b.getSouth(),n=b.getNorth(),z=map.getZoom();
+function plblP3(cand,b,fk){const w=b.getWest(),e=b.getEast(),s=b.getSouth(),n=b.getNorth(),z=map.getZoom();try{p3MvSync()}catch(_){}
  const key=[PLB.m,P3.feats.length,P3.v&&P3.v.at].join('|');if(key!==PLB.k3){PLB.k3=key;PLB.c3=new Map()}
  P3.feats.forEach((f,i)=>{const bb=P3.bb[i];if(!bb||bb[2]<w||bb[0]>e||bb[3]<s||bb[1]>n)return;if(!p3Vis(i,z))return;
   let c=PLB.c3.get(i);if(!c){const a=p2Attr(f);c={t:plblText(a),d:a.dia||0};PLB.c3.set(i,c)}if(!c.t||(c.d&&c.d<=50&&z<PLB_MZ))return;
@@ -16760,9 +16760,16 @@ function pedInfo(){const box=$('pedBox');if(!box)return;const L=pedLive(),nh=hop
 function peVerts(fi){const f=PIPE.feats[fi],r=[];if(!f)return r;lineParts(f.geometry).forEach((p,pi)=>p.forEach((c,vi)=>r.push({pi,vi,n:p.length,c,cp:map.latLngToContainerPoint([c[1],c[0]])})));return r}
 /* 2026-12-17 사용자 '상수관로가 폐관에 우선 붙는 문제': 폐관(빨간 점선)과 쓰는 관로가 겹치거나 붙어 있으면 쓰는 관로 먼저.
    폐관은 쓰는 관로보다 화면 4픽셀 넘게 더 가까울 때만(= 폐관을 똑바로 눌렀을 때) 잡음 */
-function peHit(cp,all){const ll=map.containerPointToLatLng(cp),m=feMpp();const ab=all!==false&&cadAbOnly();let h=nearestPipe(ll.lng,ll.lat,PE_HIT*m,ab?'ab':all!==false);if(!h)return -1;
+function peHit(cp,all){const ll=map.containerPointToLatLng(cp),m=feMpp();const ab=all!==false&&cadAbOnly();let h=nearestPipe(ll.lng,ll.lat,PE_HIT*m,ab?'ab':all!==false);PE.hpx=Infinity;if(!h)return -1;
  if(!ab)
- if(all!==false&&PIPE.feats[h.fi]&&PIPE.feats[h.fi].properties._폐관){const q=nearestPipe(ll.lng,ll.lat,PE_HIT*m,false);if(q&&q.d-h.d<4*m&&!(PIPE.hm&&PIPE.hm[q.fi]))h=q}const f=PIPE.feats[h.fi];if(PIPE.hm&&PIPE.hm[h.fi])return -1;/* 끈 레이어·항목 관로는 안 잡힘 */return f&&!f.properties._빈?h.fi:-1}
+ if(all!==false&&PIPE.feats[h.fi]&&PIPE.feats[h.fi].properties._폐관){const q=nearestPipe(ll.lng,ll.lat,PE_HIT*m,false);if(q&&q.d-h.d<4*m&&!(PIPE.hm&&PIPE.hm[q.fi]))h=q}const f=PIPE.feats[h.fi];if(PIPE.hm&&PIPE.hm[h.fi])return -1;/* 끈 레이어·항목 관로는 안 잡힘 */if(f&&!f.properties._빈){PE.hpx=h.d/m;return h.fi}return -1}
+/* 🟦 시설관리팀 관로도 캐드 명령으로 고치기 (2026-12-28 사용자 A안 '누르면 옮기고 바로 편집'):
+   명령·고르기로 누른 자리에 시설관리팀 관로가 상수관로보다 가깝거나 상수관로가 없으면 → 그 관을 상수관로 레이어로 옮기고(MA와 같은 기록 r.p3) 새 관로 번호를 돌려줌.
+   옮기기는 ↶ 한 번 따로(Ctrl+Z 두 번 = 고친 것·옮긴 것 모두 되돌림). MA(레이어 맞추기)·폐관만 고르기(ABS)·십자선 미리보기는 그대로 */
+function peHitP3(cp,all){const fi=peHit(cp,all);
+ try{if(typeof P3==='undefined'||!P3.on||!P3.feats||!P3.feats.length||typeof p3HitAt!=='function'||(all!==false&&cadAbOnly()))return fi;if(typeof CAD!=='undefined'&&CAD.cmd==='match')return fi;
+  const j=p3HitAt(map.containerPointToLatLng(cp));if(j<0)return fi;if(fi>=0&&PE.hpx<=P3.hpx+.5)return fi;
+  const n=p3MvNow(j);return n>=0?n:fi}catch(e){console.warn('시설관리팀 관로 편집',e);return fi}}
 /* 놓을 자리: 시설물 점(밸브 등)이 가까우면 시설물, 아니면 관로 선·끝 (ex = 지금 고치는 관로는 빼고)
    facOnly = 가운데 꼭짓점: 시설물에만 붙고 다른 관로 선에는 안 붙음 */
 /* 자석에서 뺄 시설물(2026-12-17): ① 레이어에서 끄거나 이 줌에서 안 보이는 시설물(안 보이는 점에 붙어 폐관 쪽으로 끌려감)
@@ -16869,9 +16876,9 @@ function feBlkProp(f,i,tg){const P=f.properties||{},d=BE.draft&&BE.draft.get(i);
 {const _feUi=feUi;feUi=function(){const r=_feUi.apply(this,arguments);try{feProp()}catch(_){}return r}}
 function peClick(cp){if(Date.now()-PE.tapAt<400)return;const T=PE.tool;
  if(T==='new'){if(FE.cross){feMsg('십자선 켜짐: 지도를 움직여 맞춘 뒤 📍 점 찍기를 누르세요.');return}const s=peSnapAt(cp,-1);PE.draw.push(s);feUi();feMsg(`점 ${PE.draw.length}개 · `+(peSnapTxt(s)||'누른 자리'));peDraw();return}
- if(T==='cut'){if(FE.cross){feMsg('십자선 켜짐: 지도를 움직여 맞춘 뒤 ✂️ 여기서 나누기를 누르세요.');return}const fi=peHit(cp,false);if(fi<0){feMsg('누른 자리 가까이 관로가 없습니다.');return}
+ if(T==='cut'){if(FE.cross){feMsg('십자선 켜짐: 지도를 움직여 맞춘 뒤 ✂️ 여기서 나누기를 누르세요.');return}const fi=peHitP3(cp,false);if(fi<0){feMsg('누른 자리 가까이 관로가 없습니다.');return}
   peCutAt(fi,cp,null).catch(er=>feMsg('<span class="c-rd">나누기 실패: '+esc(er.message||er)+'</span>'));return}
- const fi=peHit(cp,true);PE.sel=fi;PE.v=null;feUi();peDraw();if(fi<0){const w=cadP2Why(cp);if(w)feMsg(w)}}
+ const fi=peHitP3(cp,true);PE.sel=fi;PE.v=null;feUi();peDraw();if(fi<0){const w=cadP2Why(cp);if(w)feMsg(w)}}
 function peDown(e,cp){if(PE.tool!=='sel'||PE.sel<0)return false;const vs=peVerts(PE.sel);let best=null,bd=PE_VHIT;
  for(const v of vs){const d=Math.hypot(v.cp.x-cp.x,v.cp.y-cp.y);if(d<bd){bd=d;best=v}}
  const parts=lineParts(PIPE.feats[PE.sel].geometry).map(p=>p.map(c=>[c[0],c[1]]));let D=null;
@@ -16932,7 +16939,7 @@ const CAD_HELP=[['L','새 관로 (LINE) — 점을 누르거나, 마우스로 �
  ['LOF','레이어 끄기 (LAYOFF) — 누른 관로·시설·사진(종류)·그림(묶음)·수용가 점의 레이어를 끔 · 여러 번 · Enter 끝','관로·시설'],
  ['LON','레이어 다시 켜기 — LOL·LOF 하기 전으로 되돌림','모두'],
  ['RE','다시 그리기 (REGEN) — 관로·시설·라벨을 지금 상태로 다시 그림 (꺼진 레이어는 그대로)','모두'],
- ['MA','레이어 맞추기 (MATCHPROP) — 원본을 누르고 바꿀 것을 차례로 누름. 관로 = 원본 레이어로(속성은 그대로, 자홍색 최근 관로는 상수관로로 옮기며), 그림 = 원본 묶음으로','관로·그리기'],['J','합치기 (JOIN) — 끝이 맞닿은 두 관로를 하나로 ('+CAD_JMAX+'m 안)','관로'],
+ ['MA','레이어 맞추기 (MATCHPROP) — 원본을 누르고 바꿀 것을 차례로 누름. 관로 = 원본 레이어로(속성은 그대로, 자홍색 최근 관로·🟦 시설관리팀 관로는 상수관로로 옮기며), 그림 = 원본 묶음으로','관로·그리기'],['J','합치기 (JOIN) — 끝이 맞닿은 두 관로를 하나로 ('+CAD_JMAX+'m 안)','관로'],
  ['O','평행 관로 (OFFSET) — 간격(m) → 관로 → 만들 쪽','관로'],['DI','거리 재기 (DIST) — 두 점','모두'],['S','고르기','모두'],['U Ctrl+Z','되돌리기 (U 치고 Space 또는 Ctrl+Z) — 선 긋는 중이면 점 하나 취소','모두'],
  ['H P LI AR RC CI','🖍️ 그리기: 이동 · 펜 · 직선 · 화살표 · 네모 · 원 (LI·AR·RC·CI는 캐드식: 점 누르기 → 길이 숫자·직교·자석)','그리기'],
  ['T IC ER','🖍️ 그리기: 글자 · 아이콘 · 지우개','그리기'],['M CO RO E','그린 것 옮기기 · 복사 · 돌리기 · 지우기 (그리기 탭에서)','그리기'],
@@ -17053,9 +17060,9 @@ function cadClick(cp,e){if(!FE.on)return false;const cur=cadCur();if(!cur||cur==
  if(cur==='line'){if(FE.cross)return false;const s=cadOrthoS(peSnapAt(cp,-1),PE.draw[PE.draw.length-1]);PE.draw.push(s);feUi();feMsg(`점 ${PE.draw.length}개 · `+(peSnapTxt(s)||'누른 자리'));peDraw();cadUi();return true}
  CAD.shift=!!(e&&e.shiftKey);cadPick(cur,cp).catch(er=>{console.warn('캐드 명령',er);cadSay('<span class="c-rd">실패: '+esc(er.message||er)+'</span>')});return true}
 async function cadPick(cur,cp){const o=FE.obj,st=CAD.st;if(o==='mtr'&&cur==='move')return mvCadPick(cp);if(CAD_X.has(cur))return cadXPick(cur,cp);if(cur==='lol'||cur==='lof')return cadLoPick(cur,cp);if(cur==='match')return cadMaPick(cp);if(o==='mk'&&cur!=='dist')return cadMkPick(cur,cp);
- const pickPipe=()=>{const fi=peHit(cp,true);if(fi<0)cadSay(cadP2Why(cp)||'누른 자리 가까이 관로가 없습니다.');return fi};
+ const pickPipe=()=>{const fi=peHitP3(cp,true);if(fi<0)cadSay(cadP2Why(cp)||'누른 자리 가까이 관로가 없습니다.');return fi};
  const pickFac=()=>{const i=facHitAt(cp);if(i<0){cadSay('누른 자리에 시설이 없습니다.');return null}return FAC.pt[i]};
- if(cur==='abandon'){const fi=peHit(cp,true);if(fi<0){const i=typeof p2HitAt==='function'?p2HitAt(map.containerPointToLatLng(cp)):-1;if(i>=0){await p2AbOne(i);cadEnd();return}cadSay('누른 자리 가까이 관로가 없습니다.');return}PE.sel=fi;PE.v=null;await pedToggleDel(fi);cadEnd();cadSay(PIPE.feats[fi]&&PIPE.feats[fi].properties._폐관?'🚫 폐관 표시했습니다 (다시 AB = 되살리기)':'♻ 되살렸습니다');return}
+ if(cur==='abandon'){const fi=peHitP3(cp,true);if(fi<0){const i=typeof p2HitAt==='function'?p2HitAt(map.containerPointToLatLng(cp)):-1;if(i>=0){await p2AbOne(i);cadEnd();return}cadSay('누른 자리 가까이 관로가 없습니다.');return}PE.sel=fi;PE.v=null;await pedToggleDel(fi);cadEnd();cadSay(PIPE.feats[fi]&&PIPE.feats[fi].properties._폐관?'🚫 폐관 표시했습니다 (다시 AB = 되살리기)':'♻ 되살렸습니다');return}
  if(cur==='erase'){if(o==='pipe'){const fi=pickPipe();if(fi<0)return;await cadPedDel([fi]);CAD.st='pick';cadSay((CAD.hist||'')+' · 다음 관로 또는 Enter 끝');return}const f=pickFac();if(!f)return;await cadEraseFac(FAC.pt.indexOf(f));cadEnd();return}
  if(cur==='move'||cur==='copy'){
   if(CAD.many){if(st==='base'){CAD.base=cadPt(cp);CAD.st='to';cadSay(cadPrompt());return}return cadMoveTo(cadOrthoS(cadPt(cp),CAD.base))}
@@ -17219,10 +17226,14 @@ async function cadMaPick(cp){const o=FE.obj,st=CAD.st;
  if(o==='fac'){cadSay('시설물은 종류가 곧 레이어라 MA(레이어 맞추기)를 쓰지 않습니다. 관로(2)·그리기(4)에서 쓰세요.');return}
  if(o==='pipe'){/* 바꿀 관로(to): 최근 관로(자홍, 위에 그려짐)를 누르면 가까운 상수관로보다 먼저 (2026-12-22) */
   if(st==='to'&&!CAD.ab&&typeof p2HitAt==='function'){const i=p2HitAt(map.containerPointToLatLng(cp));if(i>=0&&i!==CAD.p2src)return cadMaP2(i)}
+  /* 🟦 시설관리팀 관로(상수관로 위 층) = 최근 관로 다음 (2026-12-23 사용자 'ma 기능') */
+  if(st==='to'&&!CAD.ab&&typeof p3HitAt==='function'){const j=p3HitAt(map.containerPointToLatLng(cp));if(j>=0)return cadMaP3(j)}
   const fi=st==='src'&&CAD.ab?cadAbSrc(cp):peHit(cp,true);
   if(fi<0){const i=typeof p2HitAt==='function'?p2HitAt(map.containerPointToLatLng(cp)):-1;
    if(i>=0&&st==='src'){if(!cadLyr({_레이어:p2Attr(P2.feats[i]).layer})){cadSay('누른 최근 관로에 레이어 이름이 없습니다.');return}CAD.p2src=i;CAD.fi=-1;PE.sel=-1;PE.v=null;feUi();peDraw();cadP2Hl(i);if(CAD.many)return cadMaMany();CAD.st='to';cadSay('✔ 원본으로 최근 관로를 골랐습니다 (하늘색 표시) · '+cadPrompt());return}
-   if(i>=0&&st==='to'){if(i===CAD.p2src){cadSay('원본 관로입니다. 레이어를 바꿀 다른 관로를 누르세요.');return}return cadMaP2(i)}cadSay(cadP2Why(cp)||'누른 자리 가까이 관로가 없습니다.');return}
+   if(i>=0&&st==='to'){if(i===CAD.p2src){cadSay('원본 관로입니다. 레이어를 바꿀 다른 관로를 누르세요.');return}return cadMaP2(i)}
+   if(st==='src'&&typeof p3HitAt==='function'&&p3HitAt(map.containerPointToLatLng(cp))>=0){cadSay('🟦 시설관리팀 관로는 원본으로 쓰지 않습니다. 원본은 상수관로(또는 최근 관로)를 누르고, 그다음 시설관리팀 관로를 누르세요.');return}
+   cadSay(cadP2Why(cp)||'누른 자리 가까이 관로가 없습니다.');return}
   if(st==='src'){CAD.p2src=null;CAD.fi=fi;PE.sel=fi;PE.v=null;feUi();peDraw();if(CAD.many)return cadMaMany();CAD.st='to';cadSay(cadPrompt());return}
   if(fi===CAD.fi){cadSay('원본 관로입니다. 레이어를 바꿀 다른 관로를 누르세요.');return}
   const S=cadMaS(),lyr=cadLyr(S);if(!lyr){cadSay('원본 관로에 레이어 이름이 없습니다.');return}
@@ -17274,8 +17285,10 @@ function cadDragSt(){const c=CAD.cmd,o=FE.obj;if(!FE.on||!c)return false;
    예전엔 SEL.fi(상수관로)만 세어 0개 → 끌어도 안 골라진 것처럼 보이고 누르기만 하나씩 됐음. MA에서는 SEL.p2도 대상(상수관로로 옮기며 원본 레이어). */
 function cadMaP2List(){if(FE.obj!=='pipe'||CAD.cmd!=='match'||typeof SEL==='undefined'||!SEL.p2||!SEL.p2.size||typeof P2==='undefined'||!P2.feats)return [];
  let mv=null;try{mv=p2MvSet()}catch(_){}return [...SEL.p2].filter(i=>{const f=P2.feats[i];return f&&f.geometry&&i!==CAD.p2src&&!(mv&&mv.has(p2MvSig(f)))})}
-function cadDragN(){return FE.obj==='pipe'?cadManyPipes().length+cadMaP2List().length:FE.obj==='fac'?cadManyFacs().length:0}
-async function cadDragRun(){const c=CAD.cmd,o=FE.obj,mn=o==='pipe'?cadManyPipes():cadManyFacs();if(!mn.length&&!cadMaP2List().length){cadSay('고른 것이 없습니다. '+cadPrompt());return}
+function cadMaP3List(){if(FE.obj!=='pipe'||CAD.cmd!=='match'||typeof SEL==='undefined'||!SEL.p3||!SEL.p3.size||typeof P3==='undefined'||!P3.feats)return [];
+ const mv=p3MvSet();return [...SEL.p3].filter(i=>{const f=P3.feats[i];return f&&f.geometry&&!mv.has(p2MvSig(f))})}
+function cadDragN(){return FE.obj==='pipe'?cadManyPipes().length+cadMaP2List().length+cadMaP3List().length:FE.obj==='fac'?cadManyFacs().length:0}
+async function cadDragRun(){const c=CAD.cmd,o=FE.obj,mn=o==='pipe'?cadManyPipes():cadManyFacs();if(!mn.length&&!cadMaP2List().length&&!cadMaP3List().length){cadSay('고른 것이 없습니다. '+cadPrompt());return}
  CAD.many=mn;if(c==='match')return cadMaMany();CAD.fi=-1;CAD.fac=null;if(o==='pipe'){PE.sel=-1;PE.v=null}else FE.sel=-1;feUi();return cadManyStart(c)}
 /* 2026-12-22 사용자 '편집 모드에서 마우스 드래그 선택 기능' + '위에서 아래·아래에서 위로 드래그': 명령 없이도 🛠 편집 관로·시설물 탭 ✋ 고르기에서
    마우스 왼쪽으로 끌면 네모로 여러 개 고름(관로 위→아래 창·아래→위 걸치기, Ctrl·Alt = 빼기). 고른 관로 꼭짓점·고른 시설 끌어 옮기기가 먼저.
@@ -17310,7 +17323,7 @@ function cadDragInit(){if(CAD.dragOn||!map)return;CAD.dragOn=1;const mc=map.getC
 {const f1=feUi;feUi=function(){f1.apply(this,arguments);try{cadDragInit()}catch(e){console.warn('명령 뒤 끌어 고르기',e)}}}
 /* 고른 게 있으면: 누르기 = 더하기·빼기(명령 바로 안 함), Enter = 모두에 실행 */
 {const c0=cadClick;cadClick=function(cp,e){if(FE.on&&cadDragSt()&&cadDragN()){
-  if(FE.obj==='pipe'){/* MA: 최근 관로(자홍, 위에 그려짐)를 누르면 밑 상수관로보다 최근 관로를 먼저 고름 */let ok=false;if(CAD.cmd==='match'&&typeof p2HitAt==='function'){const i=p2HitAt(map.containerPointToLatLng(cp));if(i>=0&&i!==CAD.p2src){selToggleP2(i,e&&(e.ctrlKey||e.altKey||e.metaKey)?-1:0);ok=true}}if(!ok)ok=selTapCp(cp);if(!ok)cadSay('누른 자리 가까이 고를 관로가 없습니다. '+cadPrompt());else cadSay(cadPrompt());return true}
+  if(FE.obj==='pipe'){/* MA: 최근 관로(자홍, 위에 그려짐)를 누르면 밑 상수관로보다 최근 관로를 먼저 고름 */let ok=false;if(CAD.cmd==='match'&&typeof p2HitAt==='function'){const i=p2HitAt(map.containerPointToLatLng(cp));if(i>=0&&i!==CAD.p2src){selToggleP2(i,e&&(e.ctrlKey||e.altKey||e.metaKey)?-1:0);ok=true}}if(!ok&&CAD.cmd==='match'&&typeof p3HitAt==='function'){const j=p3HitAt(map.containerPointToLatLng(cp));if(j>=0){selToggleP3(j,e&&(e.ctrlKey||e.altKey||e.metaKey)?-1:0);ok=true}}if(!ok)ok=selTapCp(cp);if(!ok)cadSay('누른 자리 가까이 고를 관로가 없습니다. '+cadPrompt());else cadSay(cadPrompt());return true}
   const i=facHitAt(cp);if(i<0){cadSay('누른 자리에 시설이 없습니다. '+cadPrompt());return true}cadFsToggle(i,e&&(e.ctrlKey||e.altKey||e.metaKey));cadSay(cadPrompt());return true}
  return c0.apply(this,arguments)}}
 {const s0=cadSubmit;cadSubmit=async function(){if(!CAD.buf.trim()&&cadDragSt()&&cadDragN()){CAD.buf='';return cadDragRun()}return s0.apply(this,arguments)}}
@@ -17320,7 +17333,7 @@ function cadDragInit(){if(CAD.dragOn||!map)return;CAD.dragOn=1;const mc=map.getC
 {const p1=cadPrompt;cadPrompt=function(){const t=p1.apply(this,arguments);return cadAbOnly()&&CAD.cmd?'<span class="c-rd">🚫 폐관만</span> · '+t:t}}
 /* Esc: 고른 것 풀기 (시설 → 관로 선택) */
 function cadManyClear(){if(FE.obj==='fac'&&CAD.fs.size){CAD.fs.clear();cadFsDraw();cadSay('고른 시설을 모두 풀었습니다.');return true}
- if(FE.obj==='pipe'&&typeof SEL!=='undefined'&&(SEL.fi.size||SEL.p2.size)){selPush();SEL.fi.clear();SEL.p2.clear();try{selDraw(true);selCardShow();selChip()}catch(_){}cadSay('고른 관로를 모두 풀었습니다. (☑ 선택 창 ↶ 로 되살리기)');return true}return false}
+ if(FE.obj==='pipe'&&typeof SEL!=='undefined'&&(SEL.fi.size||SEL.p2.size||SEL.p3.size)){selPush();SEL.fi.clear();SEL.p2.clear();SEL.p3.clear();try{selDraw(true);selCardShow();selChip()}catch(_){}cadSay('고른 관로를 모두 풀었습니다. (☑ 선택 창 ↶ 로 되살리기)');return true}return false}
 {const e0=cadEnd;cadEnd=function(){CAD.many=null;cadGapClr();return e0.apply(this,arguments)}}
 {const c0=cadClr;cadClr=function(){cadGapClr();return c0.apply(this,arguments)}}
 /* 여러 관로 수정 → 기록 하나(↶ 한 번) */
@@ -17336,7 +17349,7 @@ async function cadCommitMany(e,rs,label){if(!rs.length)return 0;PED.undo.push(e)
  const hq=typeof hopLocalMany==='function'&&typeof RP!=='undefined';if(hq)RP.hopQ=new Set();
  try{await pedCommit(rs,label)}finally{if(hq){const q=RP.hopQ;RP.hopQ=null;try{if(q&&q.size)hopLocalMany(q)}catch(err){console.warn('관로 교차',err)}}}return rs.length}
 /* 🗑 관로 지우기: 기존 관로 = 삭제 기록(r.rm), 현장 추가 관로 = 추가 취소(r.rv). ↶ 한 번에 되돌림 */
-async function cadPedDel(fis){const e=[],rs=[];let nA=0;for(const fi of fis){const f=PIPE.feats[fi];if(!f||!f.properties||f.properties._빈)continue;const r=cadRec(fi,e);if(!r)continue;if(r.add){r.rv=1;nA++}else r.rm=Date.now();rs.push(r)}
+async function cadPedDel(fis){const e=[],rs=[];let nA=0;for(const fi of fis){const f=PIPE.feats[fi];if(!f||!f.properties||f.properties._빈)continue;const r=cadRec(fi,e);if(!r)continue;if(r.add&&!r.p3){r.rv=1;nA++}else r.rm=Date.now();/* 시설관리팀에서 옮긴 관은 rv면 시설관리팀 선이 되살아나므로 지움 표시 */rs.push(r)}
  if(!rs.length){cadSay('지울 관로가 없습니다.');return 0}
  await cadCommitMany(e,rs,`관로 지우기 ${rs.length}개`);PE.sel=-1;PE.v=null;try{selDraw(true);selCardShow();selChip()}catch(_){}feUi();peDraw();
  cadSay(`🗑 관로 ${rs.length}개를 지웠습니다${nA?` (현장 추가 ${nA}개 포함)`:''} · Ctrl+Z = 되살리기`);return rs.length}
@@ -17378,9 +17391,13 @@ async function cadMaMany(){const o=FE.obj;
  let n2=0,sh='';if(L2.length){n2=await p2MvDo(L2,`속성 일치 (MA) 최근 관로 ${L2.length}개 → `+lyr);const R=P2MV.last||[];R.forEach(r=>{Object.assign(r.add,cadMaVals(S,r.add));if(S._폐관)r.del=Date.now()});
   if(R.length){if(R.length<=20)R.forEach(r=>pedRefresh(r));else pedReapply();await pedSave();sh=p2MvReveal(R)}
   try{R.forEach(r=>{const i=L2.find(j=>P2.feats[j]&&p2MvSig(P2.feats[j])===r.p2);if(i!=null)SEL.p2.delete(i)});selDraw(true);selCardShow();selChip()}catch(_){}}
+ /* 🟦 시설관리팀 관로(끌어 고른 SEL.p3): 같은 방식 (p3MvDo 한 번 = ↶ 한 번) */
+ const L3=cadMaP3List();let n3=0;if(L3.length){n3=await p3MvDo(L3,`속성 일치 (MA) 시설관리팀 관로 ${L3.length}개 → `+lyr);const R=P3MV.last||[];R.forEach(r=>{Object.assign(r.add,cadMaVals(S,r.add));if(S._폐관)r.del=Date.now()});
+  if(R.length){if(R.length<=20)R.forEach(r=>pedRefresh(r));else pedReapply();await pedSave();sh=sh||p2MvReveal(R)}
+  try{SEL.p3.clear();selDraw(true);selCardShow();selChip()}catch(_){}}
  const n=items.length?await cadMaSetMany(items,S,`레이어 맞추기 (MA) ${items.length}개`):0;cadEnd();try{feUi();peDraw()}catch(_){}
- const t=[];if(items.length)t.push(`관로 ${n}개`+(items.length>n?` (이미 같던 ${items.length-n}개)`:''));if(n2)t.push(`최근 관로 ${n2}개(상수관로 쪽으로 옮김)`);
- cadSay(t.length?`🖌 ${t.join(' · ')}를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다${/SAA010/i.test(lyr)?' (🏭 공업관 · 노랑)':''}${items.length?cadMaAbTxt(S):''} · 관경·재질 그대로 · Ctrl+Z ${items.length&&n2?'두 번':'한 번'}에 되돌리기${sh}`:'바꾼 관로가 없습니다.')}
+ const t=[];if(items.length)t.push(`관로 ${n}개`+(items.length>n?` (이미 같던 ${items.length-n}개)`:''));if(n2)t.push(`최근 관로 ${n2}개(상수관로 쪽으로 옮김)`);if(n3)t.push(`🟦 시설관리팀 관로 ${n3}개(상수관로 쪽으로 옮김)`);
+ cadSay(t.length?`🖌 ${t.join(' · ')}를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다${/SAA010/i.test(lyr)?' (🏭 공업관 · 노랑)':''}${items.length?cadMaAbTxt(S):''} · 관경·재질 그대로 · Ctrl+Z ${[items.length,n2,n3].filter(Boolean).length>1?[items.length,n2,n3].filter(Boolean).length+' 번':'한 번'}에 되돌리기${sh}`:'바꾼 관로가 없습니다.')}
 function cadMaSrcTxtF(f){const P=f.p||{},K=cadMaFacKeys(P,facKindInfo(f.k));return [facKindInfo(f.k).name,P[K.dia]?P[K.dia]+'mm':'',P[K.typ]||''].filter(Boolean).join(' ')}
 /* ===== 레이어 켜고 끄기 (2026-12-15 사용자 'LOL 선택레이어만 남기기, LOF 선택레이어만 끄기, RE 새로고침')
  관로 레이어 = _레이어 칸(MA와 같은 기준) → PIPE.lyH(끈 레이어, 새로고침 F5 하면 풀림). 시설물 레이어 = 종류 → FAC.hidden(레이어 창 체크와 같음, 기억됨).
@@ -17486,7 +17503,7 @@ async function cadFillet(a,cpa,b,cpb,cd){if(a===b){cadSay('같은 관로입니�
 const CAD_X=new Set(['zoom','mpol','area','zwin','mirror','scale','stretch','chamfer','explode','props','cbase','paste']);
 function cadXTg(o){if(o==='pipe'){const m=cadManyPipes();if(m.length)return m;return PE.sel>=0&&PIPE.feats[PE.sel]?[PE.sel]:[]}
  if(o==='fac'){const m=cadManyFacs();if(m.length)return m;return FE.sel>=0&&FAC.pt[FE.sel]?[FAC.pt[FE.sel]]:[]}return []}
-function cadXHit(o,cp){if(o==='pipe'){const fi=peHit(cp,true);if(fi<0){cadSay(cadP2Why(cp)||'누른 자리 가까이 관로가 없습니다.');return null}return fi}
+function cadXHit(o,cp){if(o==='pipe'){const fi=peHitP3(cp,true);if(fi<0){cadSay(cadP2Why(cp)||'누른 자리 가까이 관로가 없습니다.');return null}return fi}
  if(o==='fac'){const i=facHitAt(cp);if(i<0){cadSay('누른 자리에 시설이 없습니다.');return null}return FAC.pt[i]}
  if(o==='mk'){const m=mkHit(cp,10);if(!m){cadSay('누른 자리에 그린 것이 없습니다.');return null}return m}cadSay('여기서는 쓸 수 없습니다.');return null}
 function cadXWhat(o){return o==='pipe'?'관로':o==='fac'?'시설':'그림'}
@@ -26362,8 +26379,9 @@ try{rpInit()}catch(e){console.warn('교체 완료',e)}
    - 그려서 고르기: 네모·다각형·손 그리기·지금 화면 (➕ 더하기 / ➖ 빼기 모드)
    - 고른 관로: 하늘색 테두리(관로 층 바로 아래, 화면 둘레만) → ✏ 속성 한꺼번에 · ✅ 교체 완료 · ⬚ 개략공사비·SHP · 📊 엑셀
    - 보이는(켜진) 관로 층만 고름. 폐관·빈 자리는 빼고, 선택은 저장하지 않음(새로 고치면 지워짐). 관로 번호(fi)로 기억 → 기준자료를 다시 올리면 지움 */
-const SEL={fi:new Set(),p2:new Set(),p2src:null,kind:'all',miss:null,src:null,tap:false,mode:'add',part:true,svc:true,hist:[],rg:[],rgH:[],L:null,cv:null,ev:0,key:'',drawing:false,box:null,boxAt:0,open:false,fold:false,el:null};
+const SEL={fi:new Set(),p2:new Set(),p3:new Set(),p2src:null,kind:'all',miss:null,src:null,tap:false,mode:'add',part:true,svc:true,hist:[],rg:[],rgH:[],L:null,cv:null,ev:0,key:'',drawing:false,box:null,boxAt:0,open:false,fold:false,el:null};
 function selOk(){if(SEL.src&&SEL.src!==PIPE.raw){SEL.fi.clear();SEL.p2.clear();SEL.hist=[];SEL.rg=[];SEL.rgH=[]}SEL.src=PIPE.raw;
+ try{if(typeof P3!=='undefined'&&SEL.p3src!==P3.v){SEL.p3.clear();SEL.p3src=P3.v}}catch(_){}
  {const Q=selP2(),v=Q&&Q.v||null;if(SEL.p2src!==v){SEL.p2.clear();SEL.p2src=v}if(Q)for(const i of SEL.p2)if(!Q.feats[i])SEL.p2.delete(i)}
  {const ab=selAbOk();for(const fi of SEL.fi){const f=PIPE.feats[fi];if(!f||!f.properties||f.properties._빈||f.properties._폐관&&!ab)SEL.fi.delete(fi)}}return SEL.fi}
 function selFeats(){selOk();return [...SEL.fi].sort((a,b)=>a-b).map(fi=>({fi,f:PIPE.feats[fi]}))}
@@ -26394,7 +26412,10 @@ async function selCollect(R){await selP2Ready();const Q=selP2Live(),fi=new Set()
  if(SEL.kind!=='new'&&PIPE.feats)PIPE.feats.forEach((f,i)=>{if(selCan(f)&&selKindPipe(f)&&inR(f.geometry))fi.add(i)});
  if(Q&&Q.on&&!(typeof cadAbOnly==='function'&&cadAbOnly()))Q.feats.forEach((f,i)=>{if(!selP2Can(i,Q)||!inR(f.geometry))return;if(Q.diff&&Q.diff.nw.has(i)||SEL.p2All){p2.add(i);return}/* MA 끌기(p2All)는 기존 관로와 같은 자리여도 최근 관로 자체를 고름(2026-12-22 '관로연장과 상관없이 선택하면 레이어 변경') */
   const t=selP2Twin(f,Q);if(t>=0){if(!fi.has(t)){fi.add(t);tw++}}else p2.add(i)});
- return{fi,p2,tw,Q}}
+ /* 🟦 시설관리팀 관로: MA 끌기(p2All) 때만 — 상수관로로 옮기며 원본 레이어 (2026-12-23) */
+ const p3=new Set();if(SEL.p2All&&typeof P3!=='undefined'&&P3.on&&P3.feats.length&&!(typeof cadAbOnly==='function'&&cadAbOnly())){p3MvSync();const z=map.getZoom();
+  P3.feats.forEach((f,i)=>{if(!f||!f.geometry||!p3Vis(i,z))return;const b=P3.bb[i];if(R&&b&&(b[2]<R.bb[0]||b[0]>R.bb[2]||b[3]<R.bb[1]||b[1]>R.bb[3]))return;if(inR(f.geometry))p3.add(i)})}
+ return{fi,p2,tw,Q,p3}}
 function selKindMsg(){const Q=selP2Live();if(SEL.kind==='new'&&!Q)return '🆕 신설관로는 ②-1b 최근 관로(별도 관리)를 넣어야 고를 수 있습니다.';
  if(SEL.kind!=='all'&&Q&&!Q.on)return '레이어 창에서 최근 관로(별도 관리)를 켜야 최근 관로도 골라집니다.';return ''}
 async function selKindAll(){if(SEL.kind==='all')return;const t0=performance.now(),r=await selCollect(null);selOk();selPush();let n=0;
@@ -26412,10 +26433,11 @@ async function selByRing(ring,how,sub){let x0=Infinity,y0=Infinity,x1=-Infinity,
  const t0=performance.now(),r=await selCollect(R);SEL.miss=null;
  /* 고를 종류 때문에 0개면: 전체로 몇 개인지 세어 카드에 '전체로 다시 고르기' */
  if(!sub&&SEL.kind!=='all'&&!(r.fi.size+r.p2.size)&&PIPE.feats){const k0=SEL.kind;SEL.kind='all';let na=0;try{const ra=await selCollect(R);na=ra.fi.size}finally{SEL.kind=k0}if(na)SEL.miss={ring,how,n:na,k:k0}}
- selOk();selPush();SEL.rg.push({ring,bb:R.bb,sub:!!sub});let n=0;const hn=r.fi.size+r.p2.size;
+ selOk();selPush();SEL.rg.push({ring,bb:R.bb,sub:!!sub});let n=0;const hn=r.fi.size+r.p2.size+(r.p3?r.p3.size:0);
+ if(r.p3)r.p3.forEach(i=>{if(sub){if(SEL.p3.delete(i))n++}else if(!SEL.p3.has(i)){SEL.p3.add(i);n++}});
  r.fi.forEach(fi=>{if(sub){if(SEL.fi.delete(fi))n++}else if(!SEL.fi.has(fi)){SEL.fi.add(fi);n++}});r.p2.forEach(i=>{if(sub){if(SEL.p2.delete(i))n++}else if(!SEL.p2.has(i)){SEL.p2.add(i);n++}});
  const kd=SEL.kind!=='all'?SEL_KIND[SEL.kind]+' ':'',w=selKindMsg();
- selChanged(`${sub?'➖':'➕'} ${how}: ${kd}관로 ${n.toLocaleString()}개 ${sub?'뺌':'더함'}${hn>n?` (이미 ${sub?'없던':'고른'} ${(hn-n).toLocaleString()}개)`:''} · 선택 ${(SEL.fi.size+SEL.p2.size).toLocaleString()}개 (${Math.round(performance.now()-t0)}ms)${w&&!hn?' · '+w:''}${SEL.miss?` · ⚠ 범위 안 관로 ${SEL.miss.n.toLocaleString()}개는 고를 종류가 ${SEL_KIND[SEL.miss.k]}라 안 골라짐`:''}`);return n}
+ selChanged(`${sub?'➖':'➕'} ${how}: ${kd}관로 ${n.toLocaleString()}개 ${sub?'뺌':'더함'}${hn>n?` (이미 ${sub?'없던':'고른'} ${(hn-n).toLocaleString()}개)`:''} · 선택 ${(SEL.fi.size+SEL.p2.size+SEL.p3.size).toLocaleString()}개${SEL.p3.size?` (🟦 시설관리팀 ${SEL.p3.size.toLocaleString()}개)`:''} (${Math.round(performance.now()-t0)}ms)${w&&!hn?' · '+w:''}${SEL.miss?` · ⚠ 범위 안 관로 ${SEL.miss.n.toLocaleString()}개는 고를 종류가 ${SEL_KIND[SEL.miss.k]}라 안 골라짐`:''}`);return n}
 /* 지도 누르기: Shift+클릭 또는 ☝ 눌러 고르기 켜짐 → 정보창 대신 더하기·빼기. 처리했으면 true */
 function selMapTap(e){const oe=e&&e.originalEvent;if(!map||!PIPE.feats||!PIPE.feats.length)return false;if(!(oe&&oe.shiftKey)&&!SEL.tap)return false;
  if(Date.now()-SEL.boxAt<500){setTimeout(()=>map.closePopup(),0);return true}/* Shift+끌기 네모가 끝나며 생긴 클릭 */
@@ -26440,15 +26462,19 @@ function selTapCp(cp){const ll=map.containerPointToLatLng(cp);let f=typeof pipeH
 function selPane(){if(!map.getPane('selPane')){const p=map.createPane('selPane');p.style.zIndex=389;p.style.pointerEvents='none'}if(!SEL.cv)SEL.cv=L.canvas({pane:'selPane',padding:.3});return SEL.cv}
 function selDraw(force){if(!map||!PIPE.feats)return;if(!SEL.ev){SEL.ev=1;map.on('moveend zoomend',()=>{try{selDraw()}catch(_){}})}
  const z=map.getZoom(),B=map.getBounds().pad(.5);selOk();
- const key=[SEL.fi.size,SEL.p2.size,[...SEL.p2].slice(-2).join(','),[...SEL.fi].slice(-3).join(','),(typeof PED!=='undefined'&&PED.at)||0,z,B.toBBoxString()].join('|');if(!force&&key===SEL.key)return;SEL.key=key;
- const cv=selPane();if(!SEL.L)SEL.L=L.layerGroup().addTo(map);SEL.L.clearLayers();if(!SEL.fi.size&&!SEL.p2.size)return;
+ const key=[SEL.fi.size,SEL.p2.size,SEL.p3?SEL.p3.size:0,[...SEL.p2].slice(-2).join(','),[...SEL.fi].slice(-3).join(','),(typeof PED!=='undefined'&&PED.at)||0,z,B.toBBoxString()].join('|');if(!force&&key===SEL.key)return;SEL.key=key;
+ const cv=selPane();if(!SEL.L)SEL.L=L.layerGroup().addTo(map);SEL.L.clearLayers();if(!SEL.fi.size&&!SEL.p2.size&&!(SEL.p3&&SEL.p3.size))return;
  const w=B.getWest(),e=B.getEast(),s=B.getSouth(),n=B.getNorth(),wt=Math.max(3,Math.min(9,z-9));
  for(const fi of SEL.fi){const f=PIPE.feats[fi];if(!f)continue;const b=rpBox(f);if(b[2]<w||b[0]>e||b[3]<s||b[1]>n)continue;
   const ls=lineParts(f.geometry).map(q=>q.map(c=>[c[1],c[0]]));if(ls.length)L.polyline(ls,{renderer:cv,color:'#06b6d4',weight:wt+4,opacity:.8,lineCap:'round',interactive:false}).addTo(SEL.L)}
  /* 최근 관로는 그 층(392)이 관로 위라 테두리를 같은 층 위로 — 굵게 */
  const Q=selP2Live();if(Q&&SEL.p2.size){const ls=[];for(const i of SEL.p2){const b=Q.bb[i];if(!b||b[2]<w||b[0]>e||b[3]<s||b[1]>n)continue;ls.push(...lineParts(Q.feats[i].geometry).map(q=>q.map(c=>[c[1],c[0]])))}
   if(ls.length){if(!map.getPane('selPane2')){const p=map.createPane('selPane2');p.style.zIndex=393;p.style.pointerEvents='none'}if(!SEL.cv2)SEL.cv2=L.canvas({pane:'selPane2',padding:.3});
-   L.polyline(ls,{renderer:SEL.cv2,color:'#06b6d4',weight:wt+3,opacity:.55,lineCap:'round',interactive:false}).addTo(SEL.L)}}}
+   L.polyline(ls,{renderer:SEL.cv2,color:'#06b6d4',weight:wt+3,opacity:.55,lineCap:'round',interactive:false}).addTo(SEL.L)}}
+ /* 🟦 시설관리팀 관로(MA 끌기로 고른 것) — 같은 위 층에 주황 테두리 */
+ if(SEL.p3&&SEL.p3.size&&typeof P3!=='undefined'){const ls=[];for(const i of SEL.p3){const b=P3.bb[i],f=P3.feats[i];if(!f||!b||b[2]<w||b[0]>e||b[3]<s||b[1]>n)continue;ls.push(...lineParts(f.geometry).map(q=>q.map(c=>[c[1],c[0]])))}
+  if(ls.length){if(!map.getPane('selPane2')){const p=map.createPane('selPane2');p.style.zIndex=393;p.style.pointerEvents='none'}if(!SEL.cv2)SEL.cv2=L.canvas({pane:'selPane2',padding:.3});
+   L.polyline(ls,{renderer:SEL.cv2,color:'#f59e0b',weight:wt+3,opacity:.6,lineCap:'round',interactive:false}).addTo(SEL.L)}}}
 {const o=renderPipes;renderPipes=function(){const r=o.apply(this,arguments);try{selDraw(true)}catch(_){}return r}}
 
 /* ── 그려서 고르기: 네모·다각형·손 그리기 (⬚ 개략공사비 그리기와 같은 덮개) ── */
@@ -26721,7 +26747,7 @@ function selCmd(k){if(!map)return;
   case 'rect':case 'poly':case 'free':case 'view':SEL.open=true;selCardShow();selDrawRing(k);break;
   case 'dwOk':case 'dwBack':case 'dwX':if(SEL.drawAct)SEL.drawAct({dwOk:'ok',dwBack:'back',dwX:'x'}[k]);return;
   case 'undo':if(SEL.hist.length){const h=SEL.hist.pop();SEL.fi=new Set(h);SEL.p2=new Set(h.p2||[]);SEL.rg=SEL.rgH.pop()||[];selDraw(true)}break;
-  case 'clr':{const tn=SEL.fi.size+SEL.p2.size;if(tn&&(tn<20||confirm(`고른 관로 ${tn.toLocaleString()}개 선택을 지울까요?`))){selPush();SEL.fi.clear();SEL.p2.clear();SEL.rg=[];selDraw(true)}break}
+  case 'clr':{const tn=SEL.fi.size+SEL.p2.size;if(tn&&(tn<20||confirm(`고른 관로 ${tn.toLocaleString()}개 선택을 지울까요?`))){selPush();SEL.fi.clear();SEL.p2.clear();SEL.p3.clear();SEL.rg=[];selDraw(true)}break}
   case 'fit':{const Q=selP2Live(),fs=selFeats().map(o=>o.f).concat(Q?[...SEL.p2].map(i=>Q.feats[i]).filter(Boolean):[]);if(fs.length)rpFit(fs);break}
   case 'edit':selEdShow();return;case 'edGo':selEdGo();return;case 'edX':{const e=$('selEd');if(e)e.hidden=true;return}
   case 'rp':selRpShow();return;case 'rpGo':selRpGo();return;case 'rpDel':selRpDel();return;case 'rpWin':selRp();break;case 'ax':selAx();break;case 'xl':selXl();break;case 'p2mv':selP2Mv();return;case 'ab':selAbandon();return;case 'mg':{const fis=selFeats().map(o=>o.fi),p2=[...SEL.p2];if(!fis.length&&!p2.length){try{phToast('먼저 관로를 고르세요.',{ms:1800})}catch(_){}return}mgOpen({fis,p2});return}}
@@ -27269,10 +27295,10 @@ function p3Index(){const segs=[],own=[],grid=new Map();
   if((gx1-gx0+1)*(gy1-gy0+1)>4000)continue;for(let gx=gx0;gx<=gx1;gx++)for(let gy=gy0;gy<=gy1;gy++){const key=p2K(gx,gy);let c=grid.get(key);if(!c)grid.set(key,c=[]);c.push(si)}}}));
  return{segs:Float64Array.from(segs),own:Int32Array.from(own),grid}}
 /* 지금 줌·켜진 용도에서 보이는 관인가 */
-function p3Vis(i,z){const k=P3.cat[i],c=P3CM.get(k);return !!c&&!p3Hid(k)&&z>=c[3]}
+function p3Vis(i,z){const k=P3.cat[i],c=P3CM.get(k);return !!c&&!p3Hid(k)&&z>=c[3]&&!p3Moved(i)}
 function p3Pane(){if(!map.getPane('p3Pane')){const p=map.createPane('p3Pane');p.style.zIndex=391;p.style.pointerEvents='none'}if(!P3.cv)P3.cv=L.canvas({pane:'p3Pane',padding:.3});return P3.cv}
-function p3Draw(force){if(typeof map==='undefined'||!map)return;if(!P3.ev){P3.ev=1;map.on('moveend zoomend',()=>{try{p3Draw()}catch(_){}})}
- const z=map.getZoom(),B=map.getBounds().pad(.3),key=[P3.on,P3.hid.join(','),P3.feats.length,P3.v?P3.v.at:0,z,B.toBBoxString()].join('|');if(!force&&key===P3.key)return;P3.key=key;
+function p3Draw(force){if(typeof map==='undefined'||!map)return;try{p3MvSync()}catch(_){}if(!P3.ev){P3.ev=1;map.on('moveend zoomend',()=>{try{p3Draw()}catch(_){}})}
+ const z=map.getZoom(),B=map.getBounds().pad(.3),key=[P3.on,P3.hid.join(','),P3MV.ik,P3.feats.length,P3.v?P3.v.at:0,z,B.toBBoxString()].join('|');if(!force&&key===P3.key)return;P3.key=key;
  const cv=p3Pane();if(!P3.L)P3.L=L.layerGroup().addTo(map);P3.L.clearLayers();if(!P3.on||!P3.feats.length){try{plblSoon()}catch(_){}return}
  const w=B.getWest(),e=B.getEast(),s=B.getSouth(),n=B.getNorth(),G=new Map();
  P3.feats.forEach((f,i)=>{if(!p3Vis(i,z))return;const b=P3.bb[i];if(b[2]<w||b[0]>e||b[3]<s||b[1]>n)return;const k=P3.cat[i];let a=G.get(k);if(!a)G.set(k,a=[]);lineParts(f.geometry).forEach(q=>a.push(q.map(c=>[c[1],c[0]])))});
@@ -27282,14 +27308,65 @@ function p3Draw(force){if(typeof map==='undefined'||!map)return;if(!P3.ev){P3.ev
   if(k==='ind')L.polyline(a,{renderer:cv,interactive:false,lineCap:'round',color:'#a16207',weight:W+2.5,opacity:.9}).addTo(P3.L);
   L.polyline(a,{renderer:cv,interactive:false,lineCap:'round',color:PX&&PX.col||p3Col(k),weight:W,opacity:.92,dashArray:k==='etc'?'6 4':null}).addTo(P3.L)});try{plblSoon()}catch(_){}}
 /* 정보창: 누른 자리 7px 안, 보이는 관만 */
-function p3HitAt(ll){if(!P3.on||!P3.feats.length||!map||map.getZoom()<11)return -1;if(!P3.ix)P3.ix=p3Index();const z=map.getZoom(),r=156543.03392*Math.cos(ll.lat*Math.PI/180)/2**z*7,p=p3M(ll.lng,ll.lat),I=P3.ix;
+function p3HitAt(ll){if(!P3.on||!P3.feats.length||!map||map.getZoom()<11)return -1;p3MvSync();if(!P3.ix)P3.ix=p3Index();const z=map.getZoom(),r=156543.03392*Math.cos(ll.lat*Math.PI/180)/2**z*7,p=p3M(ll.lng,ll.lat),I=P3.ix;
  let best=-1,bd=r;const gx0=Math.floor((p[0]-r)/P2_C),gx1=Math.floor((p[0]+r)/P2_C),gy0=Math.floor((p[1]-r)/P2_C),gy1=Math.floor((p[1]+r)/P2_C);if((gx1-gx0+1)*(gy1-gy0+1)>900)return -1;
- for(let gx=gx0;gx<=gx1;gx++)for(let gy=gy0;gy<=gy1;gy++){const c=I.grid.get(p2K(gx,gy));if(c)for(let j=0;j<c.length;j++){const fi=I.own[c[j]];if(!p3Vis(fi,z))continue;const d=p2SegD(I.segs,c[j],p[0],p[1]);if(d<bd){bd=d;best=fi}}}return best}
+ for(let gx=gx0;gx<=gx1;gx++)for(let gy=gy0;gy<=gy1;gy++){const c=I.grid.get(p2K(gx,gy));if(c)for(let j=0;j<c.length;j++){const fi=I.own[c[j]];if(!p3Vis(fi,z))continue;const d=p2SegD(I.segs,c[j],p[0],p[1]);if(d<bd){bd=d;best=fi}}}P3.hpx=best>=0?bd/(r/7):Infinity;return best}
 function p3Pop(i){const f=P3.feats[i];if(!f)return '';const a=p2Attr(f),P=f.properties||{},c=P3CM.get(P3.cat[i])||P3C[5];let bk=a.blk;
  if(!bk)try{const m=midXY(f.geometry);if(m&&poly)bk=blkAt(m[0],m[1])||''}catch(_){}
  const dep=parseFloat(P.AVG_DEP??P.avg_dep),rows=[['자료',P3.v?P3.v.name:''],['용도',c[1]+(a.use&&a.use!=='미상'&&a.use!==c[1]?' ('+a.use+')':'')],['관리번호',a.id||'-'],['관경',a.dia!=null?a.dia+'mm':'-'],['재질',a.mat],['설치연도',a.year??'-'],['연장',(a.len!=null?a.len:Math.round(p3Len(f)*10)/10)+'m'],['평균 심도',isFinite(dep)&&dep>0?dep+'m':'-'],['소블록',bk||'-']];
  return `<b>🟦 시설관리팀 상수관로</b> <span style="display:inline-block;width:16px;height:4px;background:${p3Col(c[0])};vertical-align:middle"></span><div style="font-size:11px;color:#64748b">별도 레이어 · 분석(단수구역·공사 추천 등)은 ②-1 상수관로로만</div><table style="font-size:12px;margin-top:4px">${rows.map(([k,v])=>`<tr><td style="color:#64748b;padding-right:8px">${k}</td><td>${esc(v)}</td></tr>`).join('')}</table>`+
+  `<div style="margin-top:5px"><button type="button" class="btn ol" style="font-size:11.5px;padding:2px 8px" onclick="p3MvOne(${i})" title="이 관을 ②-1 상수관로 레이어로 옮김 (🛠 편집 ↶ 또는 🗑 추가 취소로 되돌림)">➡ 상수관로 레이어로 옮기기</button></div>`+
   `<details style="margin-top:4px;font-size:11px"><summary>원본 속성</summary>${Object.entries(P).map(([k,v])=>`${esc(k)}: ${esc(v)}`).join('<br>')}</details>`}
+/* ── 2026-12-23 사용자 '시설관리팀관로 상수관로 변경 검토'·'레이어 변경'·'ma 기능' → 카드에서 '최근 관로와 똑같이':
+   🟦 시설관리팀 관로도 MA(원본 누르고 → 시설관리팀 관 누르기·끌어 여러 개)·정보창 ➡ 단추로 ②-1 상수관로 레이어로 옮김.
+   옮긴 관 = PED '현장 추가' 기록(r.p3 = geoSig) — 최근 관로 옮기기(p2MvDo)와 같음 → Ctrl+Z·🛠 편집 ↶·🗑 추가 취소로 되돌림.
+   옮긴 시설관리팀 관은 선·라벨·누르기·끌어 고르기에서 뺌. 같은 자리에 기존관이 있어도 묻지 않음(최근 관로 MA와 같음) ── */
+const P3MV={set:null,sk:'',last:null,ik:''};
+function p3MvSet(){const R=(typeof PED!=='undefined'&&PED.recs)||[];let n=0,t=0;for(const r of R)if(r.p3){if(!r.rv)n++;if(r.t>t)t=r.t}const k=R.length+'|'+n+'|'+t;
+ if(P3MV.set&&P3MV.sk===k)return P3MV.set;const S=new Set();for(const r of R)if(r.p3&&!r.rv)S.add(r.p3);P3MV.set=S;P3MV.sk=k;return S}
+function p3MvSync(){const S=p3MvSet(),k=P3MV.sk+'|'+S.size+'|'+P3.feats.length+'|'+(P3.v?P3.v.at:0);if(P3MV.ik===k)return;P3MV.ik=k;const I=new Set();
+ if(S.size)P3.feats.forEach((f,i)=>{if(f&&f.geometry&&S.has(p2MvSig(f)))I.add(i)});P3.mvI=I}
+function p3Moved(i){return !!(P3.mvI&&P3.mvI.size&&P3.mvI.has(i))}
+/* 상수관로 레이어 이름 = 시설관리팀 용도 코드(SAA_CDE) → ②-1에서 쓰는 이름. MA로 옮기면 원본 레이어로 바뀜 */
+const P3LY={SAA001:'SAA001_취수관',SAA002:'SAA002_도수관',SAA003:'SAA003_송수관',SAA004:'SAA004_배수관',SAA005:'SAA005_급수관',SAA010:'SAA010_공업관로',SAA020:'SAA020_소방관'};
+function p3MvLy(f,a){const c=String((f.properties||{}).SAA_CDE??'').trim().toUpperCase();return P3LY[c]||(c?c+'_'+(a.use&&a.use!=='미상'?a.use:'용도미상'):'시설관리팀_용도미상')}
+function p3MvProps(f){const a=p2Attr(f),src=(PIPE.raw||[]).find(x=>x&&x.properties&&!x.properties._빈)||PIPE.feats.find(Boolean),S=src?src.properties:{};
+ const P={_레이어:p3MvLy(f,a),_시설관리팀:(P3.v&&P3.v.name)||'시설관리팀'};P[pedKey(S,'id')]=a.id||'';
+ if(a.dia!=null)P[pedKey(S,'dia')]=a.dia;if(a.mat&&a.mat!=='미상')P[pedKey(S,'mat')]=a.mat;if(a.use&&a.use!=='미상')P[pedKey(S,'use')]=a.use;if(a.year!=null)P[pedKey(S,'ymd')]=String(a.year);
+ let bk=a.blk;if(!bk)try{const m=midXY(f.geometry);if(m&&poly)bk=blkAt(m[0],m[1])||''}catch(_){}if(bk)P['소블록명']=bk;
+ P['연장']=Math.round((a.len!=null?a.len:p3Len(f))*100)/100;return P}
+async function p3MvDo(list,label){if(!PIPE.raw||!PIPE.raw.length){alert('②-1 상수관로(기존 관로)를 먼저 넣어 주세요.');return 0}
+ await pedLoad();const mv=new Set(p3MvSet()),t=Date.now(),by=pedBy(),b=pedId(),recs=[];
+ list.forEach((i,k)=>{const f=P3.feats[i];if(!f||!f.geometry)return;const sg=p2MvSig(f);if(mv.has(sg))return;mv.add(sg);
+  recs.push({id:b+'t'+k.toString(36),t,by,lb:label,add:p3MvProps(f),g:{type:f.geometry.type,coordinates:p2Rd(f.geometry.coordinates)},p:{},op:{},p3:sg})});
+ P3MV.last=recs;if(!recs.length)return 0;PED.recs.push(...recs);
+ if(recs.length<=20)recs.forEach(r=>pedRefresh(r));else pedReapply();
+ PED.undo.push(recs.map(r=>({id:r.id,b:null})));
+ try{chgPedMine(recs,label)}catch(_){}await pedSave();P3MV.set=null;try{peMarks();peDraw()}catch(_){}p3Draw(true);try{plblSoon()}catch(_){}return recs.length}
+async function p3MvOne(i){i=+i;const f=P3.feats[i];if(!f)return;try{map.closePopup()}catch(_){}
+ if(p3MvSet().has(p2MvSig(f))){p2MvToast('이미 상수관로로 옮긴 관입니다.');return}
+ const a=p2Attr(f);if(!confirm(`이 시설관리팀 관(${a.dia!=null?'Φ'+a.dia+' ':''}${a.mat&&a.mat!=='미상'?a.mat+' ':''}${Math.round(a.len!=null?a.len:p3Len(f))}m)을 ②-1 상수관로 레이어로 옮길까요?\n같은 자리에 기존 상수관로가 있으면 두 줄이 됩니다.`))return;
+ const n=await p3MvDo([i],'시설관리팀 관로 → 상수관로'),sh=n?p2MvReveal(P3MV.last):'';
+ if(n)p2MvToast(`➡ 상수관로로 옮겼습니다 (${P3MV.last[0].add._레이어} ${a.dia!=null?a.dia+'mm':''}).${sh?'\n'+sh.replace(/^ · /,''):''}\n되돌리려면 🛠 편집 ↶ 또는 그 관로를 골라 '🗑 추가 취소'를 누르세요.`)}
+window.p3MvOne=p3MvOne;
+/* 캐드 편집용 바로 옮기기(확인 창 없음, 동기) → 새 상수관로 번호 (2026-12-28) */
+function p3MvNow(j){const f=P3.feats[j];if(!f||!f.geometry||!PIPE.raw||!PIPE.raw.length||typeof PED==='undefined')return -1;const sg=p2MvSig(f);if(p3MvSet().has(sg))return -1;
+ const lb='시설관리팀 관로 → 상수관로 (캐드 편집)',r={id:pedId(),t:Date.now(),by:pedBy(),lb,add:p3MvProps(f),g:{type:f.geometry.type,coordinates:p2Rd(f.geometry.coordinates)},p:{},op:{},p3:sg};
+ PED.recs.push(r);pedRefresh(r);PED.undo.push([{id:r.id,b:null}]);P3MV.last=[r];P3MV.set=null;
+ try{chgPedMine([r],lb)}catch(_){}pedSave();try{p3Draw(true);plblSoon()}catch(_){}
+ const fi=PED.fi.get(r.id);if(fi==null)return -1;let sh='';try{sh=p2MvReveal([r])}catch(_){}
+ const a=p2Attr(f);p2MvToast(`🟦 시설관리팀 관로${a.dia!=null?' Φ'+a.dia:''}를 상수관로(${r.add._레이어})로 옮겨 편집합니다.${sh?'\n'+sh.replace(/^ · /,''):''}\nCtrl+Z 한 번 = 방금 고친 것, 한 번 더 = 옮기기까지 되돌림`);return fi}
+async function cadMaP3(i){const f=P3.feats[i];if(!f)return;if(p3MvSet().has(p2MvSig(f))){cadSay('이미 상수관로로 옮긴 관입니다.');return}
+ const S=cadMaS(),lyr=cadLyr(S);if(!lyr){cadSay('원본 관로에 레이어 이름이 없습니다.');return}
+ const n=await p3MvDo([i],'속성 일치 (MA) 시설관리팀 관로 → '+lyr);if(!n){cadSay('옮기지 못했습니다.');return}
+ const r=P3MV.last&&P3MV.last[0];if(r){Object.assign(r.add,cadMaVals(S,r.add));if(S._폐관)r.del=Date.now();pedRefresh(r);await pedSave()}
+ const sh=p2MvReveal(r?[r]:[]);
+ PE.sel=CAD.fi;feUi();peDraw();cadSay(`🖌 🟦 시설관리팀 관로를 <b>${esc(lyr)}</b> 레이어로 바꿨습니다${/SAA010/i.test(lyr)?' (🏭 공업관 · 노랑)':''}${S._폐관?' (🚫 원본이 폐관이라 빨간 점선)':''} · 상수관로 쪽으로 옮김 · 관경·재질·매설년도 그대로${sh} · Ctrl+Z 되돌리기 · 다음 관로 또는 Enter 끝`)}
+function selToggleP3(i,force){selOk();selPush();const had=SEL.p3.has(i),add=force?force>0:!had;if(add)SEL.p3.add(i);else SEL.p3.delete(i);
+ const a=p2Attr(P3.feats[i]);selChanged(`${add?'➕':'➖'} 🟦 시설관리팀 관로 ${a.id||''} ${add?(had?'(이미 선택)':'더함'):'뺌'} · 시설관리팀 ${SEL.p3.size.toLocaleString()}개`)}
+/* 되돌리기(↶·Ctrl+Z·🗑 추가 취소)로 옮긴 기록이 빠지면 시설관리팀 선을 다시 보이게 */
+{const o=pedReapply;pedReapply=function(){const r=o.apply(this,arguments);try{if(P3.feats.length){const k=P3MV.ik;p3MvSync();if(k!==P3MV.ik){p3Draw(true);plblSoon()}}}catch(_){}return r}}
+{const o=pedRefresh;pedRefresh=function(){const r=o.apply(this,arguments);try{if(P3.feats.length){const k=P3MV.ik;p3MvSync();if(k!==P3MV.ik){p3Draw(true);plblSoon()}}}catch(_){}return r}}
 /* ── 넣기: SHP 고치기(.shx 순서로 다시 엮기·지운 관 빼기·.cpg 채우기) ── */
 const P3FIX=(x,y)=>{const X=x-410000,Y=y-285000;return[x+259.799+1.8755e-6*X-1.529e-5*Y,y+3.9957+1.5186e-5*X+1.989e-6*Y]};
 function p3ShpFix(shp,shx,dbf){const S=new DataView(shp),D=new DataView(dbf),nR=D.getUint32(4,true),hl=D.getUint16(8,true),rl=D.getUint16(10,true),u8=new Uint8Array(dbf);
