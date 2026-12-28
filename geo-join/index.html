@@ -86,9 +86,14 @@
   /* 리본: 꺼진 기능 버튼을 빼고, 빈 묶음·빈 탭도 뺌 */
   ribTabs:function(T){var F=window.FEAT;return T.map(function(t){return Object.assign({},t,{g:t.g.map(function(g){return Object.assign({},g,{b:g.b?g.b.filter(function(x){return F.okA(x[0])}):g.b})}).filter(function(g){return (g.b&&g.b.length)||g.x})})}).filter(function(t){return t.g.length})},
   set:function(off){off=(off||[]).filter(function(k){return FEATS.some(function(f){return f.k===k})});
-   FEATS.forEach(function(f){R.classList.toggle('ft-'+f.k,off.indexOf(f.k)>=0)});SITE.off=off.slice();
+   FEATS.forEach(function(f){R.classList.toggle('ft-'+f.k,off.indexOf(f.k)>=0||!!(window.LITE&&window.LITE_FT.indexOf(f.k)>=0))});SITE.off=off.slice();
    try{if(window.__ribRe)window.__ribRe()}catch(e){}try{if(typeof aiUi==='function')aiUi()}catch(e){}try{var o=document.getElementById('chOrdBox');if(o)o.remove()}catch(e){}}};
  for(var i=0;i<SITE.off.length;i++)R.classList.add('ft-'+SITE.off[i]);
+ /* 🪶 가벼운 모드(2026-12-28 저가형 폰 B안): 이 기기에서만 켜짐(localStorage geolite, 현장 상관없이 기기 하나에 하나).
+    켜면 화면 효과를 끄고, 분석 기능 묶음(LITE_FT)을 본부 기능 끄기와 같은 ft- 방식으로 숨기고, 관로·사진·라벨·자동 받기를 줄임 */
+ window.LITE_FT=['hyd','leak','works','hx','ai','pg','oc','rp','food'];
+ try{window.LITE=localStorage.getItem('geolite')==='1'}catch(e){window.LITE=false}
+ if(window.LITE){R.classList.add('lite');for(var i=0;i<LITE_FT.length;i++)R.classList.add('ft-'+LITE_FT[i])}
  window.siteSwitch=function(){if(!confirm('현장을 바꿀까요? (지금: '+SITE.name+')\n시작 비밀번호 화면이 다시 뜹니다. 바꿀 현장의 비밀번호를 넣으면 그 현장으로 열립니다.\n지금 현장의 자료는 그대로 남습니다.'))return;try{localStorage.removeItem('geo-lock')}catch(e){}location.reload()};
  if(S!=='phg'){
  try{var LS=window.localStorage,P=Storage.prototype,g=P.getItem,st=P.setItem,rm=P.removeItem,ky=P.key,G=/^geo-(lock|site|sites|hq|user|uid)$/,PRE=SITE.pre,PL=PRE.length;
@@ -7110,7 +7115,7 @@ const PLB_MZ=20;function plblMob(){try{return matchMedia('(pointer:coarse)').mat
 function plblInit(){if(!map||PLB.cv)return;const p=map.createPane('plbl');p.style.zIndex=395;p.style.pointerEvents='none';
  PLB.cv=L.DomUtil.create('canvas','plbl-cv',p);PLB.cv.style.display='none';
  map.on('zoomstart',()=>{PLB.cv.style.display='none'});map.on('moveend zoomend resize',plblSoon)}
-function plblSoon(){if(!PLB.cv||PLB.raf)return;PLB.raf=requestAnimationFrame(()=>{PLB.raf=0;try{plblDraw()}catch(e){console.warn('관로 라벨',e)}})}
+function plblSoon(){if(!PLB.cv||PLB.raf)return;if(window.LITE&&map&&map.getZoom()<18){/* 🪶 가벼운 모드: 관로 라벨은 줌 18부터 */const c=PLB.cv.getContext('2d');if(c)c.clearRect(0,0,PLB.cv.width,PLB.cv.height);PLB.n=0;return}PLB.raf=requestAnimationFrame(()=>{PLB.raf=0;try{plblDraw()}catch(e){console.warn('관로 라벨',e)}})}
 function plblDraw(){const cv=PLB.cv;if(!cv||!map)return;PLB.n=0;const lo=lsOf('pl'),fp=+lo.px||+UI.lblPx||11,fk=fp/11;
  const z=map.getZoom(),onM=!!(PIPE.layer&&map.hasLayer(PIPE.layer)),onS=!!(PIPE.layerS&&map.hasLayer(PIPE.layerS));
  /* 2026-12-15: 🟣 최근관로(②-1b 별도 관리 관로)에도 같은 라벨 — 지도에 보이는 관만 */
@@ -7313,6 +7318,9 @@ function uiInit(){if(!map)return;plblInit();
 <label class="uif">앱을 열 때<select id="uiFsStart" class="msel">${opt([['auto','자동 (휴대폰은 전체 지도)'],['on','항상 전체 지도'],['off','평소 화면']])}</select></label>
 <label class="uif">주소창 숨기기 (브라우저 전체화면)<select id="uiFsNat" class="msel">${opt([['on','씀 — 들어갈 때 크롬 안내 문구가 뜸'],['off','쓰지 않음 — 문구 없음, 주소창은 보임']])}</select></label>
 <p class="uin">전체 지도로 시작하면 화면을 처음 누를 때 주소창까지 숨긴 전체화면이 됩니다 (브라우저 규칙상 누르기 전에는 못 켬). 처음 쓰는 기기는 자료 등록을 위해 평소 화면으로 시작합니다.<br>📲 크롬 메뉴 ⋮ › <b>홈 화면에 추가</b>(앱 설치)로 만든 아이콘으로 열면 안내 문구 없이 처음부터 꽉 찬 화면이 됩니다.</p>
+<div class="uig">🪶 가벼운 모드 (저가형 폰)</div>
+<label class="uif">이 기기에서<select id="uiLite" class="msel">${opt([['0','쓰지 않음 — 모든 기능'],['1','씀 — 현장 기본 기능만, 빠르게']])}</select></label>
+<p class="uin">느린 폰에서 켜면 화면 효과(움직임·흐림)를 끄고, 관로는 <b>줌 15</b>부터(급수관 줌 18부터)·관로 라벨 줌 18부터·교차 반원 없이 그리며, 사진은 화면 근처만, 3분 자동 받기는 쉬고 ⬇️ 지금 받기로 받습니다. 관망해석·누수 예측·공사 검토·수리 계산·AI·관망도 점검·보완작성·교체 완료·맛집은 숨깁니다(자료는 그대로). 주소찾기·사진 찍기·현장 일지·단수구역·긴급 점검·탐사기록·편집·직원 공유는 그대로 씁니다. 바꾸면 앱을 다시 엽니다.</p>
 <div class="uig">🎄 계절 장식</div>
 <label class="uif">머리글 장식<select id="uiSzn" class="msel">${opt([['auto','자동 — 날짜 따라 바뀜'],['off','끄기'],['winter','❄ 겨울'],['xmas','🎄 성탄'],['newyear','🌅 새해'],['seol','🧧 설날'],['spring','🌸 봄'],['summer','☀ 여름'],['autumn','🍁 가을'],['chuseok','🌕 한가위']])}</select></label>
 <label class="uif">계절 현장 안내 카드<select id="uiSznCard" class="msel">${opt([['on','하루 한 번 띄움'],['off','띄우지 않음']])}</select></label>
@@ -7367,7 +7375,7 @@ function uiInit(){if(!map)return;plblInit();
  q('uiLblPx').onchange=e=>{const o=+UI.lblPx||11;UI.lblPx=+e.target.value||11;uiSave();try{lstScaleOwn(false,UI.lblPx/o)}catch(_){}plblSoon();facDraw();ptDraw();try{lstRender()}catch(_){}};
  q('uiAll').onclick=uiAllToggle;{const r=q('uiPcZ'),v=q('uiPcZv'),sh=()=>{const z=pcZGet();r.value=z;v.textContent=z+'%'};sh();r.oninput=()=>{pcZSet(+r.value,false);sh()};r.onchange=()=>{pcZSet(+r.value,true);sh()};q('uiPcZ0').onclick=()=>{pcZSet(85,true);sh()}}q('uiZpos').onclick=()=>zpReset(true);q('uiChOrd').onclick=()=>chipOrdOpen();{const r=q('uiChZ'),v=q('uiChZv'),sh=()=>{const z=chipZGet();r.value=z;v.textContent=z+'%'};sh();r.oninput=()=>{chipZSet(+r.value,false);sh()};r.onchange=()=>{chipZSet(+r.value,true);sh()};q('uiChZ0').onclick=()=>{chipZSet(100,true);sh()}}
  q('uiFs').onclick=()=>{if(mapFsToggle)mapFsToggle();setTimeout(uiPanelSync,200)};
- q('uiSite').onclick=()=>siteSwitch();{const hb=q('uiHq');if(hb)hb.onclick=()=>{if(window.hqAdmin)hqAdmin()}}q('uiFsNat').value=UI.fsNat==='off'?'off':'on';q('uiFsNat').onchange=e=>{UI.fsNat=e.target.value;uiSave()};q('uiFsStart').value=UI.fsStart||'auto';q('uiFsStart').onchange=e=>{UI.fsStart=e.target.value;uiSave()};if(q('uiSzn')){q('uiSzn').value=UI.szn||'auto';q('uiSzn').onchange=e=>{UI.szn=e.target.value;uiSave();if(window.szn)szn.apply()};q('uiSznCard').value=UI.sznCard==='off'?'off':'on';q('uiSznCard').onchange=e=>{UI.sznCard=e.target.value;uiSave()};q('uiSznNow').onclick=()=>{if(window.szn)szn.card(true)}}
+ q('uiSite').onclick=()=>siteSwitch();{const hb=q('uiHq');if(hb)hb.onclick=()=>{if(window.hqAdmin)hqAdmin()}}q('uiFsNat').value=UI.fsNat==='off'?'off':'on';q('uiFsNat').onchange=e=>{UI.fsNat=e.target.value;uiSave()};q('uiFsStart').value=UI.fsStart||'auto';q('uiFsStart').onchange=e=>{UI.fsStart=e.target.value;uiSave()};if(q('uiLite')){q('uiLite').value=window.LITE?'1':'0';q('uiLite').onchange=e=>{if(window.liteSet)liteSet(e.target.value==='1')}}if(q('uiSzn')){q('uiSzn').value=UI.szn||'auto';q('uiSzn').onchange=e=>{UI.szn=e.target.value;uiSave();if(window.szn)szn.apply()};q('uiSznCard').value=UI.sznCard==='off'?'off':'on';q('uiSznCard').onchange=e=>{UI.sznCard=e.target.value;uiSave()};q('uiSznNow').onclick=()=>{if(window.szn)szn.card(true)}}
  const tb=q('uiBtn');if(tb)tb.onclick=()=>uiPanel();
  document.addEventListener('keydown',e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyH'||e.key==='h'||e.key==='H'||e.key==='ㅗ')){e.preventDefault();uiAllToggle()}
   else if(e.key==='Escape'&&!p.hidden&&!document.body.classList.contains('fsOn'))uiPanel(false)});
@@ -7379,10 +7387,10 @@ function uiInit(){if(!map)return;plblInit();
  try{zoomMoveInit()}catch(e){console.warn('zoomMoveInit',e)}
  uiPanelSync()}
 /* 폰·태블릿(터치)과 PC(마우스): 왼쪽 세로 버튼을 지도 위쪽 칩 한 줄로 옮김(태블릿은 PC 배치에 폰 크기 칩)(버튼 자체를 옮기므로 기능·상태 표시는 그대로). 나중에 붙는 버튼도 MutationObserver로 따라 옮김 */
-const CHIP_ORD=['srch','pan','ref','up','trk','bk','chg','rv','shut','em','nrw','hy','hx','step','mk','ax','rp','sel','phed','fe','fd','lock','lbl','ui','bg','fs','help','gm','vo'];
+const CHIP_ORD=['srch','pan','ref','up','trk','bk','chg','rv','shut','em','nrw','hy','hx','step','mk','ax','rp','sel','phed','fe','fd','lock','lbl','ui','bg','fs','help','gm','vo','lite'];
 /* 아이콘 순서(⇅ 아이콘 정리 창에서 바꿈, 이 기기에만 기억 geo-chipord). 저장된 순서에 없는 새 칩은 기본 순서 자리로 끼워 넣음 */
 /* 2026-11-24 아이콘 정리 기능별 묶음(A안): 리본 탭과 맞춘 묶음. 칩 줄·정리 창 모두 묶음 순서 → 묶음 안에서는 저장 순서(geo-chipord) 그대로 */
-const CHIP_GRP=[['map','찾기·지도 보기','지도',['srch','pan','lock','bg','fs','lbl','ui']],['data','자료 받기·올리기','파일·자료',['ref','up','bk','chg']],['field','현장 작업','현장',['trk','phed','mk']],['rev','검토·계산','검토',['rv','shut','em','step','nrw','hy','hx','ax','rp']],['sel','선택·편집','선택',['sel','fe']],['etc','도움·기타','도움말',['help','gm','vo','fd']]].map(a=>({k:a[0],n:a[1],t:a[2],ks:a[3]}));
+const CHIP_GRP=[['map','찾기·지도 보기','지도',['srch','pan','lock','bg','fs','lbl','ui']],['data','자료 받기·올리기','파일·자료',['ref','up','bk','chg']],['field','현장 작업','현장',['trk','phed','mk']],['rev','검토·계산','검토',['rv','shut','em','step','nrw','hy','hx','ax','rp']],['sel','선택·편집','선택',['sel','fe']],['etc','도움·기타','도움말',['help','gm','vo','fd','lite']]].map(a=>({k:a[0],n:a[1],t:a[2],ks:a[3]}));
 function chipGrpOf(k){const i=CHIP_GRP.findIndex(g=>g.ks.includes(k));return i<0?CHIP_GRP.length-1:i}
 function chipOrd(){return chipOrdRaw().map((k,i)=>[k,i]).sort((a,b)=>chipGrpOf(a[0])-chipGrpOf(b[0])||a[1]-b[1]).map(a=>a[0])}
 function chipOrdRaw(){let u=[];try{u=JSON.parse(localStorage.getItem('geo-chipord')||'[]')}catch(_){}if(!Array.isArray(u))u=[];u=u.filter((k,i)=>CHIP_ORD.includes(k)&&u.indexOf(k)===i);
@@ -7563,7 +7571,7 @@ function chipVInit(bar){if(bar._cv)return;bar._cv=1;const isV=()=>document.docum
  bar.addEventListener('contextmenu',e=>{if(e.target.closest('a'))e.preventDefault()});/* 칩을 길게 눌러도 크롬 링크 메뉴(링크 주소 복사 등)가 뜨지 않게 */
  bar.addEventListener('scroll',chipTipHide,{passive:true});
  chipVApply();chipZApply();pcZApply();try{const cb=document.querySelector('.leaflet-control-container .chipbar');if(cb)new ResizeObserver(()=>{if(cb.offsetHeight&&!document.documentElement.classList.contains('chipV'))document.documentElement.style.setProperty('--chbh',Math.round(cb.getBoundingClientRect().height)+'px')}).observe(cb)}catch(_){}}
-function chipNames(){const LB={srch:'주소찾기',ref:'지금 받기',up:'지금 올리기',trk:'탐사기록',bk:'파일 넣기',chg:'변경 기록',shut:'단수구역',em:'긴급 점검',hx:'수리 계산',step:'단계시험',mk:'그리기',ax:'개략공사비',rp:'교체 완료',sel:'관로 선택',phed:'사진 편집',fe:'편집',fd:'맛집',pan:'지도 이동',lock:'화면 고정',lbl:'라벨',ui:'설정 · 표시 끄기',bg:'배경',fs:'전체화면',help:'사용법',gm:'물길만들기',vo:'목소리',rv:'검토',nrw:'유수율 보기',hy:'관망해석'};/* 2026-12-28 아이콘 정리 창에 rv·nrw·hy 영어 키가 그대로 보이던 것 → 한글 이름. 이름 빠진 칩은 칩 aria-label로 */
+function chipNames(){const LB={srch:'주소찾기',ref:'지금 받기',up:'지금 올리기',trk:'탐사기록',bk:'파일 넣기',chg:'변경 기록',shut:'단수구역',em:'긴급 점검',hx:'수리 계산',step:'단계시험',mk:'그리기',ax:'개략공사비',rp:'교체 완료',sel:'관로 선택',phed:'사진 편집',fe:'편집',fd:'맛집',pan:'지도 이동',lock:'화면 고정',lbl:'라벨',ui:'설정 · 표시 끄기',bg:'배경',fs:'전체화면',help:'사용법',gm:'물길만들기',vo:'목소리',rv:'검토',nrw:'유수율 보기',hy:'관망해석',lite:'가벼운 모드'};/* 2026-12-28 아이콘 정리 창에 rv·nrw·hy 영어 키가 그대로 보이던 것 → 한글 이름. 이름 빠진 칩은 칩 aria-label로 */
  try{const bar=chipBar();if(bar)for(const x of bar.children){const k=x.dataset.ck;if(!k||LB[k]||CHIP_TAIL.includes(k))continue;const e=x.querySelector('[aria-label]');const n=e&&(e.getAttribute('aria-label')||'').trim();if(n&&/[가-힣]/.test(n))LB[k]=n}}catch(_){}
  return LB}
 function chipOrdOpen(){if(document.getElementById('chOrdBox'))return;chipTipHide();const bar=chipBar(),NM=chipNames();
@@ -7736,12 +7744,12 @@ function mapBig(){return(innerWidth||0)*(innerHeight||0)>=1e6}
 /* 조판 찍기 동안만 Leaflet 캔버스(관로 등) 해상도 배율 window.SHOT_CVM (Leaflet 기본은 retina면 2배·아니면 1배 고정) — 2026-12-15 */
 try{const _cu=L.Canvas.prototype._update;L.Canvas.prototype._update=function(){const M=+window.SHOT_CVM;if(!(M>1))return _cu.call(this);if(this._map._animatingZoom&&this._bounds)return;
  L.Renderer.prototype._update.call(this);const b=this._bounds,c=this._container,sz=b.getSize();L.DomUtil.setPosition(c,b.min);c.width=Math.round(M*sz.x);c.height=Math.round(M*sz.y);c.style.width=sz.x+'px';c.style.height=sz.y+'px';this._ctx.scale(M,M);this._ctx.translate(-b.min.x,-b.min.y);this.fire('update')}}catch(_){}
-function mapDpr(cap){if(window.SHOT_DPR)return window.SHOT_DPR;const d=window.devicePixelRatio||1;if(mapBig())return d>=2&&innerWidth*innerHeight<1.6e6?Math.min(d,2):1;return cap?Math.min(d,cap):d}
+function mapDpr(cap){if(window.SHOT_DPR)return window.SHOT_DPR;if(window.LITE)return 1;/* 🪶 가벼운 모드: 점·관로 캔버스 배율 1 (메모리·칠하기 줄임) */const d=window.devicePixelRatio||1;if(mapBig())return d>=2&&innerWidth*innerHeight<1.6e6?Math.min(d,2):1;return cap?Math.min(d,cap):d}
 /* 창 안 단추를 누르면 창이 다시 그려져 누른 단추가 화면에서 빠짐 → Leaflet이 '창 안'인지 못 알아보고 지도 클릭(preclick)으로 넘기던 문제(긴급 점검 📍 찍기가 단추 자리에 바로 찍힘, 2026-12-02): 화면에서 빠진 요소의 클릭은 지도 클릭으로 치지 않음 */
 try{const _icd=L.Map.prototype._isClickDisabled;if(_icd)L.Map.prototype._isClickDisabled=function(el){if(el&&el.isConnected===false)return true;return _icd.call(this,el)}}catch(_){}
 try{if(L.GridLayer)L.GridLayer.prototype.options.updateWhenIdle=true;if(L.Browser&&mapBig())L.Browser.retina=mapDpr()>=2}catch(_){}
 try{
- map=L.map('map',{preferCanvas:true,maxZoom:MAP_MAXZ,zoomSnap:.5}).setView(V0?[V0[0],V0[1]]:SITE.c,V0?V0[2]:11);
+ map=L.map('map',Object.assign({preferCanvas:true,maxZoom:MAP_MAXZ,zoomSnap:.5},window.LITE?{fadeAnimation:false,markerZoomAnimation:false}:{})).setView(V0?[V0[0],V0[1]]:SITE.c,V0?V0[2]:11);
  const esri=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',bgTileOpt({attribution:'Esri'}));bgTileWatch(esri,{host:'esri'});
  const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',bgTileOpt({attribution:'© OpenStreetMap'}));bgTileWatch(osm,{host:'osm'});
  osm.addTo(map);baseOsm=osm;lyrCtl=L.control.layers({'일반 지도 (OSM)':osm,'위성 (Esri)':esri},{},{collapsed:true}).addTo(map);
@@ -9078,7 +9086,8 @@ function pipePopup(f){const a=attrOf(f),P=f.properties;
  return `<b>🚰 상수관로</b>${P._ped||P._폐관?` <span style="font-size:11px;font-weight:700;color:${P._폐관?'#b91c1c':'#7c3aed'}">${P._폐관?'🗑 폐관 표시':P._추가?'🆕 현장 추가':'✏️ 현장 수정'} ${esc(P._현장수정||'')}</span>`:''}${P['현장메모']?`<div style="font-size:11.5px;color:#7c3aed">📝 ${esc(P['현장메모'])}</div>`:''}<table style="font-size:12px;margin-top:4px">${rows.map(([k,v])=>`<tr><td style="color:#64748b;padding-right:8px">${k}</td><td>${k==='재질'?v:esc(v)}${(k==='관경'||k==='재질')&&!P._빈?` <button type="button" class="pied-go" onclick="pipeInfoGo(this,'${k==='관경'?'dia':'mat'}')" title="${k} 바로 고치기" aria-label="${k} 고치기">✏️</button>`:''}</td></tr>`).join('')}</table>`+
   `<details style="margin-top:4px;font-size:11px"><summary>원본 속성</summary>${Object.entries(P).map(([k,v])=>`${esc(k)}: ${esc(v)}`).join('<br>')}</details>`}
 /* 관로가 많을 때: 배수관 등 본관은 줌 13부터, 급수관은 줌 16부터 그림 (모두 그리면 시가지 전체 화면에서 느려짐) */
-const PZ_MAIN=13,PZ_SVC=16;
+/* 🪶 가벼운 모드: 관로 줌 15부터·급수관 줌 18부터 (화면에 올리는 관로 수를 크게 줄임) */
+const PZ_MAIN=window.LITE?15:13,PZ_SVC=window.LITE?18:16;
 function pipePane(){if(!map||!map.createPane)return 'overlayPane';if(!map.getPane('pipes')){const p=map.createPane('pipes');p.style.zIndex=390;p.style.pointerEvents='none'}return 'pipes'}
 function pipeHitAt(ll){/* 폐관 표시 관로도 누르면 정보가 보이게 (all) */if(!PIPE.segs||!map)return null;const onM=PIPE.layer&&map.hasLayer(PIPE.layer),onS=PIPE.layerS&&map.hasLayer(PIPE.layerS);if(!onM&&!onS)return null;
  const r=156543.03392*Math.cos(ll.lat*Math.PI/180)/2**map.getZoom()*7,h=nearestPipe(ll.lng,ll.lat,r,typeof cadAbOnly==='function'&&cadAbOnly()?'ab':true);if(!h||PIPE.hm&&PIPE.hm[h.fi])return null;const f=PIPE.feats[h.fi],svc=attrOf(f).use==='급수관';return(svc?onS:onM)?f:null}
@@ -9121,7 +9130,7 @@ function pipeRecolor(){if(!map||!PIPE.fc)return;if(!PIPE.layer)return renderPipe
    관로마다 범위(bbox)를 격자(약 500m)에 넣어 두고, 지도를 옮기면 화면 둘레(여유 50%)에 든 것은 올리고 많이 멀어진 것(여유 100% 밖)·끈 항목은 내림 */
 const PC_C=.005,PC_N=1500;
 /* 12-18 속도: 3분마다 따로 돌던 공유 받기 5개(관망 변경·팀 탐사·청음·그리기·맛집)를 타이머 하나로 묶어 하나씩 차례로(서버에 동시에 5번 → 차례로, 화면 안 볼 때는 쉼) */
-function bg3Add(f){const B=window.__BG3||(window.__BG3={q:[],t:0});B.q.push(f);if(!B.t)B.t=setInterval(async()=>{if(document.visibilityState!=='visible')return;for(const g of B.q){try{await g()}catch(_){}}},180000)}
+function bg3Add(f){const B=window.__BG3||(window.__BG3={q:[],t:0});B.q.push(f);if(!B.t)B.t=setInterval(async()=>{if(document.visibilityState!=='visible'||window.LITE)return;/* 🪶 가벼운 모드: 3분 자동 받기 쉼 → ⬇️ 지금 받기로 */for(const g of B.q){try{await g()}catch(_){}}},180000)}
 /* 12-18 속도: 관로를 많이 올리고 내리는 동안(넓게 보기·축소) 캔버스를 매 묶음마다 다시 그리지 않고 끝나고 한 번만 그림.
    전에는 1,500개씩 올릴 때마다 화면 관로 전부를 다시 그려 2만 개면 열 번 넘게 전체를 그렸음. _redrawRequest를 -1로 잡아 두면 Leaflet이 새로 그리기를 예약하지 않음 */
 function pcHold(rd,on){if(!rd)return;if(on){if(!rd._redrawRequest)rd._redrawRequest=-1}else if(rd._redrawRequest===-1){rd._redrawRequest=null;if(rd._map)rd._redraw()}}
@@ -12420,10 +12429,10 @@ function phToggle(){const sh=$('phShow');sh.value=sh.value==='off'?'on':'off';if
 function phDraw(){phTogSync();try{hlBuild()}catch(_){}const MG=PH.V?PH.V.mapG:PH.G,on=$('phShow').value!=='off'&&MG.length>0;phYrLeg(MG);try{facPhSync(MG)}catch(_){}if(!map)return;if(!PH.lbz){PH.lbz=1;map.on('zoomend',phLbStyle);phLbStyle()}if(!PH.L)PH.L=L.layerGroup();
  if(!PH.mk)PH.mk=new Map();
  if(!on){if(map.hasLayer(PH.L))map.removeLayer(PH.L);PH.L.clearLayers();PH.mk.clear();PH.mkMode='';return}if(!map.hasLayer(PH.L))PH.L.addTo(map);
- const z=map.getZoom(),b=map.getBounds().pad(.25),vis=MG.filter(g=>g.lat!=null&&b.contains([g.lat,g.lng])&&!phFacHid(g,z)&&!tsHidG(g)&&!mwHidG(g)&&!kdHidG(g)&&!bhPh(g));
+ const z=map.getZoom(),b=map.getBounds().pad(window.LITE?.1:.25),vis=MG.filter(g=>g.lat!=null&&b.contains([g.lat,g.lng])&&!phFacHid(g,z)&&!tsHidG(g)&&!mwHidG(g)&&!kdHidG(g)&&!bhPh(g));
  const ed=PH.ed&&PH.ed.on;if(ed)PH.ed.clu=false;
  /* 12-18 속도: 지도를 옮길 때마다 사진 아이콘을 전부 지우고 다시 만들던 것 → 같은 묶음·같은 모양이면 그대로 두고, 새로 보이는 것만 만들고 안 보이게 된 것만 지움 */
- if(z>=17||vis.length<=250){if(PH.mkMode!=='i'){PH.L.clearLayers();PH.mk.clear();PH.mkMode='i'}const keep=new Set();vis.forEach(g=>{const dr=ed&&PH.ed.mode==='move'&&z>=16,ic=hlIc(phIcon(g),g),q=phLL(g),ttl=`${g.code||g.kc?'':g.no?'No.'+g.no+' · ':''}${phGLabel(g)} · 사진 ${g.n}장 · ${phGTime(g)}`+(dr?' — 끌어서 옮기기':''),io=ic.options||{},
+ if(z>=(window.LITE?18:17)||vis.length<=(window.LITE?120:250)){if(PH.mkMode!=='i'){PH.L.clearLayers();PH.mk.clear();PH.mkMode='i'}const keep=new Set();vis.forEach(g=>{const dr=ed&&PH.ed.mode==='move'&&z>=16,ic=hlIc(phIcon(g),g),q=phLL(g),ttl=`${g.code||g.kc?'':g.no?'No.'+g.no+' · ':''}${phGLabel(g)} · 사진 ${g.n}장 · ${phGTime(g)}`+(dr?' — 끌어서 옮기기':''),io=ic.options||{},
     ex=mwpKd(g)&&!dr&&z>=17&&(q[0]!==g.lat||q[1]!==g.lng),key=g.id,sig=[q[0],q[1],g.lat,g.lng,dr?1:0,ed?PH.ed.mode:'',ttl,io.className||'',String(io.html||''),String(io.iconSize||''),String(io.iconAnchor||''),ex?1:0].join('|');
    const o=PH.mk.get(key);if(o&&o.g===g&&o.sig===sig){keep.add(key);return}if(o)o.ls.forEach(l=>PH.L.removeLayer(l));
    const ls=[],k=L.marker(q,{icon:ic,zIndexOffset:500,keyboard:false,draggable:dr,autoPan:dr,title:ttl});
@@ -13805,7 +13814,7 @@ async function shSync(manual){if(!SH.on()||SH.busy)return;if(PH.busy||!PH.ld){if
 function toastShare(u,d,x){const t=[u&&`올림 ${u}장`,d&&`새 사진 ${d}장`,x&&`지워짐 ${x}장`].filter(Boolean).join(' · ')||'바뀐 것 없음';const m=$('phMsg');if(m)m.textContent='☁️ 직원 공유 동기화: '+t}
 /* 자동 동기화 간격: 고른 간격, 또는 '자동'이면 마지막 변경(내가 올림·메모 고침·지움, 다른 직원 사진·메모 받음) 뒤
    5분까지 30초 → 15분까지 2분 → 그 뒤 5분. 바뀐 것이 생기면 다시 30초. 화면이 안 보이면 쉼 */
-function shIvSec(){const v=SH.cfg.iv;if(v&&v!=='auto'&&+v>0)return +v;const idle=Date.now()-SH.act;return idle<3e5?30:idle<9e5?120:300}
+function shIvSec(){const v=SH.cfg.iv;if(v&&v!=='auto'&&+v>0)return +v;const idle=Date.now()-SH.act;if(window.LITE)return idle<9e5?120:300;/* 🪶 가벼운 모드: 30초마다 확인 → 2분 */return idle<3e5?30:idle<9e5?120:300}
 const shIvTxt=s=>s<60?s+'초':(s/60)+'분';
 function shIvUI(){const e=$('shIv');if(e)e.value=['auto','30','60','300'].includes(String(SH.cfg.iv))?String(SH.cfg.iv):'auto'}
 function shTimer(){clearTimeout(SH.timer);SH.timer=null;const m=$('shIvMsg');
@@ -16562,7 +16571,7 @@ function hopItem(c){const ll=fromM(c[2],c[3]);return{a:c[0],b:c[1],x:c[2],y:c[3]
 const hopSep=it=>{const o=hopOvOf(it);return !!(o&&o.sep&&!o.rv)},hopJn=it=>{const o=hopOvOf(it);return !!(o&&o.jn&&!o.sep&&!o.rv)};
 const hopEndMin=()=>UI.hopEnd==null?1:+UI.hopEnd;
 /* 전체 다시 찾기 (관로 색인이 새로 만들어졌을 때만) — Worker에서 계산(화면 멈춤 없음), Worker를 못 쓰면 화면에서 */
-function hopStart(force){if(!PIPE.segs||!PIPE.grid){HOP.list=[];hopIndex();return}
+function hopStart(force){if(!PIPE.segs||!PIPE.grid||window.LITE){/* 🪶 가벼운 모드: 교차 반원 찾기(관로 전체 계산) 안 함 */HOP.list=[];hopIndex();return}
  if(!force&&HOP.segs===PIPE.segs&&(HOP.busy||HOP.done)){hopFront();return}
  const job=++HOP.job,segs=PIPE.segs,t0=performance.now();HOP.segs=segs;HOP.busy=true;HOP.done=false;
  const fin=r=>{if(job!==HOP.job||segs!==PIPE.segs)return;HOP.list=hopDedupe(hopRows(r)).map(hopItem);HOP.busy=false;HOP.done=true;HOP.ms=Math.round(performance.now()-t0);hopIndex();hopFront();hopHint()};
@@ -28617,7 +28626,7 @@ html.dark #qdOv .alert.r{background:#450a0a;color:#fecaca}html.dark #qdOv .alert
   else if(!on&&w){w.parentNode.insertBefore(img,w);w.remove()}}
  function hatVis(){document.querySelectorAll('.szHw').forEach(function(w){var i=w.querySelector('img'),h=w.querySelector('.szHat');if(h)h.style.display=i&&i.offsetWidth>0?'':'none'})}
  function clear(){document.querySelectorAll('.szBd,.szSt,.szScene').forEach(function(e){e.remove()});document.querySelectorAll('#gwTitle.szOn,#gwRibW.szOn').forEach(function(e){e.classList.remove('szOn')});['gwmL','mL'].forEach(function(id){hat(document.getElementById(id),false)})}
- function apply(){clear();var id=cur();document.documentElement.dataset.szn=id||'';if(!id)return;var t=T[id],b=badge(id);
+ function apply(){clear();var id=window.LITE?'':cur();document.documentElement.dataset.szn=id||'';if(!id)return;var t=T[id],b=badge(id);
   function bd(){var e=document.createElement('span');e.className='szBd';e.title='계절 장식 · ⚙ 앱 설정 › 🎄 계절 장식에서 끄기';e.innerHTML='<span class="l">'+b[0]+'</span><span class="s">'+b[1]+'</span>';return e}
   var gt=document.getElementById('gwTitle');if(gt){var sm=gt.querySelector('small');if(sm)sm.after(bd());strip(gt,t)}
   var de=document.documentElement,rw=document.getElementById('gwRibW');if(ART[id]){de.style.setProperty('--szSky',ART[id].sky[1]);de.style.setProperty('--szPat',pat(id));if(gt)gt.classList.add('szOn');if(rw){var sc=document.createElement('div');sc.className='szScene';sc.innerHTML=scene(id);rw.insertBefore(sc,rw.firstChild);rw.classList.add('szOn')}}
@@ -28626,7 +28635,7 @@ html.dark #qdOv .alert.r{background:#450a0a;color:#fecaca}html.dark #qdOv .alert
  /* 하루 한 번 현장 안내 카드: 8초 뒤 닫힘(누르고 있거나 마우스 올리면 멈춤). 잠금·퀴즈·자료 없음 카드가 닫힌 뒤 띄움 */
  function skipKey(id){var d=new Date(),y=d.getFullYear();if(id==='winter'&&d.getMonth()<2)y--;return id+'|'+y}
  function box(){return document.fullscreenElement||document.webkitFullscreenElement||document.body}
- function card(force){var id=cur();if(!id)return;var u=U();if(!force&&(u.sznCard==='off'||LG('geo-szn-day')===ymd(new Date())||LG('geo-szn-skip')===skipKey(id)))return;
+ function card(force){var id=cur();if(!id||(window.LITE&&!force))return;var u=U();if(!force&&(u.sznCard==='off'||LG('geo-szn-day')===ymd(new Date())||LG('geo-szn-skip')===skipKey(id)))return;
   var o=document.querySelector('.szCard');if(o)o.remove();var t=T[id],m=new Date().getMonth()+1;
   var c=document.createElement('div');c.className='szCard';c.setAttribute('role','status');
   c.innerHTML='<div class="h"><i>'+t.ic+'</i><b>'+(/^(봄|여름|가을|겨울)$/.test(t.n)?m+'월 '+t.n+'철':t.n)+' 현장 안내</b><small>하루 한 번</small></div><ul>'+t.tip.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul><div class="f"><button type="button" data-a="skip">이번 '+(t.snow||/^(spring|summer|autumn)$/.test(id)?'계절':t.n)+' 안 보기</button><button type="button" class="p" data-a="ok">확인</button></div><div class="bar"></div>';
@@ -28707,6 +28716,52 @@ html.dark #qdOv .alert.r{background:#450a0a;color:#fecaca}html.dark #qdOv .alert
   var busy=document.documentElement.classList.contains('locked')||document.getElementById('lockBox')||document.getElementById('qzBox')||document.getElementById('qzBox')||document.querySelector('.pcm:not([hidden]),#rcvCard');
   if(!busy&&Date.now()-t0>5000){show();return}if(Date.now()-t0<18e4)setTimeout(wait,1500)})();
  document.addEventListener('fullscreenchange',function(){var b=document.getElementById('a2hs');if(b&&b.parentNode!==box())box().appendChild(b)});
+})();
+</script>
+<script>/* 🪶 가벼운 모드 B안 (2026-12-28 "저가형 핸드폰 사용시 느려지는 현상 발생시 최저 기능만 활용하여 사용하는 기능 검토"):
+ 켜고 끄기 = ⚙ 앱 설정 › 🪶 가벼운 모드 · 위쪽 칩 🪶(가벼운 모드이거나 사양 낮은 기기에서만 보임). 이 기기에 기억(localStorage geolite, 현장 상관없음).
+ 저절로 켜지지는 않음: 폰 램 4GB 이하·코어 4개 이하이거나, 시작 2분 동안 화면 멈춤 합이 10초를 넘으면 한 번 권하는 띠(쓸게요/괜찮아요).
+ 켜면 바뀌는 것은 각 자리 주석 '🪶 가벼운 모드' 참고: 관로 줌·급수관·라벨·교차 반원·사진·캔버스 배율·자동 받기·계절 장식·분석 기능(LITE_FT) 숨김 + 아래 CSS(움직임·흐림 끄기). */
+(function(){
+ var K='geolite',R=document.documentElement;
+ function get(){try{return localStorage.getItem(K)}catch(_){return null}}
+ function put(v){try{localStorage.setItem(K,v)}catch(_){}}
+ var coarse=false;try{coarse=matchMedia('(pointer:coarse)').matches}catch(_){}
+ var dm=navigator.deviceMemory||0,hc=navigator.hardwareConcurrency||0,low=coarse&&((dm&&dm<=4)||(hc&&hc<=4));
+ window.LITE_INFO={dm:dm,hc:hc,low:low};
+ var css=document.createElement('style');css.id='liteCss';css.textContent=
+  'html.lite *,html.lite *::before,html.lite *::after{animation:none!important;transition:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'+
+  'html.lite .leaflet-marker-icon,html.lite .leaflet-marker-icon *{box-shadow:none!important;filter:none!important;text-shadow:none!important}'+
+  'html.lite .szBd,html.lite .szSt,html.lite .szScene{display:none!important}'+
+  'html.lite [data-ck="hy"]{display:none!important}'+
+  '.litebtn a{font-size:17px}.litebtn.on a{background:#dcfce7!important;box-shadow:inset 0 0 0 2px #16a34a}'+
+  '#liteBar{position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:19600;margin:0 auto;max-width:560px;background:#14532d;color:#fff;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.35);padding:9px 11px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font:600 13.5px/1.4 "Noto Sans KR",system-ui,sans-serif}'+
+  '#liteBar .t{flex:1 1 190px;min-width:0}#liteBar .t small{display:block;font-weight:500;opacity:.85;font-size:11.5px}'+
+  '#liteBar .bs{display:flex;gap:6px;margin-left:auto}#liteBar button{border:0;border-radius:9px;padding:7px 11px;font:700 12.5px "Noto Sans KR",system-ui,sans-serif;cursor:pointer;min-height:34px}'+
+  '#liteBar .go{background:#facc15;color:#14532d}#liteBar .no{background:rgba(255,255,255,.16);color:#fff}';
+ document.head.appendChild(css);
+ window.liteSet=function(on,ask){on=!!on;if(on===!!window.LITE){put(on?'1':'0');return}
+  if(ask!==false&&!confirm(on?'🪶 가벼운 모드를 켤까요?\n\n느린 폰에서 빠르게 쓰도록 화면 효과를 끄고, 관로는 줌 15부터 그리며, 분석 기능(관망해석·누수 예측·공사 검토 등)은 숨깁니다. 자료는 지우지 않습니다.\n앱을 다시 엽니다.':'🪶 가벼운 모드를 끄고 모든 기능으로 다시 열까요?')){const s=document.getElementById('uiLite');if(s)s.value=window.LITE?'1':'0';return}
+  put(on?'1':'0');location.reload()};
+ function box(){return document.fullscreenElement||document.webkitFullscreenElement||document.body}
+ function busy(){return R.classList.contains('locked')||document.getElementById('lockBox')||document.getElementById('qzBox')||(function(){var c=document.getElementById('rcvCard');return !!(c&&c.offsetParent)})()}
+ function bar(why){if(document.getElementById('liteBar')||window.LITE||get()!=null)return;const b=document.createElement('div');b.id='liteBar';b.setAttribute('role','status');
+  b.innerHTML='<div class="t">🪶 이 기기에서 앱이 느릴 수 있습니다<small>'+why+' 가벼운 모드는 현장 기본 기능만 남겨 빠르게 씁니다. ⚙ 설정에서 언제든 바꿀 수 있습니다.</small></div><div class="bs"><button type="button" class="go">가벼운 모드 쓰기</button><button type="button" class="no">괜찮아요</button></div>';
+  b.querySelector('.go').onclick=()=>{b.remove();liteSet(true,false)};b.querySelector('.no').onclick=()=>{b.remove();put('0')};box().appendChild(b)}
+ function offer(why){var t0=Date.now();(function w(){if(!busy()){bar(why);return}if(Date.now()-t0<3e5)setTimeout(w,2000)})()}
+ /* 사양 낮은 기기: 시작 8초 뒤 한 번 권함 */
+ if(!window.LITE&&get()==null&&low)setTimeout(function(){offer('이 기기 '+(dm?'램 약 '+dm+'GB':'')+(dm&&hc?' · ':'')+(hc?'처리 코어 '+hc+'개':'')+'로 확인됩니다.')},8000);
+ /* 사양은 괜찮은데 실제로 멈춤이 길면: 시작 2분 동안 긴 작업(50ms 넘는 멈춤) 합이 10초 넘으면 권함 */
+ if(!window.LITE&&get()==null&&coarse&&!low&&window.PerformanceObserver){try{var sum=0,t1=performance.now(),po=new PerformanceObserver(function(l){l.getEntries().forEach(function(e){sum+=e.duration});if(performance.now()-t1>12e4){po.disconnect();return}if(sum>1e4){po.disconnect();offer('시작한 뒤 화면이 '+Math.round(sum/1000)+'초 넘게 멈췄습니다.')}});po.observe({type:'longtask',buffered:true})}catch(_){}}
+ /* 가벼운 모드로 열면 한 번 알려 줌 */
+ if(window.LITE)setTimeout(function(){var t0=Date.now();(function w(){if(busy()&&Date.now()-t0<3e5){setTimeout(w,2000);return}const d=document.createElement('div');d.textContent='🪶 가벼운 모드로 열었습니다 · 끄기: 위쪽 🪶 칩 또는 ⚙ 설정';d.style.cssText='position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:19600;max-width:92vw;background:#14532d;color:#fff;border-radius:12px;padding:9px 14px;font:600 13px "Noto Sans KR",system-ui,sans-serif';box().appendChild(d);setTimeout(function(){d.remove()},5000)})()},3000);
+ /* 위쪽 칩 🪶: 가벼운 모드이거나 사양 낮은 기기에서만 */
+ function chip(){if(typeof map==='undefined'||!map||typeof L==='undefined'){setTimeout(chip,600);return}if(document.getElementById('liteA')||!(window.LITE||low))return;
+  const Ctl=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar leaflet-control fsbtn litebtn np'+(window.LITE?' on':'')),a=L.DomUtil.create('a','',d);d.dataset.ck='lite';
+   a.href='#';a.id='liteA';a.textContent='🪶';a.title=window.LITE?'🪶 가벼운 모드 켜짐 — 누르면 끄고 모든 기능으로':'🪶 가벼운 모드 — 느린 폰에서 현장 기본 기능만 빠르게';a.setAttribute('role','button');a.setAttribute('aria-label','가벼운 모드 켜고 끄기');
+   L.DomEvent.disableClickPropagation(d);L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);liteSet(!window.LITE)});return d}});
+  map.addControl(new Ctl());try{if(typeof chipResort==='function')chipResort();if(typeof chipOffApply==='function')chipOffApply()}catch(_){}}
+ chip();
 })();
 </script>
 </body></html>
