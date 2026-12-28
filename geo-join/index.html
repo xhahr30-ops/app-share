@@ -7749,6 +7749,8 @@ function mapDpr(cap){if(window.SHOT_DPR)return window.SHOT_DPR;if(window.LITE)re
 try{const _icd=L.Map.prototype._isClickDisabled;if(_icd)L.Map.prototype._isClickDisabled=function(el){if(el&&el.isConnected===false)return true;return _icd.call(this,el)}}catch(_){}
 try{if(L.GridLayer)L.GridLayer.prototype.options.updateWhenIdle=true;if(L.Browser&&mapBig())L.Browser.retina=mapDpr()>=2}catch(_){}
 try{
+/* 🪶 가벼운 모드: Leaflet 캔버스(관로·블록·선)를 2배 선명(레티나)으로 그리지 않음 → 칠할 점 4분의 1 */
+ if(window.LITE&&L.Browser)L.Browser.retina=false;
  map=L.map('map',Object.assign({preferCanvas:true,maxZoom:MAP_MAXZ,zoomSnap:.5},window.LITE?{fadeAnimation:false,markerZoomAnimation:false}:{})).setView(V0?[V0[0],V0[1]]:SITE.c,V0?V0[2]:11);
  const esri=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',bgTileOpt({attribution:'Esri'}));bgTileWatch(esri,{host:'esri'});
  const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',bgTileOpt({attribution:'© OpenStreetMap'}));bgTileWatch(osm,{host:'osm'});
@@ -27642,7 +27644,7 @@ function gmInit(){if(typeof map==='undefined'||!map){setTimeout(gmInit,500);retu
   a.href='#';a.id='gmA';a.textContent='🎮';a.title='🎮 스마트 물길만들기 — 기초자료 넣기를 스테이지로';a.setAttribute('role','button');a.setAttribute('aria-label','스마트 물길만들기');
   L.DomEvent.disableClickPropagation(d);L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);gmOpen()});return d}});
  map.addControl(new Ctl());
- setInterval(()=>{if(document.visibilityState==='visible')gmTick()},4000);setTimeout(gmTick,1500);setTimeout(()=>{GM.sig='';gmTick()},26000);
+ setInterval(()=>{if(document.visibilityState==='visible'&&!window.LITE)gmTick()},4000)/* 🪶 가벼운 모드: 4초마다 하던 물길만들기 단계 점검 쉼 */;if(!window.LITE){setTimeout(gmTick,1500);setTimeout(()=>{GM.sig='';gmTick()},26000)}
  /* 빈 현장(이 기기에 수용가·경계·관로가 하나도 없음)으로 열면 잠금·용어 퀴즈가 끝난 뒤 한 번 띄움(창(탭)마다 한 번, 창에서 끌 수 있음) */
  let tries=0;const auto=()=>{tries++;if(tries>40)return;const o=gmLoad();if(o.noAuto)return;try{if(sessionStorage.getItem('geo-gm-auto'))return}catch(_){}
   const vis=id=>{const e=$(id);return !!e&&e.style.display!=='none'&&!e.hidden&&e.getClientRects().length>0};if(vis('lockBox')||vis('qzBox')||vis('rcvCard')||Date.now()-GM.t0<12000){setTimeout(auto,3000);return}
@@ -28756,7 +28758,7 @@ html.dark #qdOv .alert.r{background:#450a0a;color:#fecaca}html.dark #qdOv .alert
  /* 가벼운 모드로 열면 한 번 알려 줌 */
  if(window.LITE)setTimeout(function(){var t0=Date.now();(function w(){if(busy()&&Date.now()-t0<3e5){setTimeout(w,2000);return}const d=document.createElement('div');d.textContent='🪶 가벼운 모드로 열었습니다 · 끄기: 위쪽 🪶 칩 또는 ⚙ 설정';d.style.cssText='position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:19600;max-width:92vw;background:#14532d;color:#fff;border-radius:12px;padding:9px 14px;font:600 13px "Noto Sans KR",system-ui,sans-serif';box().appendChild(d);setTimeout(function(){d.remove()},5000)})()},3000);
  /* 위쪽 칩 🪶: 가벼운 모드이거나 사양 낮은 기기에서만 */
- function chip(){if(typeof map==='undefined'||!map||typeof L==='undefined'){setTimeout(chip,600);return}if(document.getElementById('liteA')||!(window.LITE||low))return;
+ function chip(){if(typeof map==='undefined'||!map||typeof map.addControl!=='function'||typeof L==='undefined'){setTimeout(chip,600);return}/* id='map' 칸이 window.map으로 먼저 잡혀 있을 수 있음 → Leaflet 지도가 된 뒤에 */if(document.getElementById('liteA')||!(window.LITE||low))return;
   const Ctl=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar leaflet-control fsbtn litebtn np'+(window.LITE?' on':'')),a=L.DomUtil.create('a','',d);d.dataset.ck='lite';
    a.href='#';a.id='liteA';a.textContent='🪶';a.title=window.LITE?'🪶 가벼운 모드 켜짐 — 누르면 끄고 모든 기능으로':'🪶 가벼운 모드 — 느린 폰에서 현장 기본 기능만 빠르게';a.setAttribute('role','button');a.setAttribute('aria-label','가벼운 모드 켜고 끄기');
    L.DomEvent.disableClickPropagation(d);L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);liteSet(!window.LITE)});return d}});
