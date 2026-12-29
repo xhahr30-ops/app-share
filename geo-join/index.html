@@ -7767,10 +7767,12 @@ try{
 }catch(e){$('mapMsg').hidden=false;$('mapMsg').textContent='지도 라이브러리(Leaflet)를 불러오지 못했습니다. 인터넷 연결·보안 프로그램 차단을 확인하세요. 변환·결합·엑셀 저장은 지도 없이 동작합니다.'}
 
 function initFs(){
- const box=$('mapBox');let a;
+ const box=$('mapBox');let a,fsKeep=false;let now=null;try{now=sessionStorage.getItem('geo-fsNow')}catch(_){}
  const native=()=>document.fullscreenElement||document.webkitFullscreenElement;
  const isOn=()=>native()===box||box.classList.contains('mapfs');
- const sync=()=>{const on=isOn();a.textContent=on?'✕':'⛶';const mb=$('mapFsBtn');if(mb)mb.textContent=on?'✕ 닫기':'⛶ 전체화면';a.title=on?'전체화면 끝내기 (Esc)':'지도 전체화면';a.setAttribute('aria-label',a.title);document.body.classList.toggle('fsOn',on);setTimeout(()=>map.invalidateSize(),150)};
+ const sync=()=>{const on=isOn();a.textContent=on?'✕':'⛶';const mb=$('mapFsBtn');if(mb)mb.textContent=on?'✕ 닫기':'⛶ 전체화면';a.title=on?'전체화면 끝내기 (Esc)':'지도 전체화면';a.setAttribute('aria-label',a.title);document.body.classList.toggle('fsOn',on);setTimeout(()=>map.invalidateSize(),150);
+  /* 2026-12-29 바뀔 때마다 이 탭에 남김: 사진 찍기(카메라 앱)로 나간 사이 폰이 탭을 닫았다 다시 열면 pagehide 없이 새로 열려, 예전엔 '처음 연 폰 = 지도만 꽉 찬 화면' 규칙으로 바뀌어 있었음 */
+  if(fsKeep)try{sessionStorage.setItem('geo-fsNow',on?'1':'0')}catch(_){}};
  const rq=box.requestFullscreen||box.webkitRequestFullscreen;
  /* 브라우저 전체화면을 부를 때마다 크롬이 "전체 화면을 종료하려면…" 문구를 띄움(페이지에서 못 끔) →
     ⚙️ '주소창 숨기기: 쓰지 않음'이거나 홈 화면 앱(설치본, 이미 꽉 찬 화면)으로 열었으면 부르지 않고 전체 지도 모드(mapfs)만 */
@@ -7818,7 +7820,6 @@ function initFs(){
  try{const m=UI.fsStart||'auto',phone=matchMedia('(pointer:coarse)').matches;/* 폰·태블릿(터치) */
   let gw='0';try{const g=localStorage.getItem('geo-gw');gw=g==null?(!phone&&innerWidth>=900?'1':'0'):g}catch(_){}
   /* 2026-11-27 새로 고침이면 방금 보던 그대로: 전체 지도 모드였는지 이 탭(sessionStorage geo-fsNow)에 남겨 두고 그대로 엶. 탭을 새로 열면 예전 규칙 */
-  let now=null;try{now=sessionStorage.getItem('geo-fsNow')}catch(_){}
   const keepNow=()=>{try{sessionStorage.setItem('geo-fsNow',isOn()?'1':'0')}catch(_){}};window.addEventListener('pagehide',keepNow);window.addEventListener('beforeunload',keepNow);
   if(now!=null?now==='1':(m==='on'||(m==='auto'&&phone&&!UI_NEW))&&gw!=='1'){
    want=true;box.classList.add('mapfs');sync();
@@ -7834,6 +7835,7 @@ function initFs(){
      if(!guard){try{history.pushState({mapfs:1},'');guard=true}catch(_){}}
      if(rq&&!noNat()){try{const p=rq.call(box);if(p&&p.catch)p.catch(()=>{})}catch(_){}}},350)};
    evs.forEach(t=>document.addEventListener(t,first,true))}}catch(e){console.warn('시작 전체화면',e)}
+ fsKeep=true;try{sessionStorage.setItem('geo-fsNow',isOn()?'1':'0')}catch(_){}
 }
 /* ===== 지도 주소찾기 (오른쪽 위) =====
    ① 불러온 자료(관리번호·수용가번호·주소)에서 먼저 찾고
@@ -12876,7 +12878,7 @@ async function phAdd(files,dropLL,opt){files=[...files];const ALL=!!(opt&&opt.al
    msg.textContent=`사진 처리 중… ${done.toLocaleString()}/${N.toLocaleString()}`+(rest>5?` · 약 ${rest>90?Math.round(rest/60)+'분':rest+'초'} 남음`:'')}
   if(done%300===0){phSaveMeta();phRefresh()}}};
  try{await Promise.all(Array.from({length:Math.min(3,N)},worker))}
- finally{PH.busy=false;$('phProg').hidden=true;$('phStop').hidden=true;if(UP)UP(null);await phSaveMeta(true);phRefresh(add>0)}
+ finally{PH.busy=false;$('phProg').hidden=true;$('phStop').hidden=true;if(UP)UP(null);await phSaveMeta(true);phRefresh(add>0&&!dropLL&&!ALL)} /* 2026-12-29 시설물·지도 자리에 넣은 사진·찍은 사진은 보던 화면 그대로 (예전엔 사진 전체 범위로 줌아웃). 📂 사진 파일 여러 장 올리기만 전체 맞춤 */
  const stopN=N-done;if(stopN>0)for(let k=i;k<N;k++)R.push({n:files[k].name,r:'stop',w:'같은 사진들을 다시 올리면 이미 들어간 것은 중복으로 빠지고 이 사진부터 들어감'});
  if(hold.length){const keep=new Set(await phDupAsk(hold)),drop=[];
   hold.forEach(({m,like})=>{if(keep.has(m.id)&&!PH.byId.has(m.id)){m.nd=1;PH.list.push(m);PH.byId.set(m.id,m);add++;R.push({n:m.name,id:m.id,r:'add'});if(m.map)nmap++;if(m.lat==null&&!m.map)nog++}else{drop.push(m.id);R.push({n:m.name,r:'dup',w:'같은 사진으로 보여 건너뜀 (촬영 시각·크기 같음'+(nmOf(like)?': '+nmOf(like):'')+')',o:like})}});
