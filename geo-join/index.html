@@ -4251,9 +4251,23 @@ function bpMiniTxt(n){const N=bpNrwOf(n);if(!N)return'';const T=bpLast12(N).filt
  const tip=`${n} ${z.y}.${z.m}월 유수율 ${z.r.toFixed(1)}% · 최근 3달 평균 ${a3!=null?a3.toFixed(1)+'%':'확인 필요'} (그 앞 3달 ${b3!=null?b3.toFixed(1)+'%':'확인 필요'}) · 전년 같은 달 ${dy!=null?f1(dy)+'%p':'확인 필요'} · 누르면 3D`;
  return `<div class="btTx" title="${e(tip)}"><b style="color:${t3Col(z.r)}">${z.m}월 ${z.r.toFixed(1)}%</b><span class="${k[1]}">${k[0]} ${k[2]}${d3!=null?' '+f1(d3)+'%p':''}</span>${dy!=null?`<small>전년 ${dy>0?'▲':dy<0?'▼':''}${Math.abs(dy).toFixed(1)}%p</small>`:''}</div>`}
 const BT={L:null,on:false,ov:null,n:'',yaw:-30,pit:34,hit:[]};
+/* 2026-12-29 소블록 라벨 자리: turf.pointOnFeature는 bbox 가운데가 블록 밖이면 가장 가까운 꼭짓점(경계선 위)을 주어 유수율 상자가 옆 블록에 들어감 → 블록 안에서 경계와 가장 먼 점(polylabel, 위도 보정)으로 */
+const BLK_IN=new WeakMap();
+function blkInPt(g){if(Array.isArray(g)&&g.length===1)g=g[0];const fs=Array.isArray(g)?g:[g];const k=fs[0];if(k&&BLK_IN.has(k)&&!Array.isArray(g))return BLK_IN.get(k);
+ let best=null,ba=-1;fs.forEach(f=>{const ge=f&&f.geometry;if(!ge)return;const P=ge.type==='Polygon'?[ge.coordinates]:ge.type==='MultiPolygon'?ge.coordinates:[];P.forEach(rs=>{if(!rs||!rs[0]||rs[0].length<4)return;let a=0;try{a=turf.area(turf.polygon(rs))}catch(_){a=0}if(a>ba){ba=a;best=rs}})});
+ if(!best){const p=turf.pointOnFeature(fs.length>1?turf.featureCollection(fs):fs[0]).geometry.coordinates;return p}
+ const o=best[0];let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;o.forEach(c=>{if(c[0]<x0)x0=c[0];if(c[0]>x1)x1=c[0];if(c[1]<y0)y0=c[1];if(c[1]>y1)y1=c[1]});
+ const kx=Math.cos((y0+y1)/2*Math.PI/180),R=best.map(r=>r.map(c=>[c[0]*kx,c[1]]));
+ const dist=(x,y)=>{let ins=false,m=Infinity;R.forEach(r=>{for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])ins=!ins;let px=a[0],py=a[1],dx=b[0]-px,dy=b[1]-py;if(dx||dy){const t=((x-px)*dx+(y-py)*dy)/(dx*dx+dy*dy);if(t>1){px=b[0];py=b[1]}else if(t>0){px+=dx*t;py+=dy*t}}dx=x-px;dy=y-py;const d=dx*dx+dy*dy;if(d<m)m=d}});return (ins?1:-1)*Math.sqrt(m)};
+ const X0=x0*kx,X1=x1*kx,w=X1-X0,h=y1-y0,cs=Math.min(w,h);if(!(cs>0)){const p=[(x0+x1)/2,(y0+y1)/2];return p}
+ const prec=Math.max(w,h)/400,Cell=(x,y,s)=>{const d=dist(x,y);return{x,y,s,d,m:d+s*Math.SQRT2}};
+ let q=[],h2=cs/2;for(let x=X0;x<X1;x+=cs)for(let y=y0;y<y1;y+=cs)q.push(Cell(x+h2,y+h2,h2));
+ let bc=Cell(X0+w/2,y0+h/2,0);/* 무게중심도 후보 */{let A=0,cx=0,cy=0;const r=R[0];for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j],f=a[0]*b[1]-b[0]*a[1];cx+=(a[0]+b[0])*f;cy+=(a[1]+b[1])*f;A+=f*3}if(A){const c=Cell(cx/A,cy/A,0);if(c.d>bc.d)bc=c}}
+ let n=0;while(q.length&&n<4000){q.sort((a,b)=>b.m-a.m);const c=q.shift();n++;if(c.d>bc.d)bc=c;if(c.m-bc.d<=prec)continue;const s=c.s/2;q.push(Cell(c.x-s,c.y-s,s),Cell(c.x+s,c.y-s,s),Cell(c.x-s,c.y+s,s),Cell(c.x+s,c.y+s,s))}
+ const p=[bc.x/kx,bc.y];if(!Array.isArray(g))BLK_IN.set(k,p);return p}
 function btPanes(m){[['btMini',455],['b3Pane',660]].forEach(([k,z])=>{if(!m.getPane(k)){const p=m.createPane(k);p.style.zIndex=z}})}
 function bpTrendMini(on){const m=G('map');if(!m)return;BT.on=!!on;if(!BT.L){btPanes(m);BT.L=L.layerGroup();m.on('zoomend',btMiniVis)}
- BT.L.clearLayers();if(on&&BP.nrw&&(G('UI')||{}).btLbl!=='off'){const H=new Set((G('UI')||{}).bHid||[]);bpBlocks().forEach(b=>{if(H.has(b.n))return;const sv=bpMiniTxt(b.n);if(!sv)return;let pt;try{pt=turf.pointOnFeature(b.fs[0]).geometry.coordinates}catch(_){return}
+ BT.L.clearLayers();if(on&&BP.nrw&&(G('UI')||{}).btLbl!=='off'){const H=new Set((G('UI')||{}).bHid||[]);bpBlocks().forEach(b=>{if(H.has(b.n))return;const sv=bpMiniTxt(b.n);if(!sv)return;let pt;try{pt=blkInPt(b.fs)}catch(_){return}
   const mk=L.marker([pt[1],pt[0]],{pane:'btMini',keyboard:false,icon:L.divIcon({className:'btMini',iconSize:[120,0],iconAnchor:[60,-14],html:sv})});mk.on('click',()=>bp3dAt(b.n));mk.addTo(BT.L)})}
  btMiniVis()}
 function btMiniVis(){const m=G('map');if(!m||!BT.L)return;const on=BT.on&&m.getZoom()>=14;if(on&&!m.hasLayer(BT.L))BT.L.addTo(m);else if(!on&&m.hasLayer(BT.L))m.removeLayer(BT.L)}
@@ -4268,7 +4282,7 @@ async function b3Step(d){const A=b3List(),n=BT.n;if(!A.length||!n)return;let i=A
 /* 2026-12-02 사용자 '왼쪽위 화살표로 블록을 이동하면 지도 화면도 같이 이동해': ⧉ 새 창으로 띄운 추세 창은 지도와 떨어져 있어 ‹ › 로 넘겨도 지도가 그대로였음(지도 안 창은 그 블록 자리에 붙어 따라감).
    새 창일 때 본 지도를 넘긴 소블록 경계에 맞춰 옮기고(주황 점선 테두리) 5초 동안 채움·이름표로 강조 = 🔍 주소찾기 블록 찾기와 같은 방식 */
 /* 지도 안 창: 넘긴 소블록이 지금 화면 밖이면 그 자리로 먼저 옮김(확대 단계는 그대로) → 창이 그 블록에 붙어 뜸 */
-function b3MapPre(n){if(BT.pop&&!BT.pop.closed)return;const m=G('map'),b=bpFind(n);if(!m||!b)return;let pt;try{pt=turf.pointOnFeature(b.fs[0]).geometry.coordinates}catch(_){try{const q=turf.bbox(b.fs[0]);pt=[(q[0]+q[2])/2,(q[1]+q[3])/2]}catch(__){return}}
+function b3MapPre(n){if(BT.pop&&!BT.pop.closed)return;const m=G('map'),b=bpFind(n);if(!m||!b)return;let pt;try{pt=blkInPt(b.fs)}catch(_){try{const q=turf.bbox(b.fs[0]);pt=[(q[0]+q[2])/2,(q[1]+q[3])/2]}catch(__){return}}
  try{if(!m.getBounds().pad(-.1).contains([pt[1],pt[0]]))m.setView([pt[1],pt[0]],m.getZoom(),{animate:false})}catch(_){}}
 function b3MapGo(n){if(!(BT.pop&&!BT.pop.closed))return;const b=bpFind(n);if(!b)return;F('hlBlock',b.n);F('gsFlashBlk',b.n)}
 /* 2026-11-28 사용자 '오른쪽 위에 인접블록 비교 검토하기 창 … 인접블록의 공급량, 야간최소를 해당 블록과 같이 비교' + '전년도 대신 인접블록 그래프를 넣으면 돼':
@@ -4593,7 +4607,7 @@ function bp3dClose(){if(BT.pop&&!BT.keepPop&&!BT.popBack){const w=BT.pop;BT.pop=
 /* 소블록 위 그 자리 3D (창 없음): 블록 안 한 점에 붙어 지도와 같이 움직임 */
 async function bp3dAt(n){if(typeof mkStatusOff==='function'&&mkStatusOff())return;const m=G('map');if(!m)return;const b=bpFind(n);if(!b){msg('이 이름의 소블록을 경계 자료에서 찾지 못했습니다.');return}
  try{await bpRepPrep()}catch(_){}btPanes(m);BT.keepPop=1;bp3dClose();BT.keepPop=0;try{m.closePopup()}catch(_){}BT.n=b.n;BT.day=null;
- let pt;try{pt=turf.pointOnFeature(b.fs[0]).geometry.coordinates}catch(_){const q=turf.bbox(b.fs[0]);pt=[(q[0]+q[2])/2,(q[1]+q[3])/2]}
+ let pt;try{pt=blkInPt(b.fs)}catch(_){const q=turf.bbox(b.fs[0]);pt=[(q[0]+q[2])/2,(q[1]+q[3])/2]}
  const t=bpTrendOf(b.n),N=bpNrwOf(b.n),e=bpE,f1=v=>v==null||!isFinite(v)?'확인 필요':(+v).toFixed(1),ud=(v,u,good)=>v==null||!isFinite(v)?'':` <b style="color:${(good?v>=0:v<0)?'#15803d':'#b91c1c'}">${v>=0?'▲':'▼'}${Math.abs(v).toFixed(1)}${u}</b>`;
  const kp=t?`유수율 <b>${f1(t.r)}%</b>${ud(t.dr,'%p',1)} · 야간 <b>${t.n==null?'확인 필요':f1(t.n)+'㎥/h'}</b>${ud(t.dn,'%',0)} · 공급 <b>${t.s==null?'확인 필요':Math.round(t.s).toLocaleString()+'㎥/일'}</b>${ud(t.ds,'%',0)}${t.b!=null?` · 부과 <b>${Math.round(t.b).toLocaleString()+'㎥/일'}</b>${ud(t.db,'%',0)}`:''} <small>(${t.y}.${t.m}월 · 전년 같은 달 대비)</small>`:'유수율 자료 없음 (확인 필요)';
  const sm=BP.nrw&&BP.nrw.fromBill;
@@ -8169,7 +8183,7 @@ function drawLabels(){if(!map||!lblL)return;lblL.clearLayers();if(!poly)return;
  /* 2026-12-18 '표안 숫자 겹침': 블록명을 A＋로 키우면 이름표(블록명+유수율 줄)가 아래로 늘어나 14px 아래 유수율 상자(btMini) 첫 줄을 덮음 → 이름표 반 높이만큼 상자를 내림(--btm) */
  {const by0=$('blkColor').value,two=!!(blkTrBy(by0)&&BTM&&UI.btLbl!=='off'),ts=(+$('lblSize').value||12)*.82,half=(fs+(two?ts:0))*1.45/2;try{map.getContainer().style.setProperty('--btm',Math.max(0,Math.ceil(half+3-14))+'px')}catch(_){}}
  const bh=new Set(UI.bHid||[]);poly.features.forEach(g=>{const nm=String(g.properties[fld]??'').trim();if(!nm||bh.has(nm))return;
-  let pt;try{pt=turf.pointOnFeature(g).geometry.coordinates}catch(_){const b=g.properties._bbox;pt=[(b[0]+b[2])/2,(b[1]+b[3])/2]}
+  let pt;try{pt=typeof blkInPt==='function'?blkInPt(g):turf.pointOnFeature(g).geometry.coordinates}catch(_){const b=g.properties._bbox;pt=[(b[0]+b[2])/2,(b[1]+b[3])/2]}
   const by=$('blkColor').value,tr=blkTrBy(by)&&BTM&&!NB_OFF.has(nm)&&UI.btLbl!=='off'?blkTrTxt(BTM.get(nm),by):'',tv=tr?blkTrOf(nm,by):null,tc=tv==null?'':by==='ng'?(NG_C[ngOf(tv)]||''):by==='nt'?(tv<=-2?'#b91c1c':tv>=2?'#15803d':''):(tv>=3?'#b91c1c':tv<=-3?'#1d4ed8':'');
   L.marker([pt[1],pt[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'blk-lbl',iconSize:[0,0],html:`<span style="${bst}">${esc(nm)}${tr?`<br><em class="btTx" data-n="${esc(nm)}" title="눌러서 ${esc(nm)} 3D 추세" style="${tst}${tc?`;color:${tc}`:''}">${esc(tr)}</em>`:''}</span>`})}).addTo(lblL)});
  if(!drawLabels.tr){drawLabels.tr=1;/* 추세 라벨 누르면 그 소블록 3D (지도 클릭보다 먼저 잡아 정보창 안 뜨게) */const ct=map.getContainer();const go=e=>{const t=e.target&&e.target.closest&&e.target.closest('.blk-lbl .btTx[data-n]');if(!t)return;e.stopPropagation();if(e.type==='click'){e.preventDefault()}if(e.type==='click'&&typeof window.bp3dAt==='function'){try{map.closePopup()}catch(_){}bp3dAt(t.dataset.n)}};['click','mousedown','pointerdown','touchstart','dblclick'].forEach(ev=>ct.addEventListener(ev,go,true))}
