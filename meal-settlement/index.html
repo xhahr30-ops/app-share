@@ -77,13 +77,13 @@
         /* 머리글: 제목줄처럼 회색 바탕 · 아래 얇은 줄 */
         html.gw header{background:var(--gw-pn)!important;color:var(--gw-tx)!important;box-shadow:none!important;border-bottom:1px solid var(--gw-bd)}
         html.gw header>div{padding-top:6px!important;padding-bottom:6px!important}
-        html.gw header h1{font-size:16px!important;font-weight:700}
+        html.gw header h1{font-size:18px!important;font-weight:800}
         html.gw header .text-white{color:var(--gw-tx)!important}
         html.gw header .text-indigo-100,html.gw header .text-indigo-200{color:var(--gw-tx2)!important}
         html.gw header .text-amber-300{color:var(--gw-ac)!important}
         html.gw header .bg-amber-400{background:var(--gw-on)!important;color:var(--gw-ac)!important;border-radius:4px!important}
         html.gw header .bg-white\/10{background:var(--gw-ch2)!important;border:1px solid var(--gw-bd);backdrop-filter:none!important}
-        html.gw header button{border-radius:4px!important;box-shadow:none!important;backdrop-filter:none!important;font-size:12px!important}
+        html.gw header button{border-radius:6px!important;box-shadow:none!important;backdrop-filter:none!important;font-size:13px!important}
         html.gw header button.bg-white\/20{background:var(--gw-pn)!important;color:var(--gw-tx)!important;border:1px solid var(--gw-bd);font-weight:600}
         html.gw header button.bg-white\/20:hover{background:var(--gw-hv)!important;border-color:var(--gw-ac)}
         html.gw header button.bg-amber-500{background:var(--gw-ac)!important;color:#fff!important}
@@ -203,6 +203,117 @@
         html.dark .plan-memo{color:#f8fafc;border-color:#475569}
         html.dark .plan-memo::placeholder{color:#64748b}
     </style>
+    <!-- 📊 메인 화면 대시보드: 색은 --gw-* 변수와 --d-* 상태색만 써서 라이트·다크 모두 맞음 -->
+    <style id="dashStyle">
+        :root{--d-ok:#059669;--d-ok-bg:#ecfdf5;--d-warn:#d97706;--d-warn-bg:#fffbeb;--d-bad:#dc2626;--d-bad-bg:#fef2f2;--d-off:#7c3aed;--d-off-bg:#f5f3ff;--d-info:#0284c7;--d-info-bg:#f0f9ff;--d-bar:#3b82f6;--d-plan:#94a3b8;--d-wk:rgba(148,163,184,.10)}
+        html.dark{--d-ok:#34d399;--d-ok-bg:rgba(16,185,129,.16);--d-warn:#fbbf24;--d-warn-bg:rgba(245,158,11,.16);--d-bad:#f87171;--d-bad-bg:rgba(239,68,68,.16);--d-off:#a78bfa;--d-off-bg:rgba(139,92,246,.18);--d-info:#7dd3fc;--d-info-bg:rgba(14,165,233,.16);--d-bar:#60a5fa;--d-plan:#7b8aa1;--d-wk:rgba(148,163,184,.07)}
+        /* 글자 키움: 입력 창·내역 화면만 (PDF 미리보기 쪽은 그대로) */
+        :is(#gwSrcLeft,#gwSrcRight) .text-xs:not(#pdfPreviewContentWrapper *){font-size:13px;line-height:1.45}
+        :is(#gwSrcLeft,#gwSrcRight) .text-\[11px\]:not(#pdfPreviewContentWrapper *){font-size:12px}
+        :is(#gwSrcLeft,#gwSrcRight) .text-\[10px\]:not(#pdfPreviewContentWrapper *){font-size:11.5px}
+        :is(#gwSrcLeft,#gwSrcRight) label.text-xs{font-size:13px;color:var(--gw-tx2)}
+        .num{font-variant-numeric:tabular-nums}
+        /* KPI 카드 */
+        .dash-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+        /* 칸 수는 화면 폭이 아니라 내역 영역 폭으로 정함 (보고서형·작업 화면 모두 맞게) */
+        #gwSrcRight{container-type:inline-size;container-name:dashc}
+        @container dashc (max-width:1100px){.dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @container dashc (max-width:440px){.dash-kpis{grid-template-columns:minmax(0,1fr)}}
+        .dash-kpi{display:flex;gap:12px;align-items:center;background:var(--gw-pn);border:1px solid var(--gw-bd);border-radius:8px;padding:14px 16px;min-width:0;position:relative;overflow:hidden}
+        .dash-kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--k,var(--gw-ac))}
+        .dash-kpi-btn{cursor:pointer;transition:border-color .15s}
+        .dash-kpi-btn:hover{border-color:var(--d-warn)}
+        .dash-kpi-ico{flex:none;width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--kb,var(--gw-hv))}
+        .dash-kpi-l{font-size:13px;font-weight:600;color:var(--gw-tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .dash-kpi-v{white-space:nowrap;font-size:24px;font-weight:900;line-height:1.25;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--gw-tx)}
+        .dash-kpi-s{font-size:12px;color:var(--gw-tx2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .dash-kpi-s b{color:var(--gw-tx);font-weight:700}
+        .dash-kpi input.dash-kpi-v{border:0;border-bottom:1px dashed var(--gw-ac);padding:0;min-width:0;width:100%;outline:none;background:transparent}
+        @supports (field-sizing:content){.dash-kpi input.dash-kpi-v{field-sizing:content;width:auto;min-width:3ch;max-width:100%}}
+        .dash-kpi input.dash-kpi-v:focus{border-bottom-style:solid}
+        .dash-link{font-size:12px;font-weight:700;color:var(--gw-ac);white-space:nowrap}
+        .dash-link:hover{text-decoration:underline}
+        .dash-meter{height:8px;border-radius:99px;background:var(--gw-ch2);border:1px solid var(--gw-bd);overflow:hidden;margin-top:6px}
+        .dash-meter i{display:block;height:100%;border-radius:99px;background:var(--d-ok);transition:width .5s}
+        .v-ac{color:var(--gw-ac)!important}.v-ok{color:var(--d-ok)!important}.v-warn{color:var(--d-warn)!important}.v-bad{color:var(--d-bad)!important}
+        /* 대시보드 카드 */
+        .dash-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 2px -4px}
+        .dash-top h3{font-size:15px;font-weight:800;color:var(--gw-tx)}
+        .dash-top button{font-size:12px;font-weight:700;color:var(--gw-tx2);border:1px solid var(--gw-bd);background:var(--gw-pn);border-radius:6px;padding:3px 10px}
+        .dash-top button:hover{color:var(--gw-ac);border-color:var(--gw-ac)}
+        .dash-grid{display:grid;gap:12px;grid-template-columns:minmax(230px,1fr) minmax(0,2.3fr) minmax(250px,1.25fr)}
+        @container dashc (max-width:1150px){.dash-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-wide{grid-column:1/-1;order:3}}
+        @container dashc (max-width:620px){.dash-grid{grid-template-columns:minmax(0,1fr)}}
+        html.dashOff .dash-grid{display:none}
+        .dash-card{background:var(--gw-pn);border:1px solid var(--gw-bd);border-radius:8px;padding:14px 16px;min-width:0;display:flex;flex-direction:column}
+        .dash-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px;margin-bottom:8px}
+        .dash-h>span{font-size:14px;font-weight:800;color:var(--gw-tx);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        @media(max-width:640px){.dash-h>span small{display:none}}
+        .dash-h small{font-size:12px;font-weight:500;color:var(--gw-tx2);margin-left:4px}
+        .dash-tabs{display:inline-flex;border:1px solid var(--gw-bd);border-radius:6px;overflow:hidden}
+        .dash-tabs button{font-size:12px;font-weight:700;padding:3px 10px;color:var(--gw-tx2);background:var(--gw-pn)}
+        .dash-tabs button.on{background:var(--gw-ac);color:#fff}
+        .dash-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--gw-tx2);margin-top:6px}
+        .dash-legend i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+        .dash-legend i.ln{height:0;border-top:2px solid;border-radius:0;vertical-align:3px}
+        .dash-legend i.dl{height:0;border-top:2px dashed;border-radius:0;vertical-align:3px}
+        .dash-svg{display:block;width:100%;overflow:visible}
+        .dash-svg text{font-family:inherit;fill:var(--gw-tx2);font-size:11px}
+        .dash-svg .gl{stroke:var(--gw-bd);stroke-width:1}
+        .dash-svg .hit{fill:transparent;cursor:pointer}
+        .dash-svg .hit:hover{fill:var(--gw-hv)}
+        @keyframes dashGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+        .dash-svg.anim .bar{transform-box:fill-box;transform-origin:bottom;animation:dashGrow .55s ease-out both}
+        @keyframes dashDraw{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+        .dash-svg.anim .ln{stroke-dasharray:var(--len);animation:dashDraw .8s ease-out both}
+        .dash-gauge{display:flex;flex-direction:column;align-items:center;gap:10px;flex:1;justify-content:center}
+        .dash-gauge svg text{font-family:inherit}
+        .dash-rows{width:100%;display:grid;gap:5px;font-size:13px}
+        .dash-rows div{display:flex;justify-content:space-between;gap:8px;color:var(--gw-tx2)}
+        .dash-rows b{color:var(--gw-tx);font-weight:700;font-variant-numeric:tabular-nums}
+        .dash-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:12.5px;font-weight:700;white-space:nowrap}
+        .b-ok{color:var(--d-ok);background:var(--d-ok-bg)}.b-warn{color:var(--d-warn);background:var(--d-warn-bg)}.b-bad{color:var(--d-bad);background:var(--d-bad-bg)}.b-off{color:var(--d-off);background:var(--d-off-bg)}.b-info{color:var(--d-info);background:var(--d-info-bg)}
+        .dash-cat{display:grid;gap:9px}
+        .dash-cat-r{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:center}
+        .dash-cat-ico{width:34px;height:34px;border-radius:10px;background:var(--gw-hv);display:flex;align-items:center;justify-content:center;font-size:19px}
+        .dash-cat-t{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:var(--gw-tx)}
+        .dash-cat-t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .dash-cat-t b{font-variant-numeric:tabular-nums;white-space:nowrap}
+        .dash-cat-t small{color:var(--gw-tx2);font-weight:500;margin-left:4px}
+        .dash-cat-bar{height:7px;border-radius:99px;background:var(--gw-ch2);margin-top:4px;overflow:hidden}
+        .dash-cat-bar i{display:block;height:100%;border-radius:99px;background:var(--d-bar);transition:width .5s}
+        .dash-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--gw-tx2);font-size:13px;padding:18px 0}
+        .dash-empty .e{font-size:34px;opacity:.7}
+        .dash-tip{position:fixed;z-index:80;pointer-events:none;background:#0f172a;color:#f8fafc;font-size:12.5px;line-height:1.5;padding:7px 10px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:260px;display:none;font-family:'Noto Sans KR','Inter',sans-serif}
+        html.dark .dash-tip{background:#f8fafc;color:#0f172a}
+        .dash-tip b{font-weight:800}
+        /* 검증 현황 칩 (누르면 표를 그 항목만 걸러 봄) */
+        .dash-flags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+        .dash-flags button{display:inline-flex;align-items:center;gap:5px;border:1px solid transparent;border-radius:99px;padding:4px 11px;font-size:12.5px;font-weight:700}
+        .dash-flags button.all{color:var(--gw-tx2);background:var(--gw-ch2);border-color:var(--gw-bd)}
+        .dash-flags button.sel{border-color:currentColor;box-shadow:0 0 0 1px currentColor inset}
+        .dash-flags button:disabled{opacity:.45;cursor:default}
+        /* 내역 표: 크게 · 상점명 넓게 */
+        #expenseTable thead th{font-size:12.5px;padding:11px 12px;white-space:nowrap}
+        #expenseTableBody td{padding:9px 12px;font-size:13.5px;vertical-align:middle}
+        #expenseTableBody input,#expenseTableBody select{font-size:13.5px!important}
+        #expenseTableBody .c-store{min-width:190px;width:100%}
+        #expenseTableBody .c-amt{width:96px;text-align:right}
+        #expenseTableBody tr.is-flag-bad{box-shadow:inset 3px 0 0 var(--d-bad)}
+        #expenseTableBody tr.is-flag-warn{box-shadow:inset 3px 0 0 var(--d-warn)}
+        #expenseTableBody tr.is-flag-off{box-shadow:inset 3px 0 0 var(--d-off)}
+        #expenseTableBody .wk{color:var(--d-off)}
+        #expenseTableBody .rc img{width:40px;height:40px;border-radius:6px;object-fit:cover;border:1px solid var(--gw-bd)}
+        #expenseTable tfoot td{padding:11px 12px;font-size:13.5px;font-weight:800;border-top:2px solid var(--gw-bd);background:var(--gw-ch2)}
+        #gw .dash-top button{font-size:12px;font-weight:700;color:var(--gw-tx2);border:1px solid var(--gw-bd);background:var(--gw-pn);border-radius:6px;padding:3px 10px}
+        #gw .dash-tabs button{font-size:12px;font-weight:700;padding:3px 10px;color:var(--gw-tx2);background:var(--gw-pn)}
+        #gw .dash-tabs button.on{background:var(--gw-ac);color:#fff}
+        #gw .dash-flags button{border:1px solid transparent;border-radius:99px;padding:4px 11px;font-size:12.5px;font-weight:700}
+        #gw .dash-flags button.all{color:var(--gw-tx2);background:var(--gw-ch2);border-color:var(--gw-bd)}
+        #gw .dash-flags button.b-ok{color:var(--d-ok);background:var(--d-ok-bg)}#gw .dash-flags button.b-warn{color:var(--d-warn);background:var(--d-warn-bg)}#gw .dash-flags button.b-bad{color:var(--d-bad);background:var(--d-bad-bg)}#gw .dash-flags button.b-off{color:var(--d-off);background:var(--d-off-bg)}#gw .dash-flags button.b-info{color:var(--d-info);background:var(--d-info-bg)}
+        #gw .dash-flags button.sel{border-color:currentColor;box-shadow:0 0 0 1px currentColor inset}
+        @media(max-width:640px){.dash-kpi-v{font-size:21px}.dash-kpi-ico{width:44px;height:44px;font-size:24px}}
+    </style>
 </head>
 <body class="bg-slate-50 flex flex-col min-h-screen text-slate-800">
 
@@ -213,10 +324,10 @@
                 <div>
                     <h1 class="text-xl font-bold tracking-tight flex items-center gap-2">
                         스마트 식대정산 앱 
-                        <span class="text-xs bg-amber-400 text-slate-900 px-2 py-0.5 rounded-full font-semibold">보안 강화 (플레이스홀더 노출 방지)</span>
+                        <span class="hidden sm:inline-block text-xs bg-amber-400 text-slate-900 px-2 py-0.5 rounded-full font-semibold">🧾 영수증 · 🎯 예산 · 📄 보고서</span>
                     </h1>
                     <p class="text-xs text-indigo-100 flex items-center justify-between gap-4 mt-0.5">
-                        <span>보안 강화: 마스터 시크릿 코드 및 초기 비밀번호 숨김 처리</span>
+                        <span>영수증 등록부터 예산 확인, PDF 정산 보고서까지 한 화면에서</span>
                         <span class="text-indigo-200 font-bold">만든이: 구병순</span>
                     </p>
                 </div>
@@ -350,12 +461,12 @@
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">식사 분류</label>
                         <select id="categoryInput" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                            <option value="아침식사">아침식사</option>
-                            <option value="점심식사">점심식사</option>
-                            <option value="저녁식사">저녁식사</option>
-                            <option value="야근식대">야근식대</option>
-                            <option value="회식비">회식비</option>
-                            <option value="기타간식">기타간식</option>
+                            <option value="아침식사">🍳 아침식사</option>
+                            <option value="점심식사">🍚 점심식사</option>
+                            <option value="저녁식사">🍲 저녁식사</option>
+                            <option value="야근식대">🌙 야근식대</option>
+                            <option value="회식비">🍻 회식비</option>
+                            <option value="기타간식">🍪 기타간식</option>
                         </select>
                     </div>
                 </div>
@@ -413,43 +524,70 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold text-slate-500">선택월 사용금액 합계</p>
-                        <h3 id="totalAmountDisplay" class="text-xl font-black text-indigo-600 mt-1">0원</h3>
-                    </div>
-                    <div class="w-10 h-10 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center text-lg">
-                        <i class="fa-solid fa-wallet"></i>
-                    </div>
-                </div>
-
-                <div onclick="openDailyBudgetPlanningModal()" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between cursor-pointer hover:border-amber-400 hover:shadow-md transition group">
-                    <div class="flex-1 pr-2">
-                        <div class="flex items-center justify-between">
-                            <p class="text-xs font-semibold text-slate-500 group-hover:text-amber-600 transition">기준금액 (예산) <span class="text-[10px] text-amber-600 font-bold">(클릭:일별계획)</span></p>
-                            <span onclick="event.stopPropagation(); focusBudgetInput();" class="text-indigo-600 text-[11px] font-bold hover:underline flex items-center gap-1">
-                                <i class="fa-solid fa-pen"></i> 수정
-                            </span>
-                        </div>
-                        <div class="mt-1 flex items-center" onclick="event.stopPropagation()">
-                            <input type="text" id="budgetInputBox" value="0" onblur="updateBudgetFromInput(this.value)" onkeydown="if(event.key==='Enter') this.blur()" class="text-xl font-black text-slate-800 bg-transparent border-b border-dashed border-indigo-400 focus:outline-none focus:border-indigo-600 w-full cursor-pointer">
-                            <span class="text-xl font-black text-slate-800 ml-0.5">원</span>
-                        </div>
-                    </div>
-                    <div class="w-10 h-10 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-lg shrink-0 group-hover:scale-110 transition">
-                        <i class="fa-solid fa-bullseye"></i>
+            <div class="dash-kpis">
+                <div class="dash-kpi" style="--k:var(--gw-ac)">
+                    <div class="dash-kpi-ico">🧾</div>
+                    <div class="min-w-0">
+                        <p class="dash-kpi-l">선택월 사용금액</p>
+                        <h3 id="totalAmountDisplay" class="dash-kpi-v v-ac">0원</h3>
+                        <p class="dash-kpi-s"><b id="kpiCount">0</b>건 · 1건 평균 <b id="kpiAvg">0원</b></p>
                     </div>
                 </div>
+                <div onclick="openDailyBudgetPlanningModal()" class="dash-kpi dash-kpi-btn" style="--k:var(--d-warn);--kb:var(--d-warn-bg)" title="눌러서 일별 사용계획 열기">
+                    <div class="dash-kpi-ico">🎯</div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="dash-kpi-l">기준금액 (예산)</p>
+                            <span onclick="event.stopPropagation(); focusBudgetInput();" class="dash-link"><i class="fa-solid fa-pen"></i> 수정</span>
+                        </div>
+                        <div class="flex items-baseline" onclick="event.stopPropagation()">
+                            <input type="text" id="budgetInputBox" value="0" onblur="updateBudgetFromInput(this.value)" onkeydown="if(event.key==='Enter') this.blur()" class="dash-kpi-v bg-transparent cursor-pointer">
+                            <span class="dash-kpi-v ml-0.5">원</span>
+                        </div>
+                        <p class="dash-kpi-s">📅 일별계획 <b id="kpiPlanMeals">0</b>식 · 눌러서 열기</p>
+                    </div>
+                </div>
+                <div class="dash-kpi" id="kpiRemainCard" style="--k:var(--d-ok);--kb:var(--d-ok-bg)">
+                    <div class="dash-kpi-ico">🐷</div>
+                    <div class="min-w-0">
+                        <p class="dash-kpi-l">현재 남은금액</p>
+                        <h3 id="remainingDisplay" class="dash-kpi-v v-ok">0원</h3>
+                        <p class="dash-kpi-s" id="kpiRemainNote">남은 계획 식수 기준 안내</p>
+                    </div>
+                </div>
+                <div class="dash-kpi" id="kpiRateCard" style="--k:var(--d-ok);--kb:var(--d-ok-bg)">
+                    <div class="dash-kpi-ico">📊</div>
+                    <div class="flex-1 min-w-0">
+                        <p class="dash-kpi-l">예산 사용률</p>
+                        <h3 id="kpiRate" class="dash-kpi-v">0%</h3>
+                        <div class="dash-meter"><i id="kpiRateBar" style="width:0%"></i></div>
+                    </div>
+                </div>
+            </div>
 
-                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold text-slate-500">현재 남은금액</p>
-                        <h3 id="remainingDisplay" class="text-xl font-black text-emerald-600 mt-1">0원</h3>
+            <div class="dash-top">
+                <h3>📊 이번 달 한눈에 보기</h3>
+                <button type="button" id="dashFoldBtn" onclick="toggleDashPanel()">▲ 그래프 접기</button>
+            </div>
+            <div id="dashPanel" class="dash-grid">
+                <div class="dash-card">
+                    <div class="dash-h"><span>🎯 예산 사용 현황</span></div>
+                    <div id="dashGauge" class="dash-gauge"></div>
+                </div>
+                <div class="dash-card dash-wide">
+                    <div class="dash-h">
+                        <span id="dashTrendTitle">📅 일별 지출<small>막대에 마우스를 올리면 금액, 누르면 그날 영수증</small></span>
+                        <div class="dash-tabs" role="tablist">
+                            <button type="button" data-v="daily" class="on" onclick="setDashTrendView('daily')">일별</button>
+                            <button type="button" data-v="cum" onclick="setDashTrendView('cum')">누적</button>
+                        </div>
                     </div>
-                    <div class="w-10 h-10 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center text-lg">
-                        <i class="fa-solid fa-piggy-bank"></i>
-                    </div>
+                    <div id="dashTrend" style="min-height:210px"></div>
+                    <div id="dashTrendLegend" class="dash-legend"></div>
+                </div>
+                <div class="dash-card">
+                    <div class="dash-h"><span>🍽️ 식사 분류별</span><small id="dashCatSum" class="num" style="font-size:12px;color:var(--gw-tx2)"></small></div>
+                    <div id="dashCat" class="dash-cat"></div>
                 </div>
             </div>
 
@@ -470,23 +608,25 @@
                     </div>
                 </div>
 
-                <div class="overflow-x-auto mt-4 flex-1 custom-scrollbar">
-                    <table class="w-full text-left border-collapse text-sm min-w-[700px]">
+                <div id="dashFlags" class="dash-flags"></div>
+                <div class="overflow-x-auto mt-3 flex-1 custom-scrollbar">
+                    <table id="expenseTable" class="w-full text-left border-collapse text-sm min-w-[980px]">
                         <thead>
                             <tr class="bg-slate-100 text-slate-700 text-xs font-bold border-b">
                                 <th class="p-3 rounded-l-lg">순번</th>
                                 <th class="p-3">작성자</th>
                                 <th class="p-3">사용일자</th>
-                                <th class="p-3">상점명</th>
+                                <th class="p-3" style="min-width:210px">상점명</th>
                                 <th class="p-3">승인번호</th>
                                 <th class="p-3">분류</th>
-                                <th class="p-3">사용금액</th>
-                                <th class="p-3">검증 플래그</th>
+                                <th class="p-3 text-right">사용금액</th>
+                                <th class="p-3">검증 결과</th>
                                 <th class="p-3">영수증</th>
                                 <th class="p-3 rounded-r-lg text-center no-print">관리</th>
                             </tr>
                         </thead>
                         <tbody id="expenseTableBody" class="divide-y divide-slate-100"></tbody>
+                        <tfoot id="expenseTableFoot" class="hidden"><tr><td colspan="6" id="expenseFootLabel">합계</td><td class="text-right num" id="expenseFootSum">0원</td><td colspan="3"></td></tr></tfoot>
                     </table>
                 </div>
 
@@ -2197,39 +2337,52 @@
             tbody.innerHTML = '';
 
             recalculateSequences();
-            const filteredList = getFilteredExpenses();
-            if (filteredList.length === 0) { emptyState.classList.remove('hidden'); return; }
+            const monthList = getFilteredExpenses();
+            renderFlagChips(monthList);
+            const filteredList = tableFlagFilter ? monthList.filter(it => flagGroupOf(validateExpense(it)) === tableFlagFilter) : monthList;
+            const foot = document.getElementById('expenseTableFoot');
+            if (filteredList.length === 0) { emptyState.classList.remove('hidden'); if (foot) foot.classList.add('hidden'); return; }
             emptyState.classList.add('hidden');
+            if (foot) {
+                foot.classList.remove('hidden');
+                document.getElementById('expenseFootLabel').textContent = `${tableFlagFilter ? '🔎 ' + FLAG_GROUPS[tableFlagFilter].label + ' ' : ''}합계 ${filteredList.length}건`;
+                document.getElementById('expenseFootSum').textContent = filteredList.reduce((a, it) => a + (it.amount || 0), 0).toLocaleString() + '원';
+            }
 
             filteredList.forEach((item) => {
                 const flags = validateExpense(item);
-                const flagBadge = flags.length > 0 ? `<span class="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded font-bold" title="${flags.join(', ')}">${flags[0]}</span>` : `<span class="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded font-bold">정상</span>`;
-                
+                const grp = flagGroupOf(flags);
+                const g = FLAG_GROUPS[grp];
+                const mainFlag = flags.length ? (flags.find(f => flagLevelOf(f) === grp) || flags[0]) : '정상';
+                const flagBadge = `<span class="dash-badge ${g.cls}" title="${escHtml(flags.join(', ') || '정상')}">${g.icon} ${escHtml(mainFlag)}${flags.length > 1 ? ` <small style="opacity:.75">+${flags.length - 1}</small>` : ''}</span>`;
+
                 const tr = document.createElement('tr');
-                tr.className = 'hover:bg-slate-50 transition border-b border-slate-100 text-xs';
-                
+                tr.className = 'hover:bg-slate-50 transition border-b border-slate-100 text-xs' + (grp === 'ok' || grp === 'etc' ? '' : ' is-flag-' + (grp === 'dup' ? 'bad' : grp === 'over' ? 'warn' : 'off'));
+
                 let receiptThumb = '<span class="text-slate-400">없음</span>';
                 if (firstReceipt(item)) {
-                    receiptThumb = `<div class="flex items-center gap-1 cursor-pointer" onclick="openReceiptOf(${item.id})"><img src="${firstReceipt(item)}" class="w-8 h-8 rounded object-cover border"></div>`;
+                    receiptThumb = `<div class="rc flex items-center gap-1 cursor-pointer" onclick="openReceiptOf(${item.id})" title="영수증 크게 보기"><img src="${firstReceipt(item)}" alt="영수증">${(item.receipts || []).filter(Boolean).length > 1 ? `<span class="text-[11px] text-slate-500">+${(item.receipts || []).filter(Boolean).length - 1}</span>` : ''}</div>`;
                 }
+                const dow = item.date ? new Date(item.date + 'T00:00:00').getDay() : -1;
+                const offDay = dow === 0 || dow === 6 || isPublicHoliday(item.date);
 
                 tr.innerHTML = `
                     <td class="p-3 font-bold text-slate-600 whitespace-nowrap">${item.seqLabel || item.seq}</td>
                     <td class="p-3"><input type="text" value="${item.author}" onchange="updateExpenseField(${item.id}, 'author', this.value)" class="w-20 bg-transparent border-b border-transparent hover:border-slate-300 focus:outline-none"></td>
-                    <td class="p-3"><input type="date" value="${item.date}" onchange="updateExpenseField(${item.id}, 'date', this.value)" class="bg-transparent border-b border-transparent hover:border-slate-300 focus:outline-none text-xs"></td>
-                    <td class="p-3"><input type="text" value="${item.storeName}" onchange="updateExpenseField(${item.id}, 'storeName', this.value)" class="w-24 font-semibold bg-transparent border-b border-transparent hover:border-slate-300 focus:outline-none"></td>
+                    <td class="p-3 whitespace-nowrap"><input type="date" value="${item.date}" onchange="updateExpenseField(${item.id}, 'date', this.value)" class="bg-transparent border-b border-transparent hover:border-slate-300 focus:outline-none text-xs num${offDay ? ' wk' : ''}"><span class="text-[11px] ml-1 ${offDay ? 'wk font-bold' : 'text-slate-400'}">${dow >= 0 ? '일월화수목금토'[dow] : ''}</span></td>
+                    <td class="p-3"><input type="text" value="${escHtml(item.storeName)}" title="${escHtml(item.storeName)}" onchange="updateExpenseField(${item.id}, 'storeName', this.value)" class="c-store font-semibold bg-transparent border-b border-transparent hover:border-slate-300 focus:outline-none"></td>
                     <td class="p-3"><input type="text" value="${escHtml(item.approvalNo || '')}" placeholder="-" onchange="updateExpenseField(${item.id}, 'approvalNo', this.value)" class="w-20 font-mono text-[11px] bg-transparent border-b border-transparent hover:border-slate-300 focus:outline-none"></td>
                     <td class="p-3">
-                        <select onchange="updateExpenseField(${item.id}, 'category', this.value)" class="bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-[11px]">
-                            <option value="아침식사" ${item.category==='아침식사'?'selected':''}>아침식사</option>
-                            <option value="점심식사" ${item.category==='점심식사'?'selected':''}>점심식사</option>
-                            <option value="저녁식사" ${item.category==='저녁식사'?'selected':''}>저녁식사</option>
-                            <option value="야근식대" ${item.category==='야근식대'?'selected':''}>야근식대</option>
-                            <option value="회식비" ${item.category==='회식비'?'selected':''}>회식비</option>
-                            <option value="기타간식" ${item.category==='기타간식'?'selected':''}>기타간식</option>
+                        <select onchange="updateExpenseField(${item.id}, 'category', this.value)" class="bg-slate-50 border border-slate-200 rounded px-2 py-1 text-[11px]">
+                            <option value="아침식사" ${item.category==='아침식사'?'selected':''}>🍳 아침식사</option>
+                            <option value="점심식사" ${item.category==='점심식사'?'selected':''}>🍚 점심식사</option>
+                            <option value="저녁식사" ${item.category==='저녁식사'?'selected':''}>🍲 저녁식사</option>
+                            <option value="야근식대" ${item.category==='야근식대'?'selected':''}>🌙 야근식대</option>
+                            <option value="회식비" ${item.category==='회식비'?'selected':''}>🍻 회식비</option>
+                            <option value="기타간식" ${item.category==='기타간식'?'selected':''}>🍪 기타간식</option>
                         </select>
                     </td>
-                    <td class="p-3"><input type="text" value="${item.amount.toLocaleString()}" onchange="updateExpenseField(${item.id}, 'amount', this.value)" class="w-20 font-bold text-indigo-600 bg-transparent border-b border-transparent hover:border-slate-300 focus:outline-none">원</td>
+                    <td class="p-3 text-right whitespace-nowrap"><input type="text" inputmode="numeric" value="${item.amount.toLocaleString()}" onchange="updateExpenseField(${item.id}, 'amount', this.value)" class="c-amt num font-bold text-indigo-600 bg-transparent border-b border-transparent hover:border-slate-300 focus:outline-none">원</td>
                     <td class="p-3">${flagBadge}</td>
                     <td class="p-3">${receiptThumb}</td>
                     <td class="p-3 text-center no-print">
@@ -2249,8 +2402,303 @@
             document.getElementById('totalAmountDisplay').textContent = total.toLocaleString() + '원';
             const remEl = document.getElementById('remainingDisplay');
             remEl.textContent = remaining.toLocaleString() + '원';
-            remEl.className = remaining < 0 ? "text-xl font-black text-red-600 mt-1" : "text-xl font-black text-emerald-600 mt-1";
+            remEl.className = 'dash-kpi-v ' + (remaining < 0 ? 'v-bad' : 'v-ok');
+            try { renderDashboard(filteredList, total); } catch (e) { console.warn('대시보드', e); }
         }
+
+        // ══════════ 📊 메인 화면 대시보드 (예산 사용률 · 일별/누적 지출 · 식사 분류별 · 검증 현황) ══════════
+        // 그래프는 외부 라이브러리 없이 SVG로 그린다. 색은 CSS 변수(--gw-*, --d-*)라 다크모드에서도 그대로 맞는다.
+        var tableFlagFilter = null;
+        var dashTrendView = 'daily';
+        var dashLast = null, dashSig = '';
+        var CAT_ICON = { 아침식사: '🍳', 점심식사: '🍚', 저녁식사: '🍲', 야근식대: '🌙', 회식비: '🍻', 기타간식: '🍪' };
+        var FLAG_GROUPS = {
+            ok:   { label: '정상',       icon: '✔',  cls: 'b-ok' },
+            over: { label: '한도 초과',  icon: '⚠️', cls: 'b-warn' },
+            off:  { label: '휴무일 지출', icon: '💤', cls: 'b-off' },
+            dup:  { label: '중복 의심',  icon: '🚨', cls: 'b-bad' },
+            etc:  { label: '일반 지출',  icon: 'ℹ️', cls: 'b-info' }
+        };
+        var FLAG_ORDER = ['dup', 'over', 'off', 'etc', 'ok'];
+        function flagLevelOf(f) {
+            if (f === '중복 영수증' || f === '승인번호 중복') return 'dup';
+            if (f === '끼니 한도 초과' || /예산 0원$/.test(f)) return 'over';
+            if (f === '휴무일 지출') return 'off';
+            return 'etc';
+        }
+        function flagGroupOf(flags) {
+            if (!flags || !flags.length) return 'ok';
+            const lv = flags.map(flagLevelOf);
+            return FLAG_ORDER.find(g => lv.includes(g)) || 'etc';
+        }
+        function renderFlagChips(list) {
+            const box = document.getElementById('dashFlags');
+            if (!box) return;
+            const cnt = { ok: 0, over: 0, off: 0, dup: 0, etc: 0 };
+            list.forEach(it => { cnt[flagGroupOf(validateExpense(it))]++; });
+            if (tableFlagFilter && !cnt[tableFlagFilter]) tableFlagFilter = null;
+            if (!list.length) { box.innerHTML = ''; return; }
+            const chip = (g) => {
+                const G = FLAG_GROUPS[g];
+                return `<button type="button" class="${G.cls}${tableFlagFilter === g ? ' sel' : ''}" ${cnt[g] ? '' : 'disabled'} onclick="setTableFlagFilter('${g}')" title="${G.label} 내역만 보기">${G.icon} ${G.label} <b class="num">${cnt[g]}</b></button>`;
+            };
+            box.innerHTML = `<button type="button" class="all${tableFlagFilter ? '' : ' sel'}" onclick="setTableFlagFilter(null)">📋 전체 <b class="num">${list.length}</b></button>`
+                + ['ok', 'over', 'off', 'dup', 'etc'].filter(g => g === 'ok' || cnt[g]).map(chip).join('')
+                + `<span class="text-[11px] text-slate-400 self-center ml-1">검증 결과는 점검용 안내이며 정산 확정이 아닙니다</span>`;
+        }
+        function setTableFlagFilter(g) {
+            tableFlagFilter = (g && tableFlagFilter !== g) ? g : null;
+            renderTable();
+        }
+
+        function dashWon(v) { return Math.round(v).toLocaleString() + '원'; }
+        function dashShort(v) {
+            if (Math.abs(v) >= 10000) { const t = v / 10000; return (Math.round(t * 10) / 10).toLocaleString() + '만'; }
+            return Math.round(v).toLocaleString();
+        }
+        function dashNiceStep(raw) {
+            if (raw <= 0) return 10000;
+            const p = Math.pow(10, Math.floor(Math.log10(raw)));
+            const n = raw / p;
+            return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+        }
+
+        function renderDashboard(list, total) {
+            const ym = selectedFilterMonth || getLocalDateString().substring(0, 7);
+            const [y, m] = ym.split('-').map(Number);
+            if (!y || !m) return;
+            const lastDay = new Date(y, m, 0).getDate();
+            const budget = Number(monthlyBudget) || 0;
+            const days = [];
+            let planSum = 0, mealSum = 0;
+            for (let d = 1; d <= lastDay; d++) {
+                const ds = `${ym}-${String(d).padStart(2, '0')}`;
+                const p = getDailyPlan(ds);
+                const meals = ((Number(p.breakfast) || 0) + (Number(p.lunch) || 0) + (Number(p.dinner) || 0)) * (Number(p.headcount) || 0);
+                const dow = new Date(y, m - 1, d).getDay();
+                days.push({ d, ds, dow, off: dow === 0 || dow === 6 || isPublicHoliday(ds), meals, plan: meals * UNIT_PRICE, spend: 0, cnt: 0 });
+                planSum += meals * UNIT_PRICE; mealSum += meals;
+            }
+            const cats = {};
+            list.forEach(it => {
+                const d = parseInt(String(it.date || '').substring(8, 10), 10);
+                if (days[d - 1]) { days[d - 1].spend += it.amount || 0; days[d - 1].cnt++; }
+                const c = it.category || '기타';
+                cats[c] = cats[c] || { amt: 0, cnt: 0 };
+                cats[c].amt += it.amount || 0; cats[c].cnt++;
+            });
+            const nowYm = getLocalDateString().substring(0, 7);
+            const todayD = ym === nowYm ? new Date().getDate() : (ym < nowYm ? lastDay : 0);
+            let planToToday = 0, mealsAfter = 0;
+            days.forEach(x => { if (x.d <= todayD) planToToday += x.plan; else mealsAfter += x.meals; });
+            const expected = planSum > 0 ? budget * planToToday / planSum : budget * todayD / lastDay;
+            const rate = budget > 0 ? total / budget : 0;
+            const status = budget <= 0 ? 'info' : total > budget ? 'bad' : total > expected + 1 ? 'warn' : 'ok';
+            const remaining = budget - total;
+
+            // KPI 보조 줄
+            const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+            setTxt('kpiCount', list.length.toLocaleString());
+            setTxt('kpiAvg', list.length ? dashWon(total / list.length) : '-');
+            setTxt('kpiPlanMeals', mealSum.toLocaleString());
+            const stColor = { ok: 'var(--d-ok)', warn: 'var(--d-warn)', bad: 'var(--d-bad)', info: 'var(--d-info)' }[status];
+            const stBg = { ok: 'var(--d-ok-bg)', warn: 'var(--d-warn-bg)', bad: 'var(--d-bad-bg)', info: 'var(--d-info-bg)' }[status];
+            const rateEl = document.getElementById('kpiRate');
+            if (rateEl) { rateEl.textContent = budget > 0 ? (Math.round(rate * 1000) / 10).toFixed(1) + '%' : '예산 미입력'; rateEl.className = 'dash-kpi-v ' + ({ ok: 'v-ok', warn: 'v-warn', bad: 'v-bad', info: '' }[status]); }
+            const bar = document.getElementById('kpiRateBar');
+            if (bar) { bar.style.width = Math.min(100, rate * 100) + '%'; bar.style.background = stColor; }
+            const rc = document.getElementById('kpiRateCard'); if (rc) { rc.style.setProperty('--k', stColor); rc.style.setProperty('--kb', stBg); }
+            const remCard = document.getElementById('kpiRemainCard');
+            if (remCard) { remCard.style.setProperty('--k', remaining < 0 ? 'var(--d-bad)' : 'var(--d-ok)'); remCard.style.setProperty('--kb', remaining < 0 ? 'var(--d-bad-bg)' : 'var(--d-ok-bg)'); }
+            setTxt('kpiRemainNote', budget <= 0 ? '기준금액을 넣으면 계산돼요'
+                : remaining < 0 ? `🚨 예산보다 ${dashWon(-remaining)} 더 썼어요`
+                : mealsAfter > 0 ? `남은 계획 ${mealsAfter}식 · 1식당 ${dashWon(remaining / mealsAfter)}`
+                : todayD >= lastDay ? '정산 월이 끝났어요' : '남은 계획 식수 없음');
+
+            dashLast = { ym, y, m, lastDay, days, budget, planSum, todayD, total, expected, rate, status, cats, count: list.length };
+            const sig = [ym, total, list.length, budget, planSum].join('|');
+            const anim = sig !== dashSig; dashSig = sig;
+            renderDashGauge(dashLast);
+            renderDashTrend(dashLast, anim);
+            renderDashCats(dashLast);
+        }
+
+        function renderDashGauge(D) {
+            const el = document.getElementById('dashGauge'); if (!el) return;
+            const R = 66, C = 2 * Math.PI * R, pct = Math.max(0, Math.min(1, D.rate));
+            const col = { ok: 'var(--d-ok)', warn: 'var(--d-warn)', bad: 'var(--d-bad)', info: 'var(--d-info)' }[D.status];
+            const exp = D.budget > 0 ? Math.max(0, Math.min(1, D.expected / D.budget)) : 0;
+            const ang = exp * 2 * Math.PI - Math.PI / 2;
+            const mx1 = 90 + (R - 13) * Math.cos(ang), my1 = 90 + (R - 13) * Math.sin(ang), mx2 = 90 + (R + 13) * Math.cos(ang), my2 = 90 + (R + 13) * Math.sin(ang);
+            const badge = {
+                ok: '<span class="dash-badge b-ok">✔ 계획 범위 안</span>',
+                warn: '<span class="dash-badge b-warn">🔍 계획보다 빨리 쓰는 중</span>',
+                bad: '<span class="dash-badge b-bad">🚨 예산 초과</span>',
+                info: '<span class="dash-badge b-info">ℹ️ 기준금액을 넣어 주세요</span>'
+            }[D.status];
+            const showPace = D.budget > 0 && D.todayD > 0;
+            el.innerHTML = `
+                <svg viewBox="0 0 180 180" width="172" height="172" role="img" aria-label="예산 사용률 ${Math.round(D.rate * 100)}%">
+                    <circle cx="90" cy="90" r="${R}" fill="none" stroke="var(--gw-ch2)" stroke-width="18"/>
+                    <circle cx="90" cy="90" r="${R}" fill="none" stroke="var(--gw-bd)" stroke-width="1" opacity=".6"/>
+                    <circle cx="90" cy="90" r="${R}" fill="none" stroke="${col}" stroke-width="18" stroke-linecap="round"
+                        stroke-dasharray="${(C * pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 90 90)" style="transition:stroke-dasharray .6s"/>
+                    ${showPace ? `<line x1="${mx1.toFixed(1)}" y1="${my1.toFixed(1)}" x2="${mx2.toFixed(1)}" y2="${my2.toFixed(1)}" stroke="var(--gw-tx)" stroke-width="2.5" stroke-linecap="round"><title>오늘까지 계획 ${dashWon(D.expected)}</title></line>` : ''}
+                    <text x="90" y="88" text-anchor="middle" font-size="30" font-weight="900" fill="var(--gw-tx)">${D.budget > 0 ? Math.round(D.rate * 100) + '%' : '-'}</text>
+                    <text x="90" y="110" text-anchor="middle" font-size="12" fill="var(--gw-tx2)">예산 사용</text>
+                </svg>
+                ${badge}
+                <div class="dash-rows">
+                    <div><span>🧾 사용</span><b>${dashWon(D.total)}</b></div>
+                    <div><span>🎯 기준금액</span><b>${dashWon(D.budget)}</b></div>
+                    ${showPace ? `<div><span>📍 ${D.todayD >= D.lastDay ? '월말까지' : '오늘까지'} 계획 <small>(바늘)</small></span><b>${dashWon(D.expected)}</b></div>` : ''}
+                </div>`;
+        }
+
+        function setDashTrendView(v) {
+            dashTrendView = v;
+            document.querySelectorAll('#dashPanel .dash-tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+            if (dashLast) renderDashTrend(dashLast, true);
+        }
+
+        function renderDashTrend(D, anim) {
+            const el = document.getElementById('dashTrend'); if (!el) return;
+            const W = Math.max(280, Math.round(el.clientWidth || 600)), H = 210;
+            const L = 44, Rr = 10, T = 14, B = 26, pw = W - L - Rr, ph = H - T - B;
+            const n = D.lastDay, slot = pw / n;
+            const xC = d => L + slot * (d - 0.5);
+            const title = document.getElementById('dashTrendTitle');
+            const legend = document.getElementById('dashTrendLegend');
+            let svg = '', maxV = 0;
+            const wk = D.days.filter(x => x.off).map(x => `<rect x="${(L + slot * (x.d - 1)).toFixed(1)}" y="${T}" width="${slot.toFixed(1)}" height="${ph}" fill="var(--d-wk)"/>`).join('');
+            const md = (x) => `${D.m}월 ${x.d}일(${'일월화수목금토'[x.dow]})`;
+
+            if (dashTrendView === 'daily') {
+                if (title) title.innerHTML = '📅 일별 지출<small>막대에 마우스를 올리면 금액, 누르면 그날 영수증</small>';
+                maxV = Math.max(1, ...D.days.map(x => Math.max(x.spend, x.plan)));
+                const step = dashNiceStep(maxV / 4), top = Math.ceil(maxV * 1.05 / step) * step;
+                const yv = v => T + ph - (v / top) * ph;
+                for (let v = 0; v <= top + 1; v += step) svg += `<line class="gl" x1="${L}" x2="${W - Rr}" y1="${yv(v).toFixed(1)}" y2="${yv(v).toFixed(1)}"/><text x="${L - 6}" y="${(yv(v) + 4).toFixed(1)}" text-anchor="end">${dashShort(v)}</text>`;
+                const bw = Math.min(22, Math.max(3, slot * 0.64));
+                D.days.forEach(x => {
+                    const kind = x.spend <= 0 ? '' : x.plan <= 0 ? 'off' : x.spend > x.plan ? 'over' : 'ok';
+                    if (x.spend > 0) {
+                        const h = Math.max(2, (x.spend / top) * ph), fill = kind === 'over' ? 'var(--d-warn)' : kind === 'off' ? 'var(--d-off)' : 'var(--d-bar)';
+                        const r = Math.min(4, bw / 2);
+                        svg += `<path class="bar" style="animation-delay:${(x.d * 12)}ms" fill="${fill}" d="M${(xC(x.d) - bw / 2).toFixed(1)},${(T + ph).toFixed(1)}V${(T + ph - h + r).toFixed(1)}q0,-${r} ${r},-${r}h${(bw - 2 * r).toFixed(1)}q${r},0 ${r},${r}V${(T + ph).toFixed(1)}Z"/>`;
+                    }
+                    if (x.plan > 0) svg += `<line x1="${(xC(x.d) - bw / 2 - 2).toFixed(1)}" x2="${(xC(x.d) + bw / 2 + 2).toFixed(1)}" y1="${yv(x.plan).toFixed(1)}" y2="${yv(x.plan).toFixed(1)}" stroke="var(--d-plan)" stroke-width="2" stroke-dasharray="3 2"/>`;
+                    const tip = `<b>${md(x)}</b><br>지출 ${dashWon(x.spend)}${x.cnt ? ` (${x.cnt}건)` : ''}<br>계획 ${dashWon(x.plan)}${x.meals ? ` (${x.meals}식)` : ''}${kind === 'over' ? '<br>⚠️ 계획보다 ' + dashWon(x.spend - x.plan) + ' 많음' : kind === 'off' ? '<br>💤 계획 없는 날 지출' : ''}${x.cnt ? '<br><small>눌러서 영수증 보기</small>' : ''}`;
+                    svg += `<rect class="hit" x="${(L + slot * (x.d - 1)).toFixed(1)}" y="${T}" width="${slot.toFixed(1)}" height="${ph}" data-tip="${escHtml(tip)}" ${x.cnt ? `data-day="${x.ds}"` : ''}/>`;
+                });
+                if (legend) legend.innerHTML = `<span><i style="background:var(--d-bar)"></i>지출</span><span><i style="background:var(--d-warn)"></i>그날 계획보다 많이 쓴 날</span><span><i style="background:var(--d-off)"></i>계획 없는 날 지출</span><span><i class="dl" style="border-color:var(--d-plan)"></i>그날 계획 금액</span><span><i style="background:var(--d-wk);border:1px solid var(--gw-bd)"></i>주말·공휴일</span>`;
+            } else {
+                if (title) title.innerHTML = '📈 누적 사용<small>계획 선과 비교해 쓰는 속도를 봐요</small>';
+                const endD = Math.max(D.todayD, ...D.days.filter(x => x.cnt).map(x => x.d), 0);
+                let cs = 0, cp = 0;
+                const spendPts = [], planPts = [];
+                D.days.forEach(x => {
+                    cs += x.spend; cp += D.planSum > 0 ? D.budget * x.plan / D.planSum : D.budget / D.lastDay;
+                    x.cumS = cs; x.cumP = cp;
+                });
+                maxV = Math.max(1, D.budget, cs);
+                const step = dashNiceStep(maxV / 4), top = Math.ceil(maxV * 1.08 / step) * step;
+                const yv = v => T + ph - (v / top) * ph;
+                for (let v = 0; v <= top + 1; v += step) svg += `<line class="gl" x1="${L}" x2="${W - Rr}" y1="${yv(v).toFixed(1)}" y2="${yv(v).toFixed(1)}"/><text x="${L - 6}" y="${(yv(v) + 4).toFixed(1)}" text-anchor="end">${dashShort(v)}</text>`;
+                if (D.budget > 0) svg += `<line x1="${L}" x2="${W - Rr}" y1="${yv(D.budget).toFixed(1)}" y2="${yv(D.budget).toFixed(1)}" stroke="var(--d-bad)" stroke-width="1.5" stroke-dasharray="6 4" opacity=".8"/><text x="${W - Rr - 2}" y="${(yv(D.budget) - 5).toFixed(1)}" text-anchor="end" style="fill:var(--d-bad);font-weight:700">기준금액 ${dashShort(D.budget)}</text>`;
+                D.days.forEach(x => { planPts.push(`${xC(x.d).toFixed(1)},${yv(x.cumP).toFixed(1)}`); if (x.d <= endD) spendPts.push(`${xC(x.d).toFixed(1)},${yv(x.cumS).toFixed(1)}`); });
+                const lenOf = pts => { let l = 0; for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1].split(',').map(Number), [c, d] = pts[i].split(',').map(Number); l += Math.hypot(c - a, d - b); } return Math.ceil(l) + 2; };
+                if (D.budget > 0) svg += `<polyline points="${planPts.join(' ')}" fill="none" stroke="var(--d-plan)" stroke-width="2" stroke-dasharray="5 4"/>`;
+                if (spendPts.length) {
+                    const lastX = xC(endD), base = (T + ph).toFixed(1);
+                    svg += `<polygon points="${xC(1).toFixed(1)},${base} ${spendPts.join(' ')} ${lastX.toFixed(1)},${base}" fill="var(--gw-hv)" opacity=".8"/>`;
+                    svg += `<polyline class="ln" style="--len:${lenOf(spendPts)}" points="${spendPts.join(' ')}" fill="none" stroke="var(--gw-ac)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+                    const e = D.days[endD - 1];
+                    svg += `<circle cx="${lastX.toFixed(1)}" cy="${yv(e.cumS).toFixed(1)}" r="4.5" fill="var(--gw-ac)" stroke="var(--gw-pn)" stroke-width="2"/>`;
+                    const lx = Math.min(W - Rr - 4, lastX + 8), anchor = lastX > W - 110 ? 'end' : 'start';
+                    svg += `<text x="${anchor === 'end' ? lastX - 8 : lx}" y="${(yv(e.cumS) - 9).toFixed(1)}" text-anchor="${anchor}" style="fill:var(--gw-tx);font-weight:800;font-size:12px">${dashWon(e.cumS)}</text>`;
+                }
+                D.days.forEach(x => {
+                    const tip = `<b>${md(x)}까지</b><br>누적 사용 ${x.d <= endD ? dashWon(x.cumS) : '-'}<br>계획 누적 ${dashWon(x.cumP)}${x.d <= endD ? `<br>${x.cumS > x.cumP ? '⚠️ 계획보다 ' + dashWon(x.cumS - x.cumP) + ' 많음' : '✔ 계획보다 ' + dashWon(x.cumP - x.cumS) + ' 적음'}` : ''}`;
+                    svg += `<rect class="hit" x="${(L + slot * (x.d - 1)).toFixed(1)}" y="${T}" width="${slot.toFixed(1)}" height="${ph}" data-tip="${escHtml(tip)}" ${x.cnt ? `data-day="${x.ds}"` : ''}/>`;
+                });
+                if (legend) legend.innerHTML = `<span><i class="ln" style="border-color:var(--gw-ac)"></i>누적 사용</span><span><i class="dl" style="border-color:var(--d-plan)"></i>일별계획 누적 (기준금액에 맞춤)</span><span><i class="dl" style="border-color:var(--d-bad)"></i>기준금액</span>`;
+            }
+            // 가로축: 1, 5, 10 … 말일 + 오늘
+            const ticks = new Set([1, n]); for (let d = 5; d < n - 1; d += 5) ticks.add(d);
+            let xs = '';
+            ticks.forEach(d => { xs += `<text x="${xC(d).toFixed(1)}" y="${H - 8}" text-anchor="middle">${d}일</text>`; });
+            if (D.todayD > 0 && D.todayD < n) {
+                const tx = xC(D.todayD);
+                xs += `<line x1="${tx.toFixed(1)}" x2="${tx.toFixed(1)}" y1="${T}" y2="${T + ph}" stroke="var(--gw-ac)" stroke-width="1.2" stroke-dasharray="2 3"/><text x="${tx.toFixed(1)}" y="${T - 3}" text-anchor="middle" style="fill:var(--gw-ac);font-weight:700">오늘</text>`;
+            }
+            el.innerHTML = `<svg class="dash-svg${anim ? ' anim' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${D.m}월 ${dashTrendView === 'daily' ? '일별 지출' : '누적 사용'} 그래프">${wk}${svg}<line x1="${L}" x2="${W - Rr}" y1="${T + ph}" y2="${T + ph}" stroke="var(--gw-tx2)" stroke-width="1"/>${xs}</svg>`;
+        }
+
+        function renderDashCats(D) {
+            const el = document.getElementById('dashCat'); if (!el) return;
+            const rows = Object.entries(D.cats).sort((a, b) => b[1].amt - a[1].amt);
+            const sum = document.getElementById('dashCatSum'); if (sum) sum.textContent = D.count ? `${D.count}건` : '';
+            if (!rows.length) { el.innerHTML = '<div class="dash-empty"><span class="e">🍽️</span>이번 달 등록된 지출이 없어요</div>'; return; }
+            const max = Math.max(...rows.map(r => r[1].amt), 1);
+            el.innerHTML = rows.map(([c, v]) => {
+                const share = D.total > 0 ? Math.round(v.amt / D.total * 100) : 0;
+                return `<div class="dash-cat-r" data-tip="${escHtml(`<b>${CAT_ICON[c] || '🧾'} ${c}</b><br>${v.cnt}건 · ${dashWon(v.amt)}<br>전체의 ${share}% · 1건 평균 ${dashWon(v.amt / v.cnt)}`)}">
+                    <div class="dash-cat-ico">${CAT_ICON[c] || '🧾'}</div>
+                    <div class="min-w-0">
+                        <div class="dash-cat-t"><span>${escHtml(c)}<small>${v.cnt}건</small></span><b>${dashWon(v.amt)}<small>${share}%</small></b></div>
+                        <div class="dash-cat-bar"><i style="width:${(v.amt / max * 100).toFixed(1)}%"></i></div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function toggleDashPanel(force) {
+            const off = typeof force === 'boolean' ? force : !document.documentElement.classList.contains('dashOff');
+            document.documentElement.classList.toggle('dashOff', off);
+            const b = document.getElementById('dashFoldBtn'); if (b) b.textContent = off ? '▼ 그래프 펼치기' : '▲ 그래프 접기';
+            try { localStorage.setItem('meal_dash_off', off ? '1' : '0'); } catch (e) {}
+            if (!off && dashLast) setTimeout(() => renderDashTrend(dashLast, false), 0);
+        }
+
+        // 말풍선 · 막대 누르면 그날 영수증 · 창 크기 바뀌면 다시 그림
+        (function () {
+            const init = () => {
+                const panel = document.getElementById('dashPanel'); if (!panel) return;
+                let tip = document.getElementById('dashTip');
+                if (!tip) { tip = document.createElement('div'); tip.id = 'dashTip'; tip.className = 'dash-tip'; document.body.appendChild(tip); }
+                const hide = () => { tip.style.display = 'none'; };
+                panel.addEventListener('mousemove', e => {
+                    const t = e.target.closest('[data-tip]');
+                    if (!t) return hide();
+                    tip.innerHTML = t.getAttribute('data-tip');
+                    tip.style.display = 'block';
+                    const w = tip.offsetWidth, h = tip.offsetHeight;
+                    let x = e.clientX + 14, yy = e.clientY + 14;
+                    if (x + w > innerWidth - 8) x = e.clientX - w - 14;
+                    if (yy + h > innerHeight - 8) yy = e.clientY - h - 14;
+                    tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, yy) + 'px';
+                });
+                panel.addEventListener('mouseleave', hide);
+                window.addEventListener('scroll', hide, { passive: true });
+                panel.addEventListener('click', e => {
+                    const t = e.target.closest('[data-day]');
+                    if (t && typeof openDayPreview === 'function') { hide(); openDayPreview(t.getAttribute('data-day')); }
+                });
+                const trend = document.getElementById('dashTrend');
+                if (trend && window.ResizeObserver) {
+                    let lw = 0, tm = null;
+                    new ResizeObserver(() => {
+                        const w = Math.round(trend.clientWidth);
+                        if (!w || Math.abs(w - lw) < 4) return;
+                        lw = w; clearTimeout(tm);
+                        tm = setTimeout(() => { if (dashLast) renderDashTrend(dashLast, false); }, 80);
+                    }).observe(trend);
+                }
+                try { if (localStorage.getItem('meal_dash_off') === '1') toggleDashPanel(true); } catch (e) {}
+            };
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+        })();
 
         function generateAndRenderPdfReport() {
             const corporation = document.getElementById('corporationNameInput').value.trim();
