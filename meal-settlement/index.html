@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
@@ -555,6 +556,23 @@
                             <span id="allocationStatusBadge" class="text-xs bg-emerald-100 text-emerald-800 font-bold px-2.5 py-1 rounded-full border border-emerald-300">정상 반영 중</span>
                         </div>
                     </div>
+                </div>
+
+                <!-- 근무표(출근부) 엑셀로 일별계획 자동 산정 -->
+                <div class="bg-amber-50 border border-slate-200 p-3.5 rounded-2xl w-full space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-black text-amber-800 flex items-center gap-1.5"><i class="fa-solid fa-file-excel"></i> 근무표(출근부) 엑셀로 자동 산정</span>
+                        <label class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 rounded-xl text-xs font-bold transition shadow cursor-pointer flex items-center gap-1.5">
+                            <i class="fa-solid fa-upload"></i> 근무표 불러오기
+                            <input type="file" id="attendanceFileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="importAttendanceFile(this)">
+                        </label>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-700">
+                        <label class="flex items-center gap-1">저녁 인정 퇴근 시각 <input type="time" id="attDinnerCutoff" value="19:00" class="bg-white border rounded px-1 py-0.5 text-[11px]"> 이후</label>
+                        <label class="flex items-center gap-1"><input type="checkbox" id="attHolidayCheckinOnly"> 휴일 출근만 찍힌 날도 점심 인정</label>
+                    </div>
+                    <p class="text-[10px] text-slate-500 leading-relaxed">연차·휴가·출근 기록 없는 날 0회 · 근무일 아침·점심 1회 · 저녁은 위 시각 이후 퇴근일 때만 · 야간당직(근무조·근무상태·휴가·메모에 "당직")은 저녁 인정, 금요일 저녁은 야간당직일 때만 · 출장(근무조·근무상태·휴가·메모에 "출장")은 시각과 관계없이 저녁 인정(금요일 제외) · 12시 전 퇴근이면 점심 0회 · 휴일은 출근·퇴근이 모두 찍힌 날만 근무로 인정 · 오늘 이후 날짜는 기본값 유지. 불러온 뒤 표를 확인하고 아래 <b>예산(기준금액)에 반영 및 저장</b>을 누르세요.</p>
+                    <p id="attendanceImportResult" class="hidden text-[11px] font-bold text-amber-800"></p>
                 </div>
 
                 <div class="border border-slate-200 rounded-2xl overflow-hidden shadow-sm overflow-x-auto">
@@ -1391,6 +1409,136 @@
             }
             document.getElementById('modalCalculatedSum').textContent = total.toLocaleString() + '원';
             updateAllocationBadge(total);
+        }
+
+        // ===== 근무표(출근부) 엑셀 → 일별계획 자동 산정 =====
+        // 엑셀 시간값(문자 "08:21" 또는 하루 대비 소수)을 분 단위로 바꿈
+        function attTimeToMinutes(v) {
+            if (v === null || v === undefined || v === '') return null;
+            if (typeof v === 'number') return Math.round((v % 1) * 1440);
+            const mt = String(v).match(/(\d{1,2}):(\d{2})/);
+            return mt ? parseInt(mt[1], 10) * 60 + parseInt(mt[2], 10) : null;
+        }
+
+        // 근무 기록 한 줄 → 끼니 횟수 (규칙은 화면의 설명 문구와 같음)
+        function attendanceRowToPlan(dateStr, row, opt) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dow = new Date(y, m - 1, d).getDay();
+            const status = String(row.status || '').trim();
+            const leave = String(row.leave || '').trim();
+            const isOff = dow === 0 || dow === 6 || isPublicHoliday(dateStr) || status === '휴일';
+            const inMin = attTimeToMinutes(row.inTime);
+            const outMin = attTimeToMinutes(row.outTime);
+            const zero = (memo) => ({ headcount: 0, breakfast: 0, lunch: 0, dinner: 0, memo });
+            const hhmm = (mm) => `${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`;
+
+            // 출장: 퇴근 시각·기록과 관계없이 저녁 인정 (사용자 기준 2026-12-31)
+            const isTrip = /출장/.test(`${row.shift || ''} ${status} ${leave} ${row.note || ''}`);
+            // 단, 금요일 저녁은 야간당직일 때만 인정 (당직은 휴가 열에 적혀 있어도 인식)
+            const isDuty = /당직/.test(`${row.shift || ''} ${status} ${leave} ${row.note || ''}`);
+            const tripDinner = (dow === 5 && !isDuty) ? 0 : 1;
+            if (isTrip) return isOff
+                ? { headcount: 1, breakfast: 0, lunch: 1, dinner: tripDinner, memo: '휴일 출장' }
+                : { headcount: 1, breakfast: 1, lunch: 1, dinner: tripDinner, memo: '출장' };
+            if (leave && !isDuty) return zero(leave);
+            if (/연차|휴가|반차|병가/.test(status) && !/정상|지각|조퇴/.test(status)) return zero(status);
+            if (dateStr >= getLocalDateString()) return null; // 오늘·이후: 아직 기록이 끝나지 않음 → 기본값 유지
+            if (inMin === null) return zero(isOff ? '' : '출근 기록 없음');
+
+            if (isOff) {
+                if (outMin !== null) {
+                    const dinner = outMin >= opt.dinnerCutoff ? 1 : 0;
+                    return { headcount: 1, breakfast: 0, lunch: 1, dinner, memo: `휴일근무 ${hhmm(inMin)}~${hhmm(outMin)}` };
+                }
+                return opt.holidayCheckinOnly
+                    ? { headcount: 1, breakfast: 0, lunch: 1, dinner: 0, memo: `휴일출근 ${hhmm(inMin)} (퇴근 기록 없음)` }
+                    : zero(`휴일 출근만 기록 ${hhmm(inMin)}`);
+            }
+
+            const lunch = (outMin !== null && outMin < 12 * 60) ? 0 : 1;
+            let dinner = (outMin !== null && outMin >= opt.dinnerCutoff) ? 1 : 0;
+            // 야간당직은 퇴근 시각과 관계없이 저녁 인정, 금요일 저녁은 야간당직일 때만 (사용자 기준 2026-12-31)
+            if (isDuty) dinner = 1;
+            else if (dow === 5) dinner = 0;
+            let memo = '';
+            if (isDuty) memo = '야간당직';
+            else if (dinner) memo = `야근 퇴근 ${hhmm(outMin)}`;
+            else if (outMin === null) memo = '퇴근 기록 없음';
+            else if (!lunch) memo = `조퇴 ${hhmm(outMin)}`;
+            if (row.note) memo = memo ? `${memo} / ${row.note}` : String(row.note);
+            return { headcount: 1, breakfast: 1, lunch, dinner, memo };
+        }
+
+        // 출근부 시트에서 월(YYYY-MM)과 일자별 기록을 읽음
+        function parseAttendanceSheet(rows) {
+            let month = null;
+            for (const r of rows.slice(0, 5)) {
+                const mt = (r || []).join(' ').match(/(20\d{2})[-.\/년\s]*(\d{1,2})/);
+                if (mt) { month = `${mt[1]}-${String(mt[2]).padStart(2, '0')}`; break; }
+            }
+            const hIdx = rows.findIndex(r => (r || []).some(c => String(c || '').trim() === '날짜'));
+            if (hIdx < 0) throw new Error("'날짜' 머리글을 찾지 못했습니다.");
+            const head = rows[hIdx].map(c => String(c || '').trim());
+            const col = (name) => head.findIndex(h => h === name || h.startsWith(name));
+            const c = { day: col('날짜'), shift: col('근무조'), inTime: col('출근'), outTime: col('퇴근'), status: col('근무상태'), leave: col('휴가'), note: col('사유') };
+            if (c.inTime < 0 || c.outTime < 0) throw new Error("'출근'·'퇴근' 열을 찾지 못했습니다.");
+            const days = {};
+            for (const r of rows.slice(hIdx + 1)) {
+                if (!r) continue;
+                const mt = String(r[c.day] ?? '').match(/^\s*(\d{1,2})\b/);
+                if (!mt) continue;
+                const get = (k) => c[k] >= 0 ? r[c[k]] : '';
+                days[parseInt(mt[1], 10)] = { shift: get('shift'), inTime: get('inTime'), outTime: get('outTime'), status: get('status'), leave: get('leave'), note: get('note') };
+            }
+            return { month, days };
+        }
+
+        function importAttendanceFile(input) {
+            const file = input.files && input.files[0];
+            input.value = '';
+            if (!file) return;
+            if (typeof XLSX === 'undefined') { alert('엑셀 읽기 모듈을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'); return; }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+                    const { month, days } = parseAttendanceSheet(rows);
+                    if (month && month !== selectedFilterMonth) {
+                        if (!confirm(`근무표는 ${month} 자료인데 지금 화면은 ${selectedFilterMonth}입니다.\n그래도 현재 월(${selectedFilterMonth})에 날짜만 맞춰 넣을까요?`)) return;
+                    }
+                    const opt = {
+                        dinnerCutoff: attTimeToMinutes(document.getElementById('attDinnerCutoff').value) ?? 19 * 60,
+                        holidayCheckinOnly: document.getElementById('attHolidayCheckinOnly').checked
+                    };
+                    const [y, m] = selectedFilterMonth.split('-').map(Number);
+                    const lastDay = new Date(y, m, 0).getDate();
+                    let applied = 0, kept = 0, meals = 0;
+                    for (let d = 1; d <= lastDay; d++) {
+                        const dateStr = `${selectedFilterMonth}-${String(d).padStart(2, '0')}`;
+                        const p = days[d] ? attendanceRowToPlan(dateStr, days[d], opt) : null;
+                        if (!p) { kept++; continue; }
+                        document.getElementById(`hc_${d}`).value = p.headcount;
+                        document.getElementById(`bc_${d}`).value = p.breakfast;
+                        document.getElementById(`lc_${d}`).value = p.lunch;
+                        document.getElementById(`dc_${d}`).value = p.dinner;
+                        document.getElementById(`memo_${d}`).value = p.memo || '';
+                        recalculateDailyRow(d);
+                        applied++;
+                    }
+                    for (let d = 1; d <= lastDay; d++) {
+                        const hc = parseFloat(document.getElementById(`hc_${d}`).value) || 0;
+                        meals += ((parseFloat(document.getElementById(`bc_${d}`).value) || 0) + (parseFloat(document.getElementById(`lc_${d}`).value) || 0) + (parseFloat(document.getElementById(`dc_${d}`).value) || 0)) * hc;
+                    }
+                    const res = document.getElementById('attendanceImportResult');
+                    res.textContent = `근무표 반영: ${applied}일 적용${kept ? `, ${kept}일 기본값 유지(오늘 이후·기록 없음)` : ''} → 총 ${meals}식, ${(meals * UNIT_PRICE).toLocaleString()}원. 확인 후 '예산(기준금액)에 반영 및 저장'을 누르세요.`;
+                    res.classList.remove('hidden');
+                } catch (err) {
+                    alert('근무표를 읽지 못했습니다: ' + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
         }
 
         function updateAllocationBadge(totalSum) {
