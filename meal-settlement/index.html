@@ -1199,7 +1199,10 @@
                 if (!db) { resolve(false); return; }
                 const tx = db.transaction([storeName], 'readwrite');
                 const store = tx.objectStore(storeName);
-                const req = store.put(item);
+                // _localIds는 동기화 중에만 쓰는 임시 값이라 저장하지 않음 (남아 있으면 다음에 열 때 받은 사진을 비우고 다시 받음)
+                let rec = item;
+                if (storeName === STORE_EXPENSES && item && Object.prototype.hasOwnProperty.call(item, '_localIds')) { rec = { ...item }; delete rec._localIds; }
+                const req = store.put(rec);
                 req.onsuccess = () => resolve(true);
                 req.onerror = () => resolve(false);
             });
@@ -1255,6 +1258,8 @@
                     usersList = [defaultAdmin, defaultUser];
                 }
                 expenses = await dbGetAll(STORE_EXPENSES);
+                // 예전 판이 저장해 둔 동기화 임시 값(_localIds) 지우기
+                expenses.forEach(x => { if (x && '_localIds' in x) delete x._localIds; });
                 expenses.sort((a, b) => b.id - a.id);
             } catch (e) {
                 console.error('DB Init Error:', e);
@@ -3305,7 +3310,7 @@
                         <td style="padding:5px 6px; text-align:right; font-weight:900; color:#4338ca; white-space:nowrap;">${(it.amount || 0).toLocaleString()}원</td>
                         <td style="padding:5px 6px; white-space:nowrap;">${escHtml(it.approvalNo || '-')}</td>
                         <td style="padding:5px 6px;">${flagMini(it)}</td>
-                        <td style="padding:5px 6px; color:#64748b;">${escHtml(it.memo || '-')}</td>
+                        <td style="padding:5px 6px; color:#64748b;">${cleanIds(it.receiptIds).some(Boolean) ? '<b style="color:#b91c1c;">사진 동기화 전</b> ' : ''}${escHtml(it.memo || '-')}</td>
                     </tr>`).join('');
                 page2OnwardsHtml += `
                     <div class="pdf-page-fixed" style="padding: 4mm 6mm !important; display: flex; flex-direction: column; justify-content: space-between;">
@@ -3352,7 +3357,47 @@
             return () => st.remove();
         }
 
+        // ── 보고서(PDF·정산서 엑셀) 만들기 전에 이 달 영수증 사진이 다 있는지 확인 ──
+        // 다른 기기에서 동기화된 내역은 사진(receiptIds)을 드라이브에서 따로 내려받는다. 내려받기 전에 보고서를 만들면
+        // 사진이 있는데도 "사진이 없는 내역"으로 나오므로: 동기화 중이면 끝날 때까지 기다리고, 빠진 사진은 먼저 내려받는다.
+        function missingReceiptItems(list) {
+            return (list || getFilteredExpenses()).filter(item => {
+                const ids = cleanIds(item.receiptIds);
+                return ids.some((fid, i) => fid && !((item.receipts || [])[i]));
+            });
+        }
+        async function ensureMonthPhotosReady(setStatus) {
+            const say = t => { try { if (setStatus) setStatus(t); } catch (e) {} };
+            let missing = missingReceiptItems();
+            if (!missing.length) return [];
+            const t0 = Date.now();
+            while (typeof autoSync !== 'undefined' && autoSync.running && Date.now() - t0 < 90000) {
+                say('동기화 중인 사진을 기다리는 중…');
+                await new Promise(r => setTimeout(r, 500));
+            }
+            missing = missingReceiptItems();
+            if (missing.length && googleScriptUrl) {
+                try {
+                    const got = await downloadMissingReceipts(t => say(t));
+                    if (got) { try { renderTable(); updateSummary(); } catch (e) {} }
+                } catch (e) { console.warn('사진 내려받기 실패', e); }
+            }
+            say('');
+            return missingReceiptItems();
+        }
+        // 사진이 빠진 내역이 남아 있으면 물어본다. 계속하면 true
+        async function confirmPhotosReady(setStatus, what) {
+            const left = await ensureMonthPhotosReady(setStatus);
+            if (!left.length) return true;
+            const names = left.slice(0, 6).map(it => `${it.seqLabel || it.seq || ''} ${it.date || ''} ${it.storeName || ''}`).join('\n');
+            return confirm(`영수증 사진을 아직 이 기기로 받지 못한 내역이 ${left.length}건 있습니다.\n${names}${left.length > 6 ? '\n…' : ''}\n\n구글 시트 동기화로 사진을 받은 뒤 다시 만드는 것을 권합니다.\n그래도 지금 ${what}을(를) 만들까요? (이 내역은 "사진이 없는 내역"으로 들어갑니다)`);
+        }
+
         async function downloadFinalPDF() {
+            document.body.style.cursor = 'progress';
+            const okPhotos = await confirmPhotosReady(null, 'PDF 보고서');
+            document.body.style.cursor = '';
+            if (!okPhotos) return;
             try { await ensureReceiptMeta(getFilteredExpenses()); } catch (e) {}
             generateAndRenderPdfReport();
             const JsPDF = window.jspdf && window.jspdf.jsPDF;
@@ -3393,6 +3438,7 @@
         }
 
         async function triggerPrintReport() {
+            if (!(await confirmPhotosReady(null, '인쇄용 보고서'))) return;
             try { await ensureReceiptMeta(getFilteredExpenses()); } catch (e) {}
             generateAndRenderPdfReport();
             const pc = document.getElementById('printReportContainer');
@@ -4362,6 +4408,9 @@
                 const btnHtml = btn ? btn.innerHTML : '';
                 const setBtn = t => { if (btn) { btn.disabled = !!t; btn.innerHTML = t || btnHtml; } };
                 let reportPages = [];
+                const okPhotos = await confirmPhotosReady(t => setBtn(t), '정산서 엑셀');
+                setBtn('');
+                if (!okPhotos) return;
                 try {
                     reportPages = await renderReportPagesJpeg(2, 0.8, (i, n) => setBtn(`보고서 그리는 중 ${i}/${n}…`));
                 } catch (e) {
