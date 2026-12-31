@@ -572,7 +572,7 @@
                         <label class="flex items-center gap-1"><input type="checkbox" id="attHolidayCheckinOnly"> 휴일 출근만 찍힌 날도 점심 인정</label>
                         <label class="flex items-center gap-1 font-bold text-amber-800"><input type="checkbox" id="attMonthTrip" onchange="saveMonthTripFlag(this.checked)"> 이번 달 현장출장 근무 (평일 근무일 모두 출장으로 보고 저녁 인정)</label>
                     </div>
-                    <p class="text-[10px] text-slate-500 leading-relaxed">연차·휴가·출근 기록 없는 날 0회 · 근무일 아침·점심 1회 · 저녁은 위 시각 이후 퇴근일 때만 · 야간당직(근무조·근무상태·휴가·메모에 "당직")은 저녁 인정, 금요일·공휴일 전날 저녁은 야간당직일 때만 · 출장(근무조·근무상태·휴가·메모에 "출장")은 시각과 관계없이 저녁 인정(금요일·공휴일 전날 제외) · 12시 전 퇴근이면 점심 0회 · 휴일은 출근·퇴근이 모두 찍힌 날만 근무로 인정 · 오늘 출근한 근무일은 기본값(저장값 무시) · 그 뒤 날짜는 그대로. 불러온 뒤 표를 확인하고 아래 <b>예산(기준금액)에 반영 및 저장</b>을 누르세요.</p>
+                    <p class="text-[10px] text-slate-500 leading-relaxed">연차·휴가·출근 기록 없는 날 0회 · 근무일 아침·점심 1회 · 저녁은 위 시각 이후 퇴근일 때만 · 야간당직(근무조·근무상태·휴가·메모에 "당직")은 저녁 인정, 금요일·공휴일 전날·연차 전날 저녁은 야간당직일 때만 · 출장(근무조·근무상태·휴가·메모에 "출장")은 시각과 관계없이 저녁 인정(금요일·공휴일 전날 제외) · 12시 전 퇴근이면 점심 0회 · 휴일은 출근·퇴근이 모두 찍힌 날만 근무로 인정 · 오늘 출근한 근무일은 기본값(저장값 무시) · 그 뒤 날짜는 그대로. 불러온 뒤 표를 확인하고 아래 <b>예산(기준금액)에 반영 및 저장</b>을 누르세요.</p>
                     <p id="attendanceImportResult" class="hidden text-[11px] font-bold text-amber-800"></p>
                 </div>
 
@@ -1435,12 +1435,15 @@
             const zero = (memo) => ({ headcount: 0, breakfast: 0, lunch: 0, dinner: 0, memo });
             // 금요일·공휴일 전날은 저녁 제외(야간당직만 인정) — 다음 날이 다음 달·다음 해여도 Date가 넘겨 줌
             const nextDay = getLocalDateString(new Date(y, m - 1, d + 1));
-            const noDinnerDay = dow === 5 || isPublicHoliday(nextDay);
+            // 연차 전날도 저녁 제외 (현장출장 근무 달 포함, 사용자 기준 2026-12-31)
+            const nr = opt.nextRow;
+            const nextIsLeave = !!nr && /연차|휴가|병가/.test(`${nr.leave || ''} ${nr.status || ''}`) && !/당직|출장/.test(String(nr.leave || ''));
+            const noDinnerDay = dow === 5 || isPublicHoliday(nextDay) || nextIsLeave;
             const hhmm = (mm) => `${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`;
 
             // 출장: 퇴근 시각·기록과 관계없이 저녁 인정 (사용자 기준 2026-12-31)
             const isTrip = /출장/.test(`${row.shift || ''} ${status} ${leave} ${row.note || ''}`);
-            // 단, 금요일·공휴일 전날 저녁은 야간당직일 때만 인정 (당직은 휴가 열에 적혀 있어도 인식)
+            // 단, 금요일·공휴일 전날·연차 전날 저녁은 야간당직일 때만 인정 (당직은 휴가 열에 적혀 있어도 인식)
             const isDuty = /당직/.test(`${row.shift || ''} ${status} ${leave} ${row.note || ''}`);
             const tripDinner = (noDinnerDay && !isDuty) ? 0 : 1;
             if (isTrip) return isOff
@@ -1469,7 +1472,7 @@
 
             const lunch = (outMin !== null && outMin < 12 * 60) ? 0 : 1;
             let dinner = (outMin !== null && outMin >= opt.dinnerCutoff) ? 1 : 0;
-            // 야간당직은 퇴근 시각과 관계없이 저녁 인정, 금요일·공휴일 전날 저녁은 야간당직일 때만 (사용자 기준 2026-12-31)
+            // 야간당직은 퇴근 시각과 관계없이 저녁 인정, 금요일·공휴일 전날·연차 전날 저녁은 야간당직일 때만 (사용자 기준 2026-12-31)
             if (isDuty) dinner = 1;
             else if (noDinnerDay) dinner = 0;
             let memo = '';
@@ -1536,7 +1539,7 @@
                     let applied = 0, kept = 0, meals = 0;
                     for (let d = 1; d <= lastDay; d++) {
                         const dateStr = `${selectedFilterMonth}-${String(d).padStart(2, '0')}`;
-                        const p = days[d] ? attendanceRowToPlan(dateStr, days[d], opt) : null;
+                        const p = days[d] ? attendanceRowToPlan(dateStr, days[d], { ...opt, nextRow: days[d + 1] }) : null;
                         // 메모 칸에는 근무표의 '휴가'(F열)·'사유/메모'(K열) 값만 " / "로 이어 넣음 (둘 다 비면 비움, 사용자 요청 2026-12-31)
                         if (days[d]) document.getElementById(`memo_${d}`).value = [days[d].leave, days[d].note].map(v => String(v ?? '').trim()).filter(Boolean).join(' / ');
                         if (!p) { kept++; continue; }
