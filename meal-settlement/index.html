@@ -570,6 +570,7 @@
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-700">
                         <label class="flex items-center gap-1">저녁 인정 퇴근 시각 <input type="time" id="attDinnerCutoff" value="19:00" class="bg-white border rounded px-1 py-0.5 text-[11px]"> 이후</label>
                         <label class="flex items-center gap-1"><input type="checkbox" id="attHolidayCheckinOnly"> 휴일 출근만 찍힌 날도 점심 인정</label>
+                        <label class="flex items-center gap-1 font-bold text-amber-800"><input type="checkbox" id="attMonthTrip" onchange="saveMonthTripFlag(this.checked)"> 이번 달 현장출장 근무 (평일 근무일 모두 출장으로 보고 저녁 인정)</label>
                     </div>
                     <p class="text-[10px] text-slate-500 leading-relaxed">연차·휴가·출근 기록 없는 날 0회 · 근무일 아침·점심 1회 · 저녁은 위 시각 이후 퇴근일 때만 · 야간당직(근무조·근무상태·휴가·메모에 "당직")은 저녁 인정, 금요일·공휴일 전날 저녁은 야간당직일 때만 · 출장(근무조·근무상태·휴가·메모에 "출장")은 시각과 관계없이 저녁 인정(금요일·공휴일 전날 제외) · 12시 전 퇴근이면 점심 0회 · 휴일은 출근·퇴근이 모두 찍힌 날만 근무로 인정 · 오늘 출근한 근무일은 기본값(저장값 무시) · 그 뒤 날짜는 그대로. 불러온 뒤 표를 확인하고 아래 <b>예산(기준금액)에 반영 및 저장</b>을 누르세요.</p>
                     <p id="attendanceImportResult" class="hidden text-[11px] font-bold text-amber-800"></p>
@@ -1317,6 +1318,8 @@
         function renderDailyPlanningTable() {
             const tbody = document.getElementById('dailyReviewTableBody');
             document.getElementById('modalTotalBudgetTitle').textContent = monthlyBudget.toLocaleString() + '원';
+            const monthTripBox = document.getElementById('attMonthTrip');
+            if (monthTripBox) monthTripBox.checked = localStorage.getItem('meal_month_trip_' + selectedFilterMonth) === '1';
             tbody.innerHTML = '';
 
             const [y, m] = selectedFilterMonth.split('-').map(Number);
@@ -1451,6 +1454,8 @@
                 return { headcount: 1, breakfast: 1, lunch: 1, dinner: (noDinnerDay && !isDuty) ? 0 : 1, memo: isDuty ? '야간당직' : (row.note ? String(row.note) : '') };
             }
             if (inMin === null) return zero(isOff ? '' : '출근 기록 없음');
+            // 이번 달 현장출장 근무: 평일 근무일은 퇴근 시각과 관계없이 3식 (금요일·공휴일 전날 저녁은 야간당직만)
+            if (opt.monthTrip && !isOff) return { headcount: 1, breakfast: 1, lunch: 1, dinner: tripDinner, memo: '현장출장' };
 
             if (isOff) {
                 if (outMin !== null) {
@@ -1500,6 +1505,12 @@
             return { month, days };
         }
 
+        // '이번 달 현장출장 근무' 체크는 월별로 기억 (다른 달에는 자동으로 켜지지 않음)
+        function saveMonthTripFlag(on) {
+            const key = 'meal_month_trip_' + selectedFilterMonth;
+            if (on) localStorage.setItem(key, '1'); else localStorage.removeItem(key);
+        }
+
         function importAttendanceFile(input) {
             const file = input.files && input.files[0];
             input.value = '';
@@ -1517,7 +1528,8 @@
                     }
                     const opt = {
                         dinnerCutoff: attTimeToMinutes(document.getElementById('attDinnerCutoff').value) ?? 19 * 60,
-                        holidayCheckinOnly: document.getElementById('attHolidayCheckinOnly').checked
+                        holidayCheckinOnly: document.getElementById('attHolidayCheckinOnly').checked,
+                        monthTrip: document.getElementById('attMonthTrip').checked
                     };
                     const [y, m] = selectedFilterMonth.split('-').map(Number);
                     const lastDay = new Date(y, m, 0).getDate();
