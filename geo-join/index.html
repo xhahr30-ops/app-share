@@ -21483,7 +21483,18 @@ async function lqRepShot(nm,pg,focus){const B=await mapShotBase([],k=>0,null,nul
  if(rings.length&&fx){g.save();g.setLineDash([12*k,7*k]);g.strokeStyle='#ea580c';g.lineWidth=2.5*k;g.beginPath();rings.forEach(r=>{r.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()});g.stroke();g.restore()}
  else if(rings.length){g.save();g.beginPath();g.rect(0,0,B.W,B.Hm);rings.forEach(r=>{r.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()});g.fillStyle='rgba(148,163,184,.42)';g.fill('evenodd');/* 2026-12-09 '블록 외곽이 너무 흐리게 보임' 회색 .9 → .42(배경 보이게) */
   g.beginPath();rings.forEach(r=>{r.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()});g.lineWidth=3*k;g.strokeStyle='#4338ca';g.stroke();g.restore()}
- B.rings=rings;lqRepRankDraw(B,nm,focus);return B}
+ B.rings=rings;lqRepRankDraw(B,nm,focus);lqRepSensDraw(B,nm,focus);return B}
+/* 2026-12-31 사용자 '삽도에 수압측정 위치도 같이 나오게' (12-09엔 '안 나와도 됨'이었음): 1분 자료 실제 측정 지점(lqActPts = 대장·설치 위치 좌표 → 없으면 연결 절점)을
+   누수 추정 관로 위에 남색 동그라미(흰 테)+이름표로. 유입점은 🚰 대신 네모. 1쪽 지도·순위별 상세도 둘 다, 범례에 한 줄 */
+function lqRepSens(nm){const b=lqPB(nm);if(b)return lqActPts(nm,b);const D=LQ.data.get(nm),pt=(D&&D.meta&&D.meta.pts)||{},o=[];if(!D||!D.P)return o;
+ Object.keys(D.P).forEach(k=>{const x=pt[k]||pt[lqSnm(k)]||{},la=+x.lat,ln=+x.lng;if(isFinite(la)&&la&&isFinite(ln)&&ln)o.push({k,i:-1,lat:la,lng:ln,inl:D.meta&&D.meta.inK===k})});return o}
+function lqRepSensDraw(B,nm,focus){let S=[];try{S=lqRepSens(nm)}catch(_){}B.sens=S.length;if(!S.length)return;const g=B.g,k=B.k,fx=focus!=null,r=(fx?7:5)*k,F='"Noto Sans KR","Malgun Gothic",sans-serif',ex=[];
+ g.save();g.font=`700 ${(fx?13:10)*k}px ${F}`;g.textBaseline='middle';g.lineJoin='round';
+ S.forEach(a=>{const p=map.latLngToContainerPoint([a.lat,a.lng]),x=p.x*k,y=p.y*k;if(x<-r||y<-r||x>B.W+r||y>B.Hm+r)return;ex.push([x,y]);
+  g.fillStyle='#1e3a8a';g.strokeStyle='#fff';g.lineWidth=2*k;g.beginPath();if(a.inl)g.rect(x-r,y-r,r*2,r*2);else g.arc(x,y,r,0,Math.PI*2);g.fill();g.stroke();
+  g.fillStyle='#fff';g.beginPath();g.arc(x,y,r*.35,0,Math.PI*2);g.fill();
+  const t=lqSnm(a.k)+(a.inl?'(유입)':''),tx=x+r+3*k;g.textAlign='left';g.lineWidth=3.5*k;g.strokeStyle='rgba(255,255,255,.95)';g.strokeText(t,tx,y);g.fillStyle='#1e3a8a';g.fillText(t,tx,y)});
+ g.restore();if(!fx&&ex.length)B.extra=(B.extra||[]).concat(ex)}
 /* 지도 칸 크기 잠깐 고정: 높이는 화면 배치(flex)가 늘려 놓아 style.height만으로는 안 줄어듦 → !important */
 function lqRepBox(mc,w,h){[['width',w],['min-width',w],['max-width',w],['height',h],['min-height',h],['max-height',h]].forEach(([k,v])=>mc.style.setProperty(k,v+'px','important'));mc.style.setProperty('flex','none','important');mc.style.setProperty('align-self','flex-start','important')}
 async function lqRepMap(nm){if(!map||typeof mapShotBase!=='function')return{img:'',det:[]};const mc=map.getContainer(),css0=mc.style.cssText,R0=mc.getBoundingClientRect(),c0=map.getCenter(),z0=map.getZoom(),AR=LQ_REP_AR,out={img:'',det:[]};
@@ -21525,14 +21536,15 @@ function lqDetDeco(S){const {g,k,W,Hm,used}=S,ctr=map.getCenter(),F=(sz,w)=>`${w
  const at=(S.attr||(used&&LOC_SRC[used]?LOC_SRC[used].attr:'')||(BG.off?'배경지도 끔':'배경지도 없음'));g.font=F(12,500);g.textAlign='left';g.textBaseline='bottom';const aw=g.measureText(at).width;g.fillStyle='rgba(255,255,255,.8)';g.fillRect(2*k,Hm-18*k,aw+8*k,16*k);g.fillStyle='#475569';g.fillText(at,6*k,Hm-3*k);g.restore()}
 /* 보고서 삽도: 점검 순위 관로(상위 10)를 굵게 + 번호 표(겹치면 둘레로 비켜 놓고 가는 선으로 잇기) */
 /* 1쪽 지도 범례: 순위 색 · 관리번호. 네 모서리 중 블록과 덜 겹치는 곳(위 왼쪽 대외비·위 오른쪽 방위·아래 왼쪽 축척 피해 그 안쪽) */
-function lqRepLegend(B,nm){const c=LQ.cand;if(!c||c.nm!==nm||!c.R||!c.R.length)return;const g=B.g,k=B.k,R=c.R.slice(0,10),F='"Noto Sans KR","Malgun Gothic",sans-serif',fs=10.5*k,lh=15*k,pad=7*k;
- g.save();g.font=`700 ${fs}px ${F}`;const rows=R.map((r,j)=>`${j+1}위  ${r.id}`),tw=Math.max(g.measureText('누수 추정 관로 (순위)').width,...rows.map(t=>g.measureText(t).width))+26*k,w=tw+pad*2,h=lh*(rows.length+1)+pad*2-4*k;
+function lqRepLegend(B,nm){const c=LQ.cand,ok=c&&c.nm===nm&&c.R&&c.R.length;if(!ok&&!B.sens)return;const g=B.g,k=B.k,R=ok?c.R.slice(0,10):[],F='"Noto Sans KR","Malgun Gothic",sans-serif',fs=10.5*k,lh=15*k,pad=7*k;
+ g.save();g.font=`700 ${fs}px ${F}`;const rows=R.map((r,j)=>`${j+1}위  ${r.id}`),sr=B.sens?`수압 측정 지점 (${B.sens}곳)`:'',tw=Math.max(g.measureText('누수 추정 관로 (순위)').width,...rows.map(t=>g.measureText(t).width),sr?g.measureText(sr).width:0)+26*k,w=tw+pad*2,h=lh*(rows.length+1+(sr?1:0))+pad*2-4*k;
  const P2=new Path2D();(B.rings||[]).forEach(r=>{r.forEach(([x,y],i)=>{x-=B.ox||0;y-=B.oy||0;i?P2.lineTo(x,y):P2.moveTo(x,y)});P2.closePath()});
  const C=[[B.W-w-8*k,B.Hm-h-24*k],[8*k,B.Hm-h-40*k],[B.W-w-8*k,62*k],[8*k,40*k]],score=([x,y])=>{let n=0;for(let i=0;i<=6;i++)for(let j=0;j<=6;j++)if(g.isPointInPath(P2,x+w*i/6,y+h*j/6,'evenodd'))n++;return n};
  const [x,y]=C.map(p=>[p,score(p)]).sort((a,b)=>a[1]-b[1])[0][0];
  g.fillStyle='rgba(255,255,255,.93)';g.strokeStyle='#94a3b8';g.lineWidth=1.2*k;if(g.roundRect){g.beginPath();g.roundRect(x,y,w,h,6*k);g.fill();g.stroke()}else{g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h)}
  g.textBaseline='middle';g.textAlign='left';g.fillStyle='#0f172a';g.fillText('누수 추정 관로 (순위)',x+pad,y+pad+lh/2-2*k);g.font=`600 ${fs}px ${F}`;
- rows.forEach((t,j)=>{const yy=y+pad+lh*(j+1)+lh/2-2*k;g.strokeStyle=LQ_RK_C[j%10];g.lineWidth=4*k;g.lineCap='round';g.beginPath();g.moveTo(x+pad,yy);g.lineTo(x+pad+16*k,yy);g.stroke();g.fillStyle='#0f172a';g.fillText(t,x+pad+22*k,yy)});g.restore()}
+ rows.forEach((t,j)=>{const yy=y+pad+lh*(j+1)+lh/2-2*k;g.strokeStyle=LQ_RK_C[j%10];g.lineWidth=4*k;g.lineCap='round';g.beginPath();g.moveTo(x+pad,yy);g.lineTo(x+pad+16*k,yy);g.stroke();g.fillStyle='#0f172a';g.fillText(t,x+pad+22*k,yy)});
+ if(sr){const yy=y+pad+lh*(rows.length+1)+lh/2-2*k,cx=x+pad+8*k;g.fillStyle='#1e3a8a';g.strokeStyle='#fff';g.lineWidth=1.5*k;g.beginPath();g.arc(cx,yy,5*k,0,Math.PI*2);g.fill();g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(cx,yy,1.8*k,0,Math.PI*2);g.fill();g.fillStyle='#0f172a';g.fillText(sr,x+pad+22*k,yy)}g.restore()}
 /* 순위 1~10 색(빨강부터, 회색 관로·파란 경계와 구분되게) */
 const LQ_RK_C=['#dc2626','#ea580c','#ca8a04','#16a34a','#0d9488','#0284c7','#7c3aed','#c026d3','#db2777','#92400e'];
 function lqRepRankDraw(B,nm,focus){const c=LQ.cand;if(!c||c.nm!==nm||!c.R||!c.R.length)return;const g=B.g,k=B.k,px=(x,y)=>{const p=map.latLngToContainerPoint([y,x]);return[p.x*k,p.y*k]},R=c.R.slice(0,10),mids=[];
