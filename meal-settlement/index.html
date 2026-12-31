@@ -644,7 +644,7 @@
                         </div>
                         <div>
                             <h3 class="font-bold text-base text-slate-900">PDF 출력 및 보고서 미리보기</h3>
-                            <p class="text-xs text-slate-500">영수증 카드를 3열×2행(총 6장)으로 배치하고 남은 높이를 모두 할당하여 세로로 긴 영수증도 잘림 없이 크게 출력됩니다. 사진이 옆으로 누워 있으면 사진을 눌러 회전하세요.</p>
+                            <p class="text-xs text-slate-500">영수증은 한 장에 3열×2행으로 놓고, 세로로 긴 영수증은 두 칸 높이로 크게, 배경이 넓게 찍힌 사진은 영수증 부분만 잘라 출력합니다. 한 건에 사진이 여러 장이면 모두 나오고, 사진이 없는 내역은 마지막에 표로 모읍니다. 사진이 옆으로 누워 있으면 사진을 눌러 회전하세요.</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2">
@@ -1008,9 +1008,28 @@
             else if (key && p[key] === 0) flags.push(`${item.category} 예산 0원`);
             else if (key && item.amount > (p[key] * UNIT_PRICE * p.headcount)) flags.push('끼니 한도 초과');
             if (!key) flags.push('일반 지출 분류');
-            if (findSameReceipt(item, item.id)) flags.push('중복 영수증');
-            else if (item.approvalNo && expenses.some(o => o.id !== item.id && o.approvalNo === item.approvalNo && o.date === item.date)) flags.push('승인번호 중복');
+            const dup = findDupCandidate(item, item.id);
+            if (dup) flags.push(`${dup.label} (${dup.other.seqLabel || dup.other.seq || dup.other.date})`);
             return flags;
+        }
+
+        // 중복 영수증 찾기: 날짜·금액·승인번호를 비교
+        //  1) 셋 다 같음 → 중복 영수증   2) 날짜·승인번호 같음(금액 다름) → 승인번호 중복
+        //  3) 한쪽이라도 승인번호가 없고 같은 사람·같은 날짜·같은 금액 → 날짜·금액 같음 (중복 의심)
+        //  승인번호가 둘 다 있고 서로 다르면 다른 영수증으로 본다.
+        function findDupCandidate(item, excludeId) {
+            if (!item || !item.date) return null;
+            const amt = Number(item.amount);
+            const others = expenses.filter(o => o.id !== excludeId && o.date === item.date);
+            if (item.approvalNo) {
+                const same = others.find(o => o.approvalNo === item.approvalNo && Number(o.amount) === amt);
+                if (same) return { kind: 'exact', label: '중복 영수증', other: same };
+                const sameNo = others.find(o => o.approvalNo === item.approvalNo);
+                if (sameNo) return { kind: 'approval', label: '승인번호 중복', other: sameNo };
+            }
+            const sameAmt = others.find(o => Number(o.amount) === amt && (!o.approvalNo || !item.approvalNo) && (!item.userId || !o.userId || o.userId === item.userId));
+            if (sameAmt) return { kind: 'amount', label: '날짜·금액 같음', other: sameAmt };
+            return null;
         }
 
         function initIndexedDB() {
@@ -2173,9 +2192,10 @@
                 alert(`이미 등록된 영수증입니다. 중복 등록을 막았습니다.\n\n· 사용일자: ${sameReceipt.date}\n· 상점명: ${sameReceipt.storeName}\n· 금액: ${Number(sameReceipt.amount).toLocaleString()}원\n· 승인번호: ${sameReceipt.approvalNo}`);
                 return;
             }
-            if (approvalNo) {
-                const dup = expenses.find(ex => ex.approvalNo === approvalNo && ex.date === date);
-                if (dup && !confirm(`같은 날짜·승인번호(${approvalNo})로 이미 등록된 내역이 있습니다.\n(${dup.storeName} / ${Number(dup.amount).toLocaleString()}원)\n\n중복 등록일 수 있습니다. 그래도 등록하시겠습니까?`)) return;
+            {
+                const cand = findDupCandidate({ date, amount, approvalNo, userId: currentUser && currentUser.userId });
+                if (cand && cand.kind === 'approval' && !confirm(`같은 날짜·승인번호(${approvalNo})로 이미 등록된 내역이 있습니다.\n(${cand.other.seqLabel || ''} ${cand.other.storeName} / ${Number(cand.other.amount).toLocaleString()}원)\n\n중복 등록일 수 있습니다. 그래도 등록하시겠습니까?`)) return;
+                if (cand && cand.kind === 'amount' && !confirm(`같은 날짜에 같은 금액(${Number(amount).toLocaleString()}원) 내역이 이미 있습니다.\n(${cand.other.seqLabel || ''} ${cand.other.storeName}${cand.other.approvalNo ? ' / 승인번호 ' + cand.other.approvalNo : ' / 승인번호 없음'})\n\n승인번호가 없어 같은 영수증인지 확인할 수 없습니다. 그래도 등록하시겠습니까?`)) return;
             }
 
             const newRecord = {
@@ -2421,7 +2441,7 @@
         };
         var FLAG_ORDER = ['dup', 'over', 'off', 'etc', 'ok'];
         function flagLevelOf(f) {
-            if (f === '중복 영수증' || f === '승인번호 중복') return 'dup';
+            if (/^(중복 영수증|승인번호 중복|날짜·금액 같음)/.test(f)) return 'dup';
             if (f === '끼니 한도 초과' || /예산 0원$/.test(f)) return 'over';
             if (f === '휴무일 지출') return 'off';
             return 'etc';
@@ -2700,6 +2720,74 @@
             if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
         })();
 
+        // ── 영수증 사진 모양 재기 + 바깥 배경 자동 잘라내기 (보고서 출력용, 저장된 사진은 바꾸지 않음) ──
+        // 바닥·책상 위에서 찍어 배경이 넓게 들어간 사진은 영수증 부분만 잘라 크게 보이게 한다.
+        // 가장자리 색이 고르지 않으면(배경이 복잡하면) 자르지 않고 원본 그대로 둔다.
+        const receiptMetaCache = new Map();
+        function measureReceipt(src) {
+            return new Promise(resolve => {
+                const img = new Image();
+                img.onload = () => {
+                    const W = img.naturalWidth, H = img.naturalHeight;
+                    const out = { ratio: H / Math.max(1, W), crop: null };
+                    try {
+                        const s = 180 / Math.max(W, H), w = Math.max(8, Math.round(W * s)), h = Math.max(8, Math.round(H * s));
+                        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+                        const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, w, h);
+                        const d = cx.getImageData(0, 0, w, h).data;
+                        const ring = Math.max(2, Math.round(Math.min(w, h) * 0.03));
+                        const rs = [], gs = [], bs = [];
+                        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                            if (x >= ring && x < w - ring && y >= ring && y < h - ring) continue;
+                            const i = (y * w + x) * 4; rs.push(d[i]); gs.push(d[i + 1]); bs.push(d[i + 2]);
+                        }
+                        const med = a => a.sort((p, q) => p - q)[a.length >> 1];
+                        const br = med(rs.slice()), bg = med(gs.slice()), bb = med(bs.slice());
+                        let dev = 0; for (let i = 0; i < rs.length; i++) dev += Math.abs(rs[i] - br) + Math.abs(gs[i] - bg) + Math.abs(bs[i] - bb);
+                        dev /= rs.length;
+                        if (dev < 45) { // 가장자리가 한 가지 색(배경)일 때만
+                            const colCnt = new Array(w).fill(0), rowCnt = new Array(h).fill(0);
+                            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                                const i = (y * w + x) * 4;
+                                if (Math.abs(d[i] - br) + Math.abs(d[i + 1] - bg) + Math.abs(d[i + 2] - bb) > 70) { colCnt[x]++; rowCnt[y]++; }
+                            }
+                            const first = (a, lim) => a.findIndex(v => v > lim), last = (a, lim) => { for (let i = a.length - 1; i >= 0; i--) if (a[i] > lim) return i; return -1; };
+                            const x0 = first(colCnt, h * 0.02), x1 = last(colCnt, h * 0.02), y0 = first(rowCnt, w * 0.02), y1 = last(rowCnt, w * 0.02);
+                            if (x0 >= 0 && y0 >= 0 && x1 > x0 && y1 > y0) {
+                                const bw = (x1 - x0 + 1) / w, bh = (y1 - y0 + 1) / h;
+                                if (bw * bh < 0.78 && bw > 0.15 && bh > 0.15) {
+                                    const m = 0.03;
+                                    const sx = Math.max(0, (x0 / w - m)) * W, sy = Math.max(0, (y0 / h - m)) * H;
+                                    const ex = Math.min(1, ((x1 + 1) / w + m)) * W, ey = Math.min(1, ((y1 + 1) / h + m)) * H;
+                                    const cw = ex - sx, ch = ey - sy, k = Math.min(1, 1800 / Math.max(cw, ch));
+                                    const c2 = document.createElement('canvas'); c2.width = Math.round(cw * k); c2.height = Math.round(ch * k);
+                                    const g2 = c2.getContext('2d'); g2.fillStyle = '#fff'; g2.fillRect(0, 0, c2.width, c2.height);
+                                    g2.drawImage(img, sx, sy, cw, ch, 0, 0, c2.width, c2.height);
+                                    out.crop = c2.toDataURL('image/jpeg', 0.9); out.ratio = ch / cw;
+                                }
+                            }
+                        }
+                    } catch (e) { /* 읽지 못하면 원본 그대로 */ }
+                    resolve(out);
+                };
+                img.onerror = () => resolve({ ratio: 1.4, crop: null });
+                img.src = src;
+            });
+        }
+        let receiptMetaBusy = null;
+        function ensureReceiptMeta(list) {
+            const todo = [];
+            (list || []).forEach(it => (it.receipts || []).forEach(src => { if (src && !receiptMetaCache.has(src) && !todo.includes(src)) todo.push(src); }));
+            if (!todo.length) return null;
+            const run = (receiptMetaBusy || Promise.resolve()).then(async () => {
+                let changed = false;
+                for (const src of todo) { if (!receiptMetaCache.has(src)) { receiptMetaCache.set(src, await measureReceipt(src)); changed = true; } }
+                return changed;
+            });
+            receiptMetaBusy = run.catch(() => false);
+            return run;
+        }
+
         function generateAndRenderPdfReport() {
             const corporation = document.getElementById('corporationNameInput').value.trim();
             const siteName = document.getElementById('siteNameInput').value.trim();
@@ -2814,76 +2902,118 @@
                 </div>
             `;
 
+            // ── 다. 영수증 증빙: 사진 모양에 맞춰 배치 (세로로 긴 영수증은 두 칸 높이, 사진 여러 장 모두, 사진 없는 건은 표로) ──
             let page2OnwardsHtml = '';
-            const itemsPerPage = 6;
-            const totalPages = Math.ceil(filteredList.length / itemsPerPage) || 1;
+            const tiles = [], noPhoto = [];
+            filteredList.forEach(item => {
+                const photos = (item.receipts || []).map((src, idx) => ({ src, idx })).filter(p => p.src);
+                if (!photos.length) { noPhoto.push(item); return; }
+                photos.forEach((p, k) => {
+                    const meta = receiptMetaCache.get(p.src);
+                    tiles.push({ item, idx: p.idx, k, n: photos.length, src: (meta && meta.crop) || p.src, tall: !!(meta && meta.ratio >= 1.9) });
+                });
+            });
+            const ensureNote = ensureReceiptMeta(filteredList); // 처음엔 사진 크기를 몰라 보통 칸으로 → 다 재면 다시 그림
+            if (ensureNote && ensureNote.then) ensureNote.then(changed => { if (changed && !document.getElementById('livePdfPreviewSection').classList.contains('hidden')) generateAndRenderPdfReport(); });
 
-            if (filteredList.length === 0) {
-                page2OnwardsHtml = `<div class="pdf-page-fixed" style="padding: 15mm;"><h2 style="font-size: 12px; font-weight: 900;">다. 상세 내역 (0건)</h2></div>`;
-            } else {
-                for (let p = 0; p < totalPages; p++) {
-                    const chunk = filteredList.slice(p * itemsPerPage, (p + 1) * itemsPerPage);
-                    let cardsHtml = '';
+            // 한 페이지 = 3열 × 2행. 긴 영수증은 빈 열 하나를 통째로(2행) 쓰고, 반쯤 찬 열은 다음 보통 사진으로 채움
+            const pagesT = [];
+            let cur = null;
+            const newPage = () => { cur = { cols: [[], [], []], used: [0, 0, 0], list: [] }; pagesT.push(cur); };
+            const place = (t) => {
+                if (!cur) newPage();
+                const need = t.tall ? 2 : 1;
+                let c = t.tall ? cur.used.findIndex(u => u === 0) : cur.used.findIndex(u => u < 2);
+                if (c < 0) { newPage(); c = 0; }
+                t.col = c; t.row = cur.used[c]; t.span = need;
+                cur.used[c] += need; cur.list.push(t);
+            };
+            tiles.forEach(place);
 
-                    chunk.forEach((item) => {
-                        let photoHtml = '';
-                        if (firstReceipt(item)) {
-                            photoHtml = `<div style="flex:1; min-height:0; position:relative; background:#fff; overflow:hidden;"><img src="${firstReceipt(item)}" onclick="openReceiptOf(${item.id})" title="눌러서 회전" style="position:absolute; left:0; top:0; width:100%; height:100%; object-fit:contain; cursor:pointer;"></div>`;
-                        } else {
-                            photoHtml = `<div style="flex:1; min-height:0; background:#f8fafc; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#94a3b8; font-size:9px;"><i class="fa-solid fa-image" style="font-size:14px; margin-bottom:2px;"></i><span>영수증 없음</span></div>`;
-                        }
+            const flagMini = (item) => {
+                const flags = validateExpense(item);
+                const g = flagGroupOf(flags);
+                if (g === 'ok') return '<span style="font-size:8px; color:#047857; background:#d1fae5; padding:1px 5px; border-radius:8px; font-weight:800;">✔ 정상</span>';
+                const c = { dup: ['#b91c1c', '#fee2e2'], over: ['#b45309', '#fef3c7'], off: ['#6d28d9', '#ede9fe'], etc: ['#0369a1', '#e0f2fe'] }[g];
+                const main = flags.find(f => flagLevelOf(f) === g) || flags[0];
+                return `<span style="font-size:8px; color:${c[0]}; background:${c[1]}; padding:1px 5px; border-radius:8px; font-weight:800; white-space:nowrap;">${FLAG_GROUPS[g].icon} ${escHtml(main)}</span>`;
+            };
+            const dayName = (ds) => { const d = new Date(ds + 'T00:00:00'); return isNaN(d) ? '' : '일월화수목금토'[d.getDay()]; };
+            const totalEv = pagesT.length + (noPhoto.length ? Math.ceil(noPhoto.length / 28) : 0) || 1;
+            const evHead = (no, title, right) => `
+                <div style="flex:none; border-bottom:2px solid #0f172a; padding-bottom:3px; margin-bottom:5px; display:flex; justify-content:space-between; align-items:flex-end; gap:8px;">
+                    <h2 style="font-size:11px; font-weight:900; color:#1e1b4b; border-left:3px solid #4f46e5; padding-left:4px; white-space:nowrap;">${title} <span style="font-size:9px; color:#64748b; font-weight:700;">(${no} / ${totalEv} 페이지)</span></h2>
+                    <span style="font-size:8.5px; color:#475569; font-weight:700; white-space:nowrap;">${right}</span>
+                </div>`;
+            const evFoot = (no) => `<div style="flex:none; text-align:right; font-size:6.5px; color:#94a3b8; border-top:1px solid #e2e8f0; padding-top:2px;">스마트 식대정산 자동화 시스템 V40 (증빙 페이지 ${no}/${totalEv})</div>`;
 
-                        cardsHtml += `
-                            <div style="border: 1px solid #cbd5e1; border-radius: 5px; padding: 3px 5px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 1px 2px rgba(0,0,0,0.05); overflow: hidden; height: 100%; min-height: 0; min-width: 0; box-sizing: border-box;">
-                                <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 2px;">
-                                    ${photoHtml}
-                                </div>
-                                <div style="flex: none; width: 100%; overflow: hidden;">
-                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1px; width: 100%;">
-                                        <span style="font-size: 7.5px; background: #e0e7ff; color: #3730a3; padding: 1px 3px; border-radius: 3px; font-weight: 800; white-space: nowrap;">${item.category}</span>
-                                        <span style="font-size: 7.5px; color: #64748b; font-weight: 700; white-space: nowrap;">${item.date}</span>
-                                    </div>
-                                    <div style="font-size: 9px; font-weight: 900; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;" title="${item.storeName}">${item.storeName}</div>
-                                    ${item.approvalNo ? `<div style="font-size: 7px; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;">승인번호: ${item.approvalNo}</div>` : ''}
-                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1px; border-top: 1px dashed #e2e8f0; padding-top: 1px; width: 100%;">
-                                        <span style="font-size: 7.5px; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%;">작성자: ${item.author}</span>
-                                        <span style="font-size: 9px; font-weight: 900; color: #4f46e5; white-space: nowrap;">${item.amount.toLocaleString()}원</span>
-                                    </div>
-                                    <div style="font-size: 7px; color: #64748b; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;" title="${item.memo || '-'}">비고: ${item.memo || '-'}</div>
-                                </div>
+            pagesT.forEach((pg, pi) => {
+                const ids = new Set(pg.list.map(t => t.item.id));
+                const pageSum = filteredList.filter(it => ids.has(it.id)).reduce((a, it) => a + (it.amount || 0), 0);
+                const cells = pg.list.map(t => {
+                    const it = t.item;
+                    return `
+                        <div style="grid-column:${t.col + 1}; grid-row:${t.row + 1} / span ${t.span}; border:1px solid #cbd5e1; border-radius:5px; background:#fff; display:flex; flex-direction:column; overflow:hidden; min-height:0; min-width:0; box-sizing:border-box;">
+                            <div style="flex:none; display:flex; justify-content:space-between; align-items:center; gap:4px; padding:3px 6px; background:#f1f5f9; border-bottom:1px solid #e2e8f0;">
+                                <span style="font-size:11px; font-weight:900; color:#1e1b4b; white-space:nowrap;">${escHtml(it.seqLabel || String(it.seq || ''))}${t.n > 1 ? ` <span style="font-size:8px; color:#4f46e5; font-weight:800;">사진 ${t.k + 1}/${t.n}</span>` : ''}</span>
+                                ${t.k === 0 ? flagMini(it) : '<span style="font-size:8px; color:#64748b; font-weight:700;">추가 사진</span>'}
                             </div>
-                        `;
-                    });
-
-                    // ⭐ 추가된 로직: 그리드 6칸을 다 채우지 못했을 때 세로로 늘어나는 현상을 막기 위한 더미 요소 채우기
-                    const emptySlots = itemsPerPage - chunk.length;
-                    for (let i = 0; i < emptySlots; i++) {
-                        cardsHtml += `
-                            <div style="border: 1px dashed transparent; border-radius: 5px; background: transparent; opacity: 0; display: flex; flex-direction: column; height: 100%;">
-                                <!-- 그리드의 모양을 유지하기 위한 투명한 빈 공간 -->
-                            </div>
-                        `;
-                    }
-
-                    // ⭐ 수정된 로직: grid-auto-rows: minmax(0, 1fr) 추가 및 overflow: hidden 으로 비율 유지
-                    page2OnwardsHtml += `
-                        <div class="pdf-page-fixed" style="padding: 4mm 6mm !important; display: flex; flex-direction: column; justify-content: space-between;">
-                            <div style="flex: 1; min-height: 0; display: flex; flex-direction: column;">
-                                <div style="flex: none; border-bottom: 2px solid #0f172a; padding-bottom: 2px; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center;">
-                                    <h2 style="font-size: 9.5px; font-weight: 900; color: #1e1b4b; border-left: 3px solid #4f46e5; padding-left: 3px;">다. 상세 일별 사용 내역 및 영수증 증빙 (${p + 1} / ${totalPages} 페이지)</h2>
-                                    <span style="font-size: 7.5px; color: #64748b; font-weight: 700;">3열 x 2행 영수증 확장 레이아웃</span>
+                            <div style="flex:1; min-height:0; position:relative; background:#fff; overflow:hidden; margin:3px;"><img src="${t.src}" onclick="openReceiptOf(${it.id}, ${t.idx})" title="눌러서 회전" style="position:absolute; left:0; top:0; width:100%; height:100%; object-fit:contain; cursor:pointer;"></div>
+                            <div style="flex:none; padding:3px 6px 4px; border-top:1px dashed #e2e8f0;">
+                                <div style="display:flex; justify-content:space-between; align-items:baseline; gap:6px;">
+                                    <span style="font-size:10px; font-weight:900; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;">${escHtml(it.storeName || '-')}</span>
+                                    <span style="font-size:11px; font-weight:900; color:#4338ca; white-space:nowrap;">${(it.amount || 0).toLocaleString()}원</span>
                                 </div>
-                                <div style="display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; flex: 1; min-height: 0; overflow: hidden;">
-                                    ${cardsHtml}
+                                <div style="display:flex; justify-content:space-between; gap:6px; font-size:8px; color:#475569; margin-top:1px; white-space:nowrap;">
+                                    <span>${escHtml(it.date || '')}(${dayName(it.date)}) · ${escHtml(it.category || '')}</span>
+                                    <span style="overflow:hidden; text-overflow:ellipsis; min-width:0;">${it.approvalNo ? '승인 ' + escHtml(it.approvalNo) : ''}</span>
                                 </div>
+                                ${it.memo || it.author ? `<div style="font-size:7.5px; color:#64748b; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${it.author ? '작성 ' + escHtml(it.author) : ''}${it.memo ? ' · 비고 ' + escHtml(it.memo) : ''}</div>` : ''}
                             </div>
-                            <div style="flex: none; text-align: right; font-size: 6.5px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 2px;">
-                                스마트 식대정산 자동화 시스템 V40 (증빙 페이지 ${p + 1}/${totalPages})
-                            </div>
+                        </div>`;
+                }).join('');
+                page2OnwardsHtml += `
+                    <div class="pdf-page-fixed" style="padding: 4mm 6mm !important; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div style="flex: 1; min-height: 0; display: flex; flex-direction: column;">
+                            ${evHead(pi + 1, '다. 영수증 증빙', `이 페이지 ${ids.size}건 · ${pageSum.toLocaleString()}원`)}
+                            <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); grid-template-rows:repeat(2, minmax(0, 1fr)); gap:6px; flex:1; min-height:0; overflow:hidden;">${cells}</div>
                         </div>
-                    `;
-                }
+                        ${evFoot(pi + 1)}
+                    </div>`;
+            });
+
+            // 사진 없는 건: 칸을 차지하지 않고 표로 모음
+            for (let i = 0; i < noPhoto.length; i += 28) {
+                const chunk = noPhoto.slice(i, i + 28);
+                const no = pagesT.length + i / 28 + 1;
+                const sum = noPhoto.reduce((a, it) => a + (it.amount || 0), 0);
+                const rows = chunk.map(it => `
+                    <tr style="border-bottom:1px solid #e2e8f0; font-size:9px;">
+                        <td style="padding:5px 6px; font-weight:800; white-space:nowrap;">${escHtml(it.seqLabel || String(it.seq || ''))}</td>
+                        <td style="padding:5px 6px; white-space:nowrap;">${escHtml(it.date || '')}(${dayName(it.date)})</td>
+                        <td style="padding:5px 6px; font-weight:700;">${escHtml(it.storeName || '-')}</td>
+                        <td style="padding:5px 6px; white-space:nowrap;">${escHtml(it.category || '')}</td>
+                        <td style="padding:5px 6px; text-align:right; font-weight:900; color:#4338ca; white-space:nowrap;">${(it.amount || 0).toLocaleString()}원</td>
+                        <td style="padding:5px 6px; white-space:nowrap;">${escHtml(it.approvalNo || '-')}</td>
+                        <td style="padding:5px 6px;">${flagMini(it)}</td>
+                        <td style="padding:5px 6px; color:#64748b;">${escHtml(it.memo || '-')}</td>
+                    </tr>`).join('');
+                page2OnwardsHtml += `
+                    <div class="pdf-page-fixed" style="padding: 4mm 6mm !important; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div style="flex:1; min-height:0; display:flex; flex-direction:column;">
+                            ${evHead(no, '라. 영수증 사진이 없는 내역', `${noPhoto.length}건 · ${sum.toLocaleString()}원`)}
+                            <p style="font-size:8.5px; color:#64748b; margin:0 0 5px;">사진이 첨부되지 않은 내역입니다. 카드 매출전표 등 별도 증빙을 확인해 주세요.</p>
+                            <table style="width:100%; border-collapse:collapse; text-align:left; border:1px solid #cbd5e1;">
+                                <thead><tr style="background:#f1f5f9; font-size:8.5px; color:#334155; font-weight:800; border-bottom:1px solid #cbd5e1;">
+                                    <th style="padding:5px 6px;">순번</th><th style="padding:5px 6px;">사용일자</th><th style="padding:5px 6px;">상점명</th><th style="padding:5px 6px;">분류</th><th style="padding:5px 6px; text-align:right;">금액</th><th style="padding:5px 6px;">승인번호</th><th style="padding:5px 6px;">검증</th><th style="padding:5px 6px;">비고</th>
+                                </tr></thead>
+                                <tbody>${rows}</tbody>
+                            </table>
+                        </div>
+                        ${evFoot(no)}
+                    </div>`;
             }
+            if (!filteredList.length) page2OnwardsHtml = `<div class="pdf-page-fixed" style="padding: 15mm;"><h2 style="font-size: 12px; font-weight: 900;">다. 영수증 증빙 (0건)</h2></div>`;
 
             window.__reportHtml = page1Html + page2OnwardsHtml;
             document.getElementById('pdfPreviewContentWrapper').innerHTML = window.__reportHtml;
@@ -2914,6 +3044,7 @@
         }
 
         async function downloadFinalPDF() {
+            try { await ensureReceiptMeta(getFilteredExpenses()); } catch (e) {}
             generateAndRenderPdfReport();
             const JsPDF = window.jspdf && window.jspdf.jsPDF;
             if (!window.html2canvas || !JsPDF) { alert('PDF 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'); return; }
@@ -2952,6 +3083,7 @@
         }
 
         async function triggerPrintReport() {
+            try { await ensureReceiptMeta(getFilteredExpenses()); } catch (e) {}
             generateAndRenderPdfReport();
             const pc = document.getElementById('printReportContainer');
             pc.innerHTML = window.__reportHtml;
