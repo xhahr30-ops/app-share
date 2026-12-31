@@ -563,7 +563,7 @@
 
         <section id="gwSrcRight" class="min-w-0 flex flex-col gap-5">
             
-            <!-- 월말 정산 진행: 정산 월 → 근무표 → 영수증 → 내역 확인 → 정산서 엑셀 → PDF 보고서 (누르면 그 작업이 열림) -->
+            <!-- 월말 정산 진행: 정산 월 → 근무표 → 영수증 → 내역 확인 → PDF 보고서 → 정산서 엑셀(최종) (누르면 그 작업이 열림) -->
             <div id="procBar">
                 <div class="ph">
                     <div class="ph-l">
@@ -2629,9 +2629,32 @@
         // ══════════ 상단 월말 정산 진행 막대 ══════════
         // 단계 상태는 선택한 달 기준: 근무표/일별계획 저장, 영수증 건수, 중복 의심, 정산서·PDF를 이 기기에서 받은 날
         const PROC_DONE_PREFIX = { xlsx: 'meal_settle_done_', pdf: 'meal_pdf_done_' };
+        // 받은 날과 함께 그때의 식수·내역 상태(서명)를 남겨, 뒤에 근무표·영수증이 바뀌면 "다시 받기"로 표시
+        function procSig(list) {
+            const ym = selectedFilterMonth;
+            const [y, m] = ym.split('-').map(Number);
+            const lastDay = new Date(y, m, 0).getDate();
+            const days = [];
+            for (let d = 1; d <= lastDay; d++) {
+                const p = getDailyPlan(`${ym}-${String(d).padStart(2, '0')}`);
+                days.push([p.headcount, p.breakfast, p.lunch, p.dinner, p.memo || ''].join(','));
+            }
+            list = list || getFilteredExpenses();
+            const rows = list.map(i => [i.id, i.date, i.amount, i.category, i.storeName, i.approvalNo || '', i.memo || ''].join(','));
+            const str = days.join(';') + '|' + rows.join(';');
+            let h = 0;
+            for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+            return String(h >>> 0);
+        }
+        function readProcDone(kind) {
+            const raw = localStorage.getItem(PROC_DONE_PREFIX[kind] + selectedFilterMonth);
+            if (!raw) return null;
+            try { const v = JSON.parse(raw); if (v && v.day) return v; } catch (e) {}
+            return { day: raw, sig: '' }; // 예전 기록(날짜만)
+        }
         function markProcDone(kind) {
             if (!selectedFilterMonth) return;
-            try { localStorage.setItem(PROC_DONE_PREFIX[kind] + selectedFilterMonth, getLocalDateString()); } catch (e) {}
+            try { localStorage.setItem(PROC_DONE_PREFIX[kind] + selectedFilterMonth, JSON.stringify({ day: getLocalDateString(), sig: procSig() })); } catch (e) {}
             try { renderProcessBar(); } catch (e) {}
         }
         function renderProcessBar(list, total) {
@@ -2653,8 +2676,11 @@
             const cnt = { dup: 0, over: 0 };
             list.forEach(it => { const g = flagGroupOf(validateExpense(it)); if (cnt[g] !== undefined) cnt[g]++; });
             const tplOk = !!localStorage.getItem(SETTLE_XLSX_TPL_KEY);
-            const xlsxDay = localStorage.getItem(PROC_DONE_PREFIX.xlsx + ym);
-            const pdfDay = localStorage.getItem(PROC_DONE_PREFIX.pdf + ym);
+            const sigNow = procSig(list);
+            const xlsxRec = readProcDone('xlsx'), pdfRec = readProcDone('pdf');
+            const xlsxDay = xlsxRec && xlsxRec.day, pdfDay = pdfRec && pdfRec.day;
+            const xlsxOld = !!(xlsxRec && xlsxRec.sig && xlsxRec.sig !== sigNow);
+            const pdfOld = !!(pdfRec && pdfRec.sig && pdfRec.sig !== sigNow);
             const budget = Number(monthlyBudget) || 0;
             const md = s => s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : '';
             const steps = [
@@ -2666,10 +2692,10 @@
                   sub: list.length ? (budget > 0 ? `기준금액의 ${Math.round(total / budget * 1000) / 10}% 사용` : '기준금액 없음') : '영수증 사진을 올리세요' },
                 { title: '내역 확인', state: !list.length ? 'todo' : cnt.dup ? 'warn' : 'done', value: list.length ? `중복 의심 ${cnt.dup} · 한도 초과 ${cnt.over}` : '내역 없음',
                   sub: cnt.dup ? '눌러서 중복 의심 내역 보기' : cnt.over ? '중복 없음 · 한도 초과는 확인용' : (list.length ? '이상 없음' : '영수증을 먼저 등록') },
-                { title: '정산서 엑셀', state: xlsxDay ? 'done' : 'todo', value: xlsxDay ? `${md(xlsxDay)} 받음` : (tplOk ? '양식 등록됨' : '양식 등록 필요'),
-                  sub: xlsxDay ? '다시 받으려면 누르기' : '회사 양식에 값 채워 받기' },
-                { title: 'PDF 보고서', state: pdfDay ? 'done' : 'todo', value: pdfDay ? `${md(pdfDay)} 저장` : '보고서 만들기',
-                  sub: pdfDay ? '다시 만들려면 누르기' : '영수증 첨부 보고서' }
+                { title: 'PDF 보고서', state: pdfOld ? 'warn' : pdfDay ? 'done' : 'todo', value: pdfOld ? '다시 만들기 필요' : pdfDay ? `${md(pdfDay)} 저장` : '보고서 만들기',
+                  sub: pdfOld ? `${md(pdfDay)} 저장 뒤 내역·근무표가 바뀜` : pdfDay ? '다시 만들려면 누르기' : '영수증 첨부 보고서' },
+                { title: '정산서 엑셀 (최종)', state: xlsxOld ? 'warn' : xlsxDay ? 'done' : 'todo', value: xlsxOld ? '다시 받기 필요' : xlsxDay ? `${md(xlsxDay)} 받음` : (tplOk ? '양식 등록됨' : '양식 등록 필요'),
+                  sub: xlsxOld ? `${md(xlsxDay)} 받은 뒤 내역·근무표가 바뀜` : xlsxDay ? '다시 받으려면 누르기' : '회사 양식에 값 채워 받기' }
             ];
             let next = 0;
             for (let i = 2; i <= 6; i++) if (!next && steps[i].state !== 'done') next = i;
@@ -2705,8 +2731,8 @@
                 procFlash(document.getElementById('expenseTable'));
                 return;
             }
-            if (step === 5) { openSettleXlsxModal(); return; }
-            if (step === 6) { togglePdfPreviewSection(); }
+            if (step === 5) { togglePdfPreviewSection(); return; }
+            if (step === 6) { openSettleXlsxModal(); }
         }
 
         // ══════════ 📊 메인 화면 대시보드 (예산 사용률 · 일별/누적 지출 · 식사 분류별 · 검증 현황) ══════════
