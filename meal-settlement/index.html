@@ -1150,14 +1150,27 @@
             return flags;
         }
 
-        // 중복 영수증 찾기: 날짜·금액·승인번호를 비교
+        // 상점명 비교: 띄어쓰기·괄호·(주) 등 기호를 빼고 비교하며, 한쪽 이름이 다른 쪽에 들어 있으면(지점명 차이) 같은 상점으로 본다.
+        // 예) "엄마찬스" = "엄마찬스 한식뷔페", "육대장" = "육대장 포항양덕점" / "사계절 장독대" ≠ "경성한우국밥". 한쪽이 비어 있으면 비교하지 않음.
+        function normStoreName(v) {
+            return String(v || '').toLowerCase().replace(/\(주\)|㈜|주식회사/g, '').replace(/[\s()\[\]{}.,·\-_/&'"]+/g, '');
+        }
+        function isSameStore(a, b) {
+            const x = normStoreName(a), y = normStoreName(b);
+            if (!x || !y) return true;
+            if (x === y) return true;
+            const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+            return short.length >= 2 && long.includes(short);
+        }
+
+        // 중복 영수증 찾기: 사용날짜와 상점명이 같은 내역끼리만 날짜·금액·승인번호를 비교 (날짜나 상점명이 다르면 중복 의심에서 제외)
         //  1) 셋 다 같음 → 중복 영수증   2) 날짜·승인번호 같음(금액 다름) → 승인번호 중복
-        //  3) 한쪽이라도 승인번호가 없고 같은 사람·같은 날짜·같은 금액 → 날짜·금액 같음 (중복 의심)
+        //  3) 한쪽이라도 승인번호가 없고 같은 사람·같은 날짜·같은 상점·같은 금액 → 날짜·금액 같음 (중복 의심)
         //  승인번호가 둘 다 있고 서로 다르면 다른 영수증으로 본다.
         function findDupCandidate(item, excludeId) {
             if (!item || !item.date) return null;
             const amt = Number(item.amount);
-            const others = expenses.filter(o => o.id !== excludeId && o.date === item.date);
+            const others = expenses.filter(o => o.id !== excludeId && o.date === item.date && isSameStore(o.storeName, item.storeName));
             if (item.approvalNo) {
                 const same = others.find(o => o.approvalNo === item.approvalNo && Number(o.amount) === amt);
                 if (same) return { kind: 'exact', label: '중복 영수증', other: same };
@@ -2391,13 +2404,13 @@
             if (!storeName || isNaN(amount) || amount <= 0 || !date) { alert('상점명, 사용금액, 사용일자를 올바르게 입력해주세요.'); return; }
 
             const approvalNo = normalizeApprovalNo(document.getElementById('approvalNoInput').value);
-            const sameReceipt = findSameReceipt({ date, amount, approvalNo });
+            const sameReceipt = findSameReceipt({ date, amount, approvalNo, storeName });
             if (sameReceipt) {
                 alert(`이미 등록된 영수증입니다. 중복 등록을 막았습니다.\n\n· 사용일자: ${sameReceipt.date}\n· 상점명: ${sameReceipt.storeName}\n· 금액: ${Number(sameReceipt.amount).toLocaleString()}원\n· 승인번호: ${sameReceipt.approvalNo}`);
                 return;
             }
             {
-                const cand = findDupCandidate({ date, amount, approvalNo, userId: currentUser && currentUser.userId });
+                const cand = findDupCandidate({ date, amount, approvalNo, storeName, userId: currentUser && currentUser.userId });
                 if (cand && cand.kind === 'approval' && !confirm(`같은 날짜·승인번호(${approvalNo})로 이미 등록된 내역이 있습니다.\n(${cand.other.seqLabel || ''} ${cand.other.storeName} / ${Number(cand.other.amount).toLocaleString()}원)\n\n중복 등록일 수 있습니다. 그래도 등록하시겠습니까?`)) return;
                 if (cand && cand.kind === 'amount' && !confirm(`같은 날짜에 같은 금액(${Number(amount).toLocaleString()}원) 내역이 이미 있습니다.\n(${cand.other.seqLabel || ''} ${cand.other.storeName}${cand.other.approvalNo ? ' / 승인번호 ' + cand.other.approvalNo : ' / 승인번호 없음'})\n\n승인번호가 없어 같은 영수증인지 확인할 수 없습니다. 그래도 등록하시겠습니까?`)) return;
             }
@@ -2440,9 +2453,9 @@
         }
 
         // 같은 영수증 찾기: 사용일자·금액·승인번호가 모두 같으면 같은 영수증으로 본다 (승인번호가 없으면 비교하지 않음)
-        function findSameReceipt({ date, amount, approvalNo }, excludeId) {
+        function findSameReceipt({ date, amount, approvalNo, storeName }, excludeId) {
             if (!approvalNo || !date) return null;
-            return expenses.find(ex => ex.id !== excludeId && ex.approvalNo === approvalNo && ex.date === date && Number(ex.amount) === Number(amount)) || null;
+            return expenses.find(ex => ex.id !== excludeId && ex.approvalNo === approvalNo && ex.date === date && Number(ex.amount) === Number(amount) && isSameStore(ex.storeName, storeName)) || null;
         }
 
         function recalculateSequences() {
