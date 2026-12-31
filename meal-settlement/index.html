@@ -758,7 +758,7 @@
                         <label class="flex items-center gap-1">저녁 인정 퇴근 시각 <input type="time" id="attDinnerCutoff" value="19:00" class="bg-white border rounded px-1 py-0.5 text-[11px]"> 이후</label>
                         <label class="flex items-center gap-1 font-bold text-amber-800"><input type="checkbox" id="attMonthTrip" onchange="saveMonthTripFlag(this.checked)"> 이번 달 현장출장 근무 (평일 근무일 모두 출장으로 보고 저녁 인정)</label>
                     </div>
-                    <p class="text-[10px] text-slate-500 leading-relaxed">연차·휴가·출근 기록 없는 날 0회 · 근무일 아침·점심 1회 · 저녁은 위 시각 이후 퇴근일 때만 · 야간당직(근무조·근무상태·휴가·메모에 "당직")은 저녁 인정, 금요일·공휴일 전날·연차 전날 저녁은 야간당직일 때만 · 출장(근무조·근무상태·휴가·메모에 "출장")은 시각과 관계없이 저녁 인정(금요일·공휴일 전날 제외) · 12시 전 퇴근이면 점심 0회 · 휴일은 야간당직일 때만 3회, 그 밖에는 출퇴근·출장 기록이 있어도 0회 · 오늘 출근한 근무일은 기본값(저장값 무시) · 그 뒤 날짜는 그대로. 불러온 뒤 표를 확인하고 아래 <b>예산(기준금액)에 반영 및 저장</b>을 누르세요.</p>
+                    <p class="text-[10px] text-slate-500 leading-relaxed">연차·휴가·출근 기록 없는 날 0회 · 근무일 아침·점심 1회 · 저녁은 위 시각 이후 퇴근일 때만 · 야간당직(근무조·근무상태·휴가·메모에 "당직")은 저녁 인정, 금요일·공휴일 전날·연차 전날 저녁은 야간당직일 때만 · 출장(근무조·근무상태·휴가·메모에 "출장")은 시각과 관계없이 저녁 인정(금요일·공휴일 전날 제외) · 12시 전 퇴근이면 점심 0회 · 휴일은 야간당직일 때만 3회, 그 밖에는 출퇴근·출장 기록이 있어도 0회 · 오늘·예정 평일은 근무 예정(아침·점심, 저녁은 현장출장 달·당직만) · 워크샵 날 0회 · 근무표의 달이 다르면 그 달로 바꿔 불러옴. 불러온 뒤 표를 확인하고 아래 <b>예산(기준금액)에 반영 및 저장</b>을 누르세요.</p>
                     <p id="attendanceImportResult" class="hidden text-[11px] font-bold text-amber-800"></p>
                 </div>
 
@@ -1421,12 +1421,32 @@
             }
         }
 
+        // 그 달의 저장된 일별계획(없으면 기본값) 합계 — 기준금액이 저장되지 않은 달의 시작값
+        function defaultMonthBudget(ym) {
+            const [y, m] = ym.split('-').map(Number);
+            if (!y || !m) return 0;
+            let plans = {};
+            try { plans = JSON.parse(localStorage.getItem(STORAGE_KEYS.dailyPlansPrefix + ym) || '{}') || {}; } catch (e) { plans = {}; }
+            let total = 0;
+            for (let d = 1, last = new Date(y, m, 0).getDate(); d <= last; d++) {
+                const ds = `${ym}-${String(d).padStart(2, '0')}`;
+                const dow = new Date(y, m - 1, d).getDay();
+                const off = dow === 0 || dow === 6 || isPublicHoliday(ds);
+                const p = { headcount: off ? 0 : 1, breakfast: off ? 0 : 1, lunch: off ? 0 : 1, dinner: (off || dow === 5) ? 0 : 1, ...(plans[ds] || {}) };
+                total += (p.breakfast + p.lunch + p.dinner) * UNIT_PRICE * p.headcount;
+            }
+            return total;
+        }
+
         function loadAppSettings() {
             try {
                 const savedBudget = localStorage.getItem(STORAGE_KEYS.budget + '_' + (selectedFilterMonth || getLocalDateString().substring(0, 7)));
                 if (savedBudget) {
                     const parsed = parseFloat(savedBudget);
                     if (!isNaN(parsed)) monthlyBudget = parsed;
+                } else {
+                    // 저장된 기준금액이 없는 달은 앞 달 금액을 이어 쓰지 않고 그 달 기본 일별계획 합계로 시작 (달끼리 섞이지 않게)
+                    monthlyBudget = defaultMonthBudget(selectedFilterMonth || getLocalDateString().substring(0, 7));
                 }
                 document.getElementById('budgetInputBox').value = monthlyBudget.toLocaleString();
                 
@@ -1652,6 +1672,8 @@
             // 단, 금요일·공휴일 전날·연차 전날 저녁은 야간당직일 때만 인정 (당직은 휴가 열에 적혀 있어도 인식)
             const isDuty = /당직/.test(`${row.shift || ''} ${status} ${leave} ${row.note || ''}`);
             const tripDinner = (noDinnerDay && !isDuty) ? 0 : 1;
+            // 워크샵 날은 식대 0 (전날 저녁은 그대로) — 사용자 기준 2026-12-31
+            if (/워크[샵숍]/.test(`${row.shift || ''} ${status} ${leave} ${row.note || ''}`) && !isDuty) return zero('');
             // 휴일은 야간당직일 때만 식대 인정(출퇴근 기록·시각·출장 여부와 관계없이), 그 밖에는 0 — 사용자 기준 2026-12-31
             if (isOff) return isDuty
                 ? { headcount: 1, breakfast: 1, lunch: 1, dinner: 1, memo: '야간당직' }
@@ -1661,7 +1683,8 @@
             if (/연차|휴가|반차|병가/.test(status) && !/정상|지각|조퇴/.test(status)) return zero(status);
             // 오늘·이후: 퇴근 기록이 아직 없음. 출근이 찍힌 근무일은 근무 중으로 보고 앱 기본값(저장값 무시)을 넣음
             if (dateStr >= getLocalDateString()) {
-                if (inMin === null) return null;
+                // 예정 근무표(출근 기록 없음): 평일은 근무 예정으로 보고 아침·점심, 저녁은 현장출장 달이면 출장 기준, 아니면 0
+                if (inMin === null) return { headcount: 1, breakfast: 1, lunch: 1, dinner: isDuty ? 1 : (opt.monthTrip ? tripDinner : 0), memo: '' };
                 return { headcount: 1, breakfast: 1, lunch: 1, dinner: (noDinnerDay && !isDuty) ? 0 : 1, memo: isDuty ? '야간당직' : (row.note ? String(row.note) : '') };
             }
             if (inMin === null) return zero('출근 기록 없음');
@@ -1725,7 +1748,20 @@
                     const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
                     const { month, days } = parseAttendanceSheet(rows);
                     if (month && month !== selectedFilterMonth) {
-                        if (!confirm(`근무표는 ${month} 자료인데 지금 화면은 ${selectedFilterMonth}입니다.\n그래도 현재 월(${selectedFilterMonth})에 날짜만 맞춰 넣을까요?`)) return;
+                        // 근무표의 달로 화면을 바꿔서 불러옴 (예: 12월 화면에서 1월 예정 근무표)
+                        if (!confirm(`근무표는 ${month} 자료이고 지금 화면은 ${selectedFilterMonth}입니다.\n${month}로 바꿔서 불러올까요?`)) return;
+                        const tripOn = document.getElementById('attMonthTrip').checked;
+                        selectedFilterMonth = month;
+                        syncFilterSelectToCalendar();
+                        loadAppSettings();
+                        syncCalendarToFilterMonth();
+                        loadDailyPlansForMonth();
+                        renderTable();
+                        updateSummary();
+                        renderCalendar();
+                        renderDailyPlanningTable();
+                        document.getElementById('attMonthTrip').checked = tripOn;
+                        saveMonthTripFlag(tripOn);
                     }
                     const opt = {
                         dinnerCutoff: attTimeToMinutes(document.getElementById('attDinnerCutoff').value) ?? 19 * 60,
