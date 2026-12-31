@@ -1001,7 +1001,7 @@
                         <button onclick="document.getElementById('sxTplFile').click()" class="shrink-0 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-upload"></i> <span id="sxTplBtnText">양식 등록</span></button>
                         <input type="file" id="sxTplFile" accept=".xlsx" class="hidden" onchange="registerSettleTemplate(this)">
                     </div>
-                    <p class="text-[10px] text-slate-400 mt-1.5 leading-relaxed">회사 최종 양식(xlsx)을 이 기기에 저장해 두고, 그 파일의 입력칸 값만 고쳐 내보냅니다. 수식·서식·드롭다운·관리부코드번호 시트는 그대로이고, 맨 뒤 3번째 시트에 이 달 영수내역을 붙입니다. 양식이 바뀌면 새 파일로 바꾸세요.</p>
+                    <p class="text-[10px] text-slate-400 mt-1.5 leading-relaxed">회사 최종 양식(xlsx)을 이 기기에 저장해 두고, 그 파일의 입력칸 값만 고쳐 내보냅니다. 수식·서식·드롭다운·관리부코드번호 시트는 그대로이고, 맨 뒤 3번째 시트에 PDF 보고서(총괄표·영수증 사진)를 A4 한 쪽씩 붙입니다. 양식이 바뀌면 새 파일로 바꾸세요.</p>
                 </div>
                 <!-- ③ 정보·내려받기 -->
                 <div class="border border-emerald-200 rounded-xl p-3 space-y-2">
@@ -1035,7 +1035,7 @@
             </div>
             <div class="p-3 bg-slate-50 border-t flex justify-end gap-2">
                 <button onclick="closeSettleXlsxModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-lg text-xs font-bold">닫기</button>
-                <button onclick="downloadSettleXlsx()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-download"></i> 정산서 엑셀 내려받기</button>
+                <button id="sxDownloadBtn" onclick="downloadSettleXlsx()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-download"></i> 정산서 엑셀 내려받기</button>
             </div>
         </div>
     </div>
@@ -4188,7 +4188,7 @@
         }
 
         // 등록된 양식에 값을 채운 xlsx Blob을 만든다
-        async function buildSettleXlsxBlob(tpl, month, meta, receipts) {
+        async function buildSettleXlsxBlob(tpl, month, meta, reportPages) {
             const [y, m] = month.split('-').map(Number);
             const yy = y % 100;
             const entry = tpl.entries.find(e => e.name === tpl.sheetPath);
@@ -4211,8 +4211,8 @@
                 sheet = xlsxSetCell(sheet, `N${row}`, r ? r.memo : '');
             }
             const newName = `${String(yy).padStart(2, '0')}.${m}월`;
-            // 3번째 시트 "영수내역": 앞의 두 시트는 그대로 두고 맨 뒤에 새 시트로 붙인다
-            const rc = receipts ? await buildReceiptSheetParts(tpl, receipts, y, m) : null;
+            // 3번째 시트 "식대정산보고서": PDF 보고서 쪽 그림. 앞의 두 시트는 그대로 두고 맨 뒤에 붙인다
+            const rc = reportPages && reportPages.length ? await buildReportSheetParts(tpl, reportPages, y, m) : null;
             const out = [];
             for (const e of tpl.entries) {
                 if (e.name === tpl.sheetPath) { out.push(storedEntry(e.name, sheet)); continue; }
@@ -4242,66 +4242,105 @@
                 }
                 if (rc && e.name === '[Content_Types].xml') {
                     const ct = await zipEntryText(e);
-                    out.push(storedEntry(e.name, ct.replace('</Types>', `<Override PartName="/xl/worksheets/${rc.file}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`))); continue;
+                    let ct2 = ct;
+                    if (!/<Default Extension="jpe?g"/i.test(ct2)) ct2 = ct2.replace(/(<Types[^>]*>)/, '$1<Default Extension="jpeg" ContentType="image/jpeg"/>');
+                    else if (!/<Default Extension="jpeg"/i.test(ct2)) ct2 = ct2.replace(/(<Types[^>]*>)/, '$1<Default Extension="jpeg" ContentType="image/jpeg"/>');
+                    out.push(storedEntry(e.name, ct2.replace('</Types>', rc.ct + '</Types>'))); continue;
                 }
                 out.push(e);
             }
-            if (rc) out.push(storedEntry('xl/worksheets/' + rc.file, rc.xml));
+            if (rc) out.push(...rc.extra);
             return { blob: writeZipEntries(out), sheetName: newName };
         }
 
-        // 영수내역 시트 XML 만들기 (서식은 양식에 이미 있는 것만 씀: 기본 서식, 천 단위 쉼표 서식이 있으면 금액에 사용)
-        async function buildReceiptSheetParts(tpl, receipts, y, m) {
+        // 보고서 시트: PDF 보고서와 같은 쪽(총괄표·일별계획·영수증 증빙)을 A4 한 장씩 그림으로 넣는다.
+        // 쪽마다 53행(15pt) 칸을 쓰고 그 뒤에 페이지 나누기를 넣어 100% 배율에서 A4 한 쪽에 한 장씩 인쇄된다.
+        async function buildReportSheetParts(tpl, pages, y, m) {
             const get = n => tpl.entries.find(e => e.name === n);
             const wb = await zipEntryText(get('xl/workbook.xml'));
             const rels = await zipEntryText(get('xl/_rels/workbook.xml.rels'));
             const ids = [...wb.matchAll(/sheetId="(\d+)"/g)].map(x => Number(x[1]));
             const rids = [...rels.matchAll(/Id="rId(\d+)"/g)].map(x => Number(x[1]));
             let k = 1; while (get(`xl/worksheets/sheet${k}.xml`)) k++;
+            let dk = 1; while (get(`xl/drawings/drawing${dk}.xml`)) dk++;
             const names = [...wb.matchAll(/<sheet [^>]*?name="([^"]*)"/g)].map(x => xlsxUnesc(x[1]));
-            let name = '영수내역', n = 2; while (names.includes(name)) name = `영수내역${n++}`;
-            let numStyle = 0;
+            let name = '식대정산보고서', n = 2; while (names.includes(name)) name = `식대정산보고서${n++}`;
+            // 열 너비: 기본 글꼴이 맑은 고딕 11이면 숫자 한 자 8px, 그 밖에는 7px로 계산
             const st = get('xl/styles.xml') ? await zipEntryText(get('xl/styles.xml')) : '';
-            const xfs = ((st.match(/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/) || [])[1] || '').match(/<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g) || [];
-            const commaIdx = xfs.findIndex(x => /numFmtId="3"/.test(x) && !/borderId="[1-9]/.test(x) && !/fillId="[1-9]/.test(x));
-            if (commaIdx > 0) numStyle = commaIdx;
-            const col = i => 'ABCDEFGHIJ'[i];
-            const str = (ref, v) => v === '' || v === null || v === undefined ? '' : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xlsxEsc(v)}</t></is></c>`;
-            const num = (ref, v, s) => `<c r="${ref}"${s ? ` s="${s}"` : ''}><v>${Number(v) || 0}</v></c>`;
-            const head = ['순번', '사용일자', '요일', '상점명', '승인번호', '분류', '사용금액', '메모', '검증 결과'];
-            const rowsXml = [];
-            rowsXml.push(`<row r="1">${str('A1', `영수내역 (${y}년 ${m}월)`)}</row>`);
-            rowsXml.push(`<row r="2">${head.map((h, i) => str(col(i) + 2, h)).join('')}</row>`);
-            const sorted = [...receipts].sort((a, b) => String(a.date).localeCompare(String(b.date)) || (Number(a.seq) || 0) - (Number(b.seq) || 0));
-            let r = 3, sum = 0;
-            sorted.forEach(it => {
-                const ds = String(it.date || '');
-                const dt = /^\d{4}-\d{2}-\d{2}$/.test(ds) ? new Date(Number(ds.slice(0, 4)), Number(ds.slice(5, 7)) - 1, Number(ds.slice(8, 10))) : null;
-                const flags = (typeof validateExpense === 'function') ? validateExpense(it) : [];
-                sum += Number(it.amount) || 0;
-                rowsXml.push(`<row r="${r}">` + [
-                    str('A' + r, String(it.seqLabel || it.seq || '')),
-                    str('B' + r, ds),
-                    str('C' + r, dt ? '일월화수목금토'[dt.getDay()] : ''),
-                    str('D' + r, it.storeName || ''),
-                    str('E' + r, it.approvalNo || ''),
-                    str('F' + r, it.category || ''),
-                    num('G' + r, it.amount, numStyle),
-                    str('H' + r, it.memo || ''),
-                    str('I' + r, flags.length ? flags.join(', ') : '정상')
-                ].join('') + '</row>');
-                r++;
+            const font0 = (st.match(/<fonts[^>]*>\s*<font>([\s\S]*?)<\/font>/) || [])[1] || '';
+            const mdw = /맑은 고딕|Malgun/i.test(font0) ? 8 : 7;
+            const IMG_W = 728, IMG_H = Math.round(IMG_W * 297 / 210); // 96dpi px (약 192.6mm × 272.4mm)
+            const ROWS = 53; // 15pt × 53 = 280.5mm (여백 0.25인치 A4 인쇄 높이 284.3mm 안)
+            const colChars = Math.round((IMG_W + 8 - 5) / mdw * 100) / 100; // 그림보다 조금 넓게, 인쇄 폭(약 770px) 안
+            const EMU = 9525;
+            const anchors = [], drawRels = [], media = [];
+            let mk = 1; const usedMedia = new Set(tpl.entries.map(e => e.name));
+            pages.forEach((pg, i) => {
+                while (usedMedia.has(`xl/media/image${mk}.jpeg`)) mk++;
+                const file = `image${mk++}.jpeg`;
+                media.push({ name: 'xl/media/' + file, bytes: pg.bytes });
+                drawRels.push(`<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${file}"/>`);
+                anchors.push(`<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>${2 * EMU}</xdr:colOff><xdr:row>${i * ROWS}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${IMG_W * EMU}" cy="${IMG_H * EMU}"/>`
+                    + `<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 2}" name="보고서 ${i + 1}쪽" descr="식대정산 보고서 ${i + 1}쪽"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>`
+                    + `<xdr:blipFill><a:blip r:embed="rId${i + 1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>`
+                    + `<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${IMG_W * EMU}" cy="${IMG_H * EMU}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`);
             });
-            const last = r - 1;
-            rowsXml.push(`<row r="${r}">${str('A' + r, `합계 (${sorted.length}건)`)}<c r="G${r}"${numStyle ? ` s="${numStyle}"` : ''}><f>SUM(G3:G${Math.max(3, last)})</f><v>${sum}</v></c></row>`);
-            const widths = [8, 12, 6, 28, 14, 12, 12, 30, 24];
-            const cols = '<cols>' + widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>';
-            const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-                + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-                + `<dimension ref="A1:I${r}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
-                + '<sheetFormatPr defaultRowHeight="16.5"/>' + cols + `<sheetData>${rowsXml.join('')}</sheetData>`
-                + '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/></worksheet>';
-            return { xml, name, file: `sheet${k}.xml`, sheetId: Math.max(0, ...ids) + 1, rid: 'rId' + (Math.max(0, ...rids) + 1) };
+            const hd = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+            const drawing = hd + '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' + anchors.join('') + '</xdr:wsDr>';
+            const lastRow = Math.max(1, pages.length * ROWS);
+            const brks = pages.slice(1).map((_, i) => `<brk id="${(i + 1) * ROWS}" max="16383" man="1"/>`).join('');
+            const xml = hd + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+                + `<dimension ref="A1:A${lastRow}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>`
+                + '<sheetFormatPr defaultRowHeight="15" customHeight="1"/>'
+                + `<cols><col min="1" max="1" width="${colChars}" customWidth="1"/></cols><sheetData/>`
+                + '<pageMargins left="0.25" right="0.25" top="0.25" bottom="0.25" header="0" footer="0"/>'
+                + '<pageSetup paperSize="9" scale="100" orientation="portrait"/>'
+                + (brks ? `<rowBreaks count="${pages.length - 1}" manualBreakCount="${pages.length - 1}">${brks}</rowBreaks>` : '')
+                + '<drawing r:id="rId1"/></worksheet>';
+            const sheetRels = hd + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${dk}.xml"/></Relationships>`;
+            const extra = [
+                storedEntry(`xl/worksheets/sheet${k}.xml`, xml),
+                storedEntry(`xl/worksheets/_rels/sheet${k}.xml.rels`, sheetRels),
+                storedEntry(`xl/drawings/drawing${dk}.xml`, drawing),
+                storedEntry(`xl/drawings/_rels/drawing${dk}.xml.rels`, hd + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + drawRels.join('') + '</Relationships>'),
+                ...media.map(md => ({ name: md.name, method: 0, crc: xlsxCrc32(md.bytes), size: md.bytes.length, raw: md.bytes }))
+            ];
+            const ct = `<Override PartName="/xl/worksheets/sheet${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+                + `<Override PartName="/xl/drawings/drawing${dk}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`;
+            return { name, file: `sheet${k}.xml`, sheetId: Math.max(0, ...ids) + 1, rid: 'rId' + (Math.max(0, ...rids) + 1), extra, ct };
+        }
+
+        // PDF 보고서 쪽들을 JPEG로 그린다 (PDF 저장과 같은 화면 그대로)
+        async function renderReportPagesJpeg(scale, quality, onProgress) {
+            try { await ensureReceiptMeta(getFilteredExpenses()); } catch (e) {}
+            generateAndRenderPdfReport();
+            if (!window.html2canvas) throw new Error('보고서 그림 모듈(html2canvas)을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+            await document.fonts.ready;
+            const stage = document.createElement('div');
+            stage.style.cssText = 'position:absolute;left:0;top:0;width:210mm;background:#fff;z-index:-1;';
+            stage.innerHTML = window.__reportHtml;
+            document.body.appendChild(stage);
+            const pages = Array.from(stage.querySelectorAll('.pdf-page-fixed'));
+            pages.forEach(p => { p.style.margin = '0'; p.style.boxShadow = 'none'; p.style.width = '210mm'; p.style.height = '297mm'; });
+            await waitForImages(stage);
+            const out = [];
+            const endCanvasFix = beginCanvasFix();
+            const sx = window.scrollX, sy = window.scrollY;
+            window.scrollTo(0, 0);
+            try {
+                for (let i = 0; i < pages.length; i++) {
+                    if (onProgress) onProgress(i + 1, pages.length);
+                    const canvas = await html2canvas(pages[i], { scale, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 });
+                    out.push({ bytes: bytesFromB64(canvas.toDataURL('image/jpeg', quality).split(',')[1]), w: canvas.width, h: canvas.height });
+                    canvas.width = 0; canvas.height = 0;
+                    await new Promise(r => setTimeout(r, 30));
+                }
+            } finally {
+                endCanvasFix();
+                stage.remove();
+                window.scrollTo(sx, sy);
+            }
+            return out;
         }
 
         async function downloadSettleXlsx() {
@@ -4319,7 +4358,17 @@
                     if (!confirm(`주요근무지 "${meta.place}"가 양식의 용역명 목록에 없습니다. 그대로 넣을까요?`)) return;
                 }
                 localStorage.setItem(SETTLE_XLSX_META_KEY, JSON.stringify(meta));
-                const { blob } = await buildSettleXlsxBlob(tpl, selectedFilterMonth, meta, getFilteredExpenses());
+                const btn = document.getElementById('sxDownloadBtn');
+                const btnHtml = btn ? btn.innerHTML : '';
+                const setBtn = t => { if (btn) { btn.disabled = !!t; btn.innerHTML = t || btnHtml; } };
+                let reportPages = [];
+                try {
+                    reportPages = await renderReportPagesJpeg(2, 0.8, (i, n) => setBtn(`보고서 그리는 중 ${i}/${n}…`));
+                } catch (e) {
+                    setBtn('');
+                    if (!confirm(`보고서(영수증 사진) 쪽을 그리지 못했습니다: ${e.message}\n정산서 시트만 받을까요?`)) return;
+                } finally { setBtn(''); }
+                const { blob } = await buildSettleXlsxBlob(tpl, selectedFilterMonth, meta, reportPages);
                 const m = Number(selectedFilterMonth.split('-')[1]);
                 const link = document.createElement('a');
                 link.href = URL.createObjectURL(blob);
