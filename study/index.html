@@ -2406,11 +2406,11 @@ const LK='study900-live',CK='study900-live-seen',URLRX=/^https:\/\/script\.googl
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},put=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const $=i=>document.getElementById(i),sub=()=>STORE.sub,esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),NM={h:'한문',e:'영어'},CH=['잘했어요!','대단해요!','힘내요!','같이 해요!'];
 const nm=i=>STORE.FAM.l.find(p=>p.i===i)?.n||'가족';
-let cf=get(LK),since=0,rv={},dirty=new Set(),gone=[],nq=[],rq=null,pres={},news=[],room=null,off=0,busy=false,tm,err='',last=0,act=0,fresh=true,seen=get(CK)||0,prog=null,msgT='';
+let bad=false,cf=get(LK),since=0,rv={},dirty=new Set(),gone=[],nq=[],rq=null,pres={},news=[],room=null,off=0,busy=false,tm,err='',last=0,act=0,fresh=true,seen=get(CK)||0,prog=null,msgT='';
 if(cf&&!(URLRX.test(cf.u)&&KEYRX.test(cf.k)))cf=null;
 const el=document.createElement('div');el.innerHTML='<div id="lbar" role="status" hidden></div><div id="duel" role="dialog" aria-label="가족 대결" hidden></div>';document.body.append(...el.children);
 const now=()=>Date.now()+off;
-const call=async q=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);try{const r=await fetch(cf.u,{method:'POST',body:JSON.stringify({...q,k:cf.k}),signal:c.signal});return await r.json()}finally{clearTimeout(t)}};
+const call=async q=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);try{const r=await fetch(cf.u,{method:'POST',body:JSON.stringify({...q,k:cf.k}),signal:c.signal}),t=await r.text();try{return JSON.parse(t)}catch{throw{html:t.replace(/<(style|script)[\s\S]*?<\/\1>/g,'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,160)}}}finally{clearTimeout(t)}};
 const docs=L=>L.map(p=>({id:p.i,data:()=>p.del?{del:1}:{n:p.n,c:p.c,t:p.t,o:p.o,json:p.h,jsonE:p.e}}));
 const gap=()=>{if($('duel')&&!$('duel').hidden)return 1300;if(document.hidden)return 0;return room?.st==='wait'?4000:location.hash==='#family'?6000:15000};
 const plan=ms=>{clearTimeout(tm);if(!cf)return;const g=ms??gap();if(g||ms===0)tm=setTimeout(tick,g)};
@@ -2419,12 +2419,12 @@ const tick=async()=>{if(!cf)return;if(busy)return;busy=true;const me=STORE.me,up
  const gs=fresh?[]:gone.splice(0),ns=fresh?[]:nq.splice(0),rs=rq;rq=null;if(!fresh)dirty.clear();
  for(const i of gs)up.push({i,del:1});
  try{const a=Date.now(),j=await call({me:me==='me'?'':me,since,up,news:ns,room:fresh?null:rs,prog,pres:{s:STUDY.now(),a:Date.now()-act<150000}});
-  if(!j?.ok)throw j?.err||'server';off=j.now-(a+Date.now())/2;err='';last=Date.now();
+  if(!j?.ok)throw j?.err==='server'?{msg:j.msg||''}:j?.err||{msg:''};off=j.now-(a+Date.now())/2;err='';bad=false;last=Date.now();
   for(const p of j.people)rv[p.i]=p.r;since=j.rev;
   if(fresh){fresh=false;STORE.adopt(docs(j.people));const R=Object.fromEntries(j.people.map(p=>[p.i,p]));for(const p of STORE.FAM.l){const b=STORE.body(p),r=R[p.i];if(!r||r.h!==b.json||r.e!==b.jsonE||r.t!==b.t)dirty.add(p.i)}if(rs)rq=rs;sub().idle()&&sub().route();if(cf.new){delete cf.new;put(LK,cf);STORE.askNow()}plan(50)}
   else{if(j.people.length)STORE.take(docs(j.people));for(const i of j.again)dirty.add(i)}
   pres=j.pres||{};news=Array.isArray(j.news)?j.news:[];tell();setRoom(j.room);
- }catch(e){err=e==='key'?'가족 키가 맞지 않습니다. 새 초대 링크로 다시 연결해 주세요.':e==='setup'?'서버에서 setup 을 먼저 실행해 주세요.':navigator.onLine===false?'인터넷이 끊겨 있습니다. 연결되면 자동으로 맞춥니다.':'서버와 연결하지 못했습니다. 잠시 뒤 다시 시도합니다.';sent.forEach(i=>dirty.add(i));gone.push(...gs);nq.unshift(...ns);if(rs&&!rq)rq=rs}
+ }catch(e){err=e==='key'?'가족 키가 맞지 않습니다. 새 초대 링크로 다시 연결해 주세요.':e==='setup'?'서버에서 setup 을 먼저 실행해 주세요.':navigator.onLine===false?'인터넷이 끊겨 있습니다. 연결되면 자동으로 맞춥니다.':e?.name==='AbortError'?'서버 답이 너무 늦습니다. 잠시 뒤 다시 시도합니다.':e?.msg!==undefined?`서버까지는 연결됐지만 서버 안에서 오류가 났습니다. 오류 내용: ${e.msg||'없음'}`:e?.html!==undefined?`서버가 다른 화면을 보냈습니다: ${e.html||'빈 화면'}`:'서버가 이 앱의 접속을 막고 있습니다. Apps Script의 배포 관리에서 액세스 권한이 "모든 사용자"인지, 코드를 저장한 뒤 "새 버전"으로 배포했는지 확인해 주세요.';bad=!['key','setup'].includes(e)&&navigator.onLine!==false;sent.forEach(i=>dirty.add(i));gone.push(...gs);nq.unshift(...ns);if(rs&&!rq)rq=rs}
  busy=false;draw();plan(err?12000:dirty.size||rq||nq.length||gone.length?400:undefined)};
 STORE.onMark=i=>{act=Date.now();if(!cf)return;dirty.add(i);if(!busy&&$('duel').hidden)plan(3000)};
 STORE.onDrop=p=>{if(cf&&p)gone.push(p.i),plan(500)};
@@ -2445,7 +2445,7 @@ const draw=()=>{const B=$('lvb');if(!B)return;if(B.contains(document.activeEleme
  const H=`<h2>가족 실시간 공유</h2><ul class="lp">${STORE.FAM.l.map(p=>{const o=p.i===STORE.me?{s:STUDY.now(),a:1}:pres[p.i];return`<li class="${o?o.a?'on':'in':''}"><span>${sub().hero(p.i)}</span><b>${esc(p.n)}</b><small>${o?o.a?`${NM[o.s]} 공부 중`:'접속 중':'쉬는 중'}</small></li>`}).join('')}</ul>
  <div class="ld"><h3>각자 휴대폰으로 대결하기</h3>${room&&room.st==='wait'?`<p>${esc(nm(room.host))}님이 ${NM[room.s]} 대결방을 열었습니다.</p><button class="p" data-lv="join">들어가기</button>`:`<div class="lr"><label>문제 범위<select id="dr"><option value="mix">가족이 배운 것에서</option><option value="all">900개 전체에서</option>${U.map((u,i)=>`<option value="${i}">${i+1}. ${u[0]}</option>`).join('')}</select></label><label>문제 수<select id="dn">${[5,10,20].map(n=>`<option value="${n}">${n}문제</option>`).join('')}</select></label><button class="p" data-lv="new">${NM[STUDY.now()]} 대결방 만들기</button></div>`}</div>
  <div><h3>가족 소식</h3>${news.length?`<ul class="ln">${news.slice(-8).reverse().map(x=>`<li><span>${line(x)} <small>${ago(x.t)}</small></span>${x.i!==STORE.me&&x.k!=='cheer'?`<button data-lv="cheer" data-to="${esc(x.i)}" data-v="0">잘했어요</button><button data-lv="cheer" data-to="${esc(x.i)}" data-v="1">대단해요</button>`:''}</li>`).join('')}</ul>`:'<p class="sub">대장을 물리치거나 칭호가 오르면 여기에 나옵니다.</p>'}${STORE.FAM.l.filter(p=>p.i!==STORE.me).map(p=>`<button data-lv="cheer" data-to="${esc(p.i)}" data-v="2">${esc(p.n)}에게 힘내요 보내기</button>`).join(' ')}</div>
- <p class="sub" id="lts"></p><p id="lmsg" role="status"></p>
+ <p class="sub" id="lts"></p>${bad?`<div class="row"><button data-lv="retry">지금 다시 연결</button><a href="${esc(cf.u)}" target="_blank" rel="noopener noreferrer">서버 주소 열어 보기</a></div><p class="sub">서버 주소를 열었을 때 "가족 공부 공유 서버가 켜져 있습니다."가 나와야 정상입니다. 시크릿 창에서도 똑같이 나와야 합니다.</p>`:''}<p id="lmsg" role="status"></p>
  <details><summary>가족 초대와 연결 관리</summary><p class="sub">초대 링크를 받은 사람은 가족 기록을 보고 고칠 수 있습니다. 가족에게만 보내세요.</p><div class="row"><button class="p" data-lv="copy">초대 링크 복사</button><button data-lv="off">이 기기 연결 끊기</button></div><input id="llink" readonly hidden aria-label="초대 링크"></details>`;
  if(B._h===H&&$('lts'))return tx();// 바뀐 것이 없으면 다시 그리지 않는다
  B.innerHTML=H;B._h=H;if(open)B.querySelector('details').open=true;$('lmsg').textContent=msgT;tx();if($('dr')){$('dr').value=sv;$('dn').value=sn}};
@@ -2458,6 +2458,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-lv
  else if(k==='own'){const u=$('lu').value.trim(),key=$('lk').value.trim();if(!URLRX.test(u))return say('웹 앱 URL을 확인해 주세요. /exec 로 끝나야 합니다.');if(!KEYRX.test(key))return say('가족 키를 확인해 주세요.');connect({u,k:key})}
  else if(k==='code'){try{await navigator.clipboard.writeText(window.SHARE_CODE);say('서버 코드를 복사했습니다.')}catch{say('복사하지 못했습니다. 깃허브 study/share-server/Code.gs 를 열어 복사해 주세요.')}}
  else if(k==='copy'){const l=enc(cf);try{await navigator.clipboard.writeText(l);say('초대 링크를 복사했습니다. 가족에게 보내 주세요.')}catch{const i=$('llink');i.hidden=false;i.value=l;i.select();say('아래 링크를 길게 눌러 복사해 주세요.')}}
+ else if(k==='retry'){b.textContent='연결하는 중';plan(0)}
  else if(k==='off'){if(b.dataset.ok){cf=null;put(LK,null);clearTimeout(tm);room=null;pres={};news=[];$('lvb').dataset.m='';draw()}else{b.dataset.ok=1;b.textContent='정말 끊을까요? 한 번 더 누르세요'}}
  else if(k==='cheer'){nq.push({k:'cheer',to:b.dataset.to,v:+b.dataset.v,s:STUDY.now()});b.disabled=true;b.textContent='보냈습니다';plan(100)}
  else if(k==='new')make();else if(k==='join'||k==='joinbar')enter();
