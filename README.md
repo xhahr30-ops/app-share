@@ -12,6 +12,7 @@
 | 포항시 유수율 분석 (자료 미포함 · 통합문서 첨부해 사용) | https://xhahr30-ops.github.io/app-share/nrw/ |
 | 스마트 식대정산 (법인·현장·예산 비움 · 자료는 각자 브라우저에 저장) | https://xhahr30-ops.github.io/app-share/meal-settlement/ |
 | 스마트 물길점검 (현장점검 일정 지도 · 일정 57곳·사무실 주소·이름은 가운데 글자 가림(구*순) · 연락처 제외) | https://xhahr30-ops.github.io/app-share/insp-schedule/ |
+| 중학 한문·영단어 (가족 공부용 · 휴대폰 설치 가능 · 기록은 각자 기기에만 저장) | https://xhahr30-ops.github.io/app-share/study/ |
 
 최근 변경: 2026-12-11 🗺 물길만들기 현황판·영토 지도·계절 과제·장수 카드 · 🏢 현장 만들기 신청함
 
