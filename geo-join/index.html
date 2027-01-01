@@ -13253,6 +13253,7 @@ function pcpStart(next,force){if(!map||!pcpOn()){pcpGo(next);return}
   <div class="pcb"><button type="button" class="btn ol" data-a="me">🎯 내 위치로</button><button type="button" class="btn ol" data-a="snap" disabled>🧲 관로에 붙이기</button></div>
   <label class="pcno">🔢 사진 번호 <input data-a="no" type="text" inputmode="text" autocomplete="off" placeholder="예: 1956 → 1956.jpg, 1956-1…"></label>
   <div class="pcb"><button type="button" class="btn" data-a="cap">📸 위치 캡처</button><button type="button" class="btn ol" data-a="skip">${next==='tcam'?'📝':'📷'} 캡처 없이 찍기</button></div>
+  ${next==='tcam'?'':'<div class="pcb"><button type="button" class="btn ol" data-a="tskip" title="위치 캡처 없이 📝 글자(사진명·날짜·시간·주소·용역명·회사명·로고) 넣어 찍기">📝 글자 넣어 찍기 (캡처 없이)</button></div>'}
   <div class="pcb"><button type="button" class="btn ol" data-a="galx" title="폰 갤러리에 있는 사진을 골라 지금 빨간 점 자리에 넣습니다 (사진 번호를 넣었으면 번호-1, -2… 이름)">📥 내 폰에서 사진 골라 넣기</button></div>
   <details class="pcmore"><summary>⚙ 캡처 설정</summary>
   <label class="pck"><input type="checkbox" data-a="wide"${pcpWide()?' checked':''}> 🖼 가로 사진으로 캡처 (대장용 4:3 · 폰을 세로로 들어도)</label>
@@ -13265,6 +13266,7 @@ function pcpStart(next,force){if(!map||!pcpOn()){pcpGo(next);return}
   if(a==='x')pcpClose();else if(a==='zi'||a==='zo'){const z=map.getZoom()+(a==='zi'?1:-1);map.setZoomAround(pcpXY(),Math.max(map.getMinZoom(),Math.min(map.getMaxZoom(),z)),{animate:false})}else if(a==='me'){if(PCP.ll)pcpGoLL(PCP.ll,Math.max(map.getZoom(),19))}
   else if(a==='snap'){if(PCP.snap)pcpGoLL([PCP.snap.lat,PCP.snap.lng])}
   else if(a==='skip'){pcpRunSet(pcpNo());pcpClose();pcpGo(next)}
+  else if(a==='tskip'){pcpRunSet(pcpNo());PCP.next='tcam';pcpClose();pcpGo('tcam')}
   else if(a==='galx'){const c=pcpCtr();PCP.galLL=L.latLng(c.lat,c.lng);pcpRunSet(pcpNo());pcpClose();pcpGalIn().click()}
   else if(a==='cap')pcpCapture(b);
   else if(a==='go'){pcpClose();pcpGo(next)}
@@ -13351,7 +13353,7 @@ $('phStop').onclick=()=>{PH.stop=true};
 /* ===== 📝 글자 넣은 현장 사진 (B안, 2026-11-17): 폰 기본 카메라로 찍은 뒤 사진명·날짜·시간·용역명·회사명·설명·로고를 사진에 입혀 저장
    · 원본 화질 그대로(설정 크기까지) · 촬영 시각·GPS·방향은 새 사진의 EXIF에 다시 써 넣음(앱·다른 프로그램이 위치를 읽음)
    · 용역명·회사명·로고는 직접 넣는 설정 칸(지어내지 않음) · 인터넷 없어도 됨(소블록은 이 기기 경계 자료로) */
-const TC_DEF={svc:'',co:'',logo:'',pre:'현장',no:1,dig:3,logo2:'',show:{nm:1,dt:1,svc:1,co:1,ds:1,blk:1,ll:0,logo:1,logo2:1},pos:'lb',lgp:'t',lgp2:'crt',lgs:100,lgs2:100,lgbg:1,fs:'m',sc:100,sty:'dark',max:4000,dl:1,kd:'',recent:[]};
+const TC_DEF={svc:'',co:'',logo:'',pre:'현장',no:1,dig:3,logo2:'',show:{nm:1,dt:1,addr:1,svc:1,co:1,ds:1,blk:1,ll:0,logo:1,logo2:1},pos:'lb',lgp:'t',lgp2:'crt',lgs:100,lgs2:100,lgbg:1,fs:'m',sc:100,sty:'dark',max:4000,dl:1,kd:'',recent:[]};
 const TCM={f:null,ex:null,bmp:null,here:null,pv:null,busy:false};
 function tcCfg(){let o={};try{o=JSON.parse(localStorage.getItem('geo-tcam')||'{}')||{}}catch(_){}const c=Object.assign({},TC_DEF,o);c.show=Object.assign({},TC_DEF.show,o.show||{});if(!Array.isArray(c.recent))c.recent=[];if(o.sc==null&&o.fs)c.sc={s:75,m:100,l:130}[o.fs]||100;c.sc=Math.min(250,Math.max(40,+c.sc||100));return c}
 function tcSave(c){try{localStorage.setItem('geo-tcam',JSON.stringify(c))}catch(e){alert('글자 사진 설정을 저장하지 못했습니다(로고가 너무 클 수 있음): '+((e&&e.message)||e))}}
@@ -13363,6 +13365,7 @@ function tcShotDate(ex,f){const m=/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2})(?
 function tcLines(c,v){const s=c.show,L=[];
  if(s.nm&&v.nm)L.push({t:v.nm,b:1});
  if(s.dt)L.push({k:'일시',t:tcDtTxt(v.d)});
+ if(s.addr&&v.addr)L.push({k:'주소',t:v.addr,ad:1});
  if(s.svc&&c.svc.trim())L.push({k:'용역명',t:c.svc.trim()});
  if(s.co&&c.co.trim())L.push({k:'회사명',t:c.co.trim()});
  if(s.ds&&v.ds)L.push({k:'내용',t:v.ds});
@@ -13382,25 +13385,36 @@ function tcDraw(x,W,H,src,c,v,LG){x.drawImage(src,0,0,W,H);const L=tcLines(c,v);
   if(capW&&w>capW){const f=capW/w;it=it.map(z=>({im:z.im,h:Math.round(z.h*f),w:Math.round(z.w*f)}));w=Math.round(w*f);h=Math.round(h*f)}return{it,w,h,dir}};
  const putS=(s,X,Y)=>{if(!s)return;let o=0;s.it.forEach(z=>{if(s.dir==='h'){x.drawImage(z.im,X+o,Y+Math.round((s.h-z.h)/2),z.w,z.h);o+=z.w+gap}else{x.drawImage(z.im,X+Math.round((s.w-z.w)/2),Y+o,z.w,z.h);o+=z.h+gap}})};
  let bx=0,by=0,bw=0,bh=0,hasBox=L.length>0||anyBox;
- if(hasBox){const kw=Math.round(fs*3.6),rows=[];
+ if(hasBox){const kw=Math.round(fs*3.6),rows=[],tm=c.sty==='tm',board=c.sty==='board'; /* tm = 시각 크게(타임마크형): 큰 시각 | 노란 줄 | 날짜·요일, 그 아래 주소·정보, 바탕 없이 흰 글자+그림자 */
   const two=boxL.l.length&&boxL.r.length,sL=strip(boxL.l,'v',lh*2.6,maxW*(two?.3:.45)),sR=strip(boxL.r,'v',lh*2.6,maxW*(two?.3:.45)),swL=sL?sL.w+gap:0,swR=sR?sR.w+gap:0,MW=Math.min(Math.round(W*.94),maxW+swL+swR); /* 옆 로고는 상자를 그만큼 넓혀 글자가 줄바꿈되지 않게 */
-  for(const l of L){x.font=`${l.b?800:500} ${l.b?Math.round(fs*1.1):fs}px ${F}`;const avail=MW-pad*2-swL-swR-(l.k?kw:0);let cur='';const parts=[];
+  const rf=r=>r.b?`800 ${Math.round(fs*1.1)}px ${F}`:r.big?`500 ${Math.round(fs*1.2)}px ${F}`:`500 ${fs}px ${F}`,rhOf=r=>r.big?Math.round(fs*1.2*1.38):lh;
+  const L2=tm?L.filter(l=>l.k!=='일시').sort((a,b)=>(b.ad?1:0)-(a.ad?1:0)):L;
+  for(const l of L2){const big=tm&&l.ad,key=big?'':l.k;x.font=rf({b:l.b,big});const avail=MW-pad*2-swL-swR-(key?kw:0);let cur='';const parts=[];
    for(const ch of String(l.t)){if(x.measureText(cur+ch).width>avail&&cur){parts.push(cur);cur=ch}else cur+=ch}if(cur)parts.push(cur);
-   parts.slice(0,3).forEach((p,i)=>rows.push({k:i?'':l.k,t:p,b:l.b,ind:!!l.k}))}
-  let tw=0;rows.forEach(r=>{x.font=`${r.b?800:500} ${r.b?Math.round(fs*1.1):fs}px ${F}`;tw=Math.max(tw,x.measureText(r.t).width+(r.ind?kw:0))});
-  const sT=strip(boxL.t,'h',lh*1.7,MW-pad*2),sB=strip(boxL.b,'h',lh*1.7,MW-pad*2),th=rows.length*lh,mid=Math.max(th,sL?sL.h:0,sR?sR.h:0),g6=Math.round(pad*.6);
+   parts.slice(0,3).forEach((p,i)=>rows.push({k:i?'':key,t:p,b:l.b,big,ind:!!key}))}
+  let tw=0;rows.forEach(r=>{x.font=rf(r);tw=Math.max(tw,x.measureText(r.t).width+(r.ind?kw:0))});
+  /* 타임마크형 머리: 시각(가로 80%로 좁혀 씀)·노란 세로줄·날짜/요일 */
+  let hd=null;if(tm&&c.show.dt&&v.d){const d=v.d,p2=n=>String(n).padStart(2,'0'),tf=Math.round(fs*3.7),df=Math.round(fs*1.3),bar=Math.max(2,Math.round(fs*.2));
+   hd={t:`${p2(d.getHours())}:${p2(d.getMinutes())}`,a:`${d.getFullYear()}년${d.getMonth()+1}월${d.getDate()}일`,b:`${TC_WD[d.getDay()]}요일`,tf,df,bar,h:Math.round(fs*3.3)};
+   x.font=`700 ${tf}px ${F}`;hd.tw=Math.round(x.measureText(hd.t).width*.8);x.font=`500 ${df}px ${F}`;hd.dw=Math.max(x.measureText(hd.a).width,x.measureText(hd.b).width);
+   hd.w=hd.tw+gap*1.4+bar+gap*1.4+hd.dw;tw=Math.max(tw,hd.w)}
+  const g6=Math.round(pad*.6),th=rows.reduce((a,r)=>a+rhOf(r),0)+(hd?hd.h+(rows.length?g6:0):0);
+  const sT=strip(boxL.t,'h',lh*1.7,MW-pad*2),sB=strip(boxL.b,'h',lh*1.7,MW-pad*2),mid=Math.max(th,sL?sL.h:0,sR?sR.h:0);
   bw=Math.min(MW,Math.max(tw+swL+swR,sT?sT.w:0,sB?sB.w:0)+pad*2);bh=mid+(sT?sT.h+(mid?g6:0):0)+(sB?sB.h+(mid?g6:0):0)+pad*2;
-  bx=/r/.test(c.pos)?W-bw-m:m;by=/t/.test(c.pos)?m:H-bh-m;const board=c.sty==='board';
-  x.save();x.fillStyle=board?'rgba(255,255,255,.93)':'rgba(0,0,0,.58)';const rr=Math.round(fs*.35);x.beginPath();if(x.roundRect)x.roundRect(bx,by,bw,bh,rr);else x.rect(bx,by,bw,bh);x.fill();
-  if(board){x.strokeStyle='#1e293b';x.lineWidth=Math.max(1,Math.round(fs*.08));x.stroke()}
+  bx=/r/.test(c.pos)?W-bw-m:m;by=/t/.test(c.pos)?m:H-bh-m;
+  x.save();if(!tm){x.fillStyle=board?'rgba(255,255,255,.93)':'rgba(0,0,0,.58)';const rr=Math.round(fs*.35);x.beginPath();if(x.roundRect)x.roundRect(bx,by,bw,bh,rr);else x.rect(bx,by,bw,bh);x.fill();
+  if(board){x.strokeStyle='#1e293b';x.lineWidth=Math.max(1,Math.round(fs*.08));x.stroke()}}
   let y0=by+pad;if(sT){putS(sT,bx+pad,y0);y0+=sT.h+(mid?g6:0)}
   if(sL)putS(sL,bx+pad,y0+Math.round((mid-sL.h)/2));if(sR)putS(sR,bx+bw-pad-sR.w,y0+Math.round((mid-sR.h)/2));if(sB)putS(sB,bx+pad,y0+mid+(mid?g6:0));
-  const y=y0+Math.round((mid-th)/2),tx=bx+pad+swL,tr=bx+bw-pad-swR;
-  x.textBaseline='middle';const ink=board?'#0f172a':'#fff',sub=board?'#334155':'rgba(255,255,255,.82)';
-  if(!board){x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=Math.round(fs*.15)}
-  rows.forEach((r,i)=>{const cy=y+i*lh+lh/2;if(board&&i>0){x.save();x.shadowBlur=0;x.strokeStyle='rgba(30,41,59,.25)';x.lineWidth=1;x.beginPath();x.moveTo(tx-pad*.5,y+i*lh);x.lineTo(tr+pad*.5,y+i*lh);x.stroke();x.restore()}
+  let y=y0+Math.round((mid-th)/2);const tx=bx+pad+swL,tr=bx+bw-pad-swR;
+  x.textBaseline='middle';const ink=board?'#0f172a':'#fff',sub=board?'#334155':tm?'rgba(255,255,255,.92)':'rgba(255,255,255,.82)';
+  if(tm){x.shadowColor='rgba(0,0,0,.75)';x.shadowBlur=Math.round(fs*.3);x.shadowOffsetY=Math.max(1,Math.round(fs*.06))}else if(!board){x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=Math.round(fs*.15)}
+  if(hd){const cy=y+hd.h/2;x.fillStyle='#fff';x.font=`700 ${hd.tf}px ${F}`;x.save();x.translate(tx,cy+Math.round(hd.tf*.04));x.scale(.8,1);x.fillText(hd.t,0,0);x.restore();
+   const bxp=tx+hd.tw+Math.round(gap*1.4);x.fillStyle='#facc15';x.fillRect(bxp,y+Math.round(hd.h*.1),hd.bar,Math.round(hd.h*.8));
+   x.fillStyle='#fff';x.font=`500 ${hd.df}px ${F}`;const dx=bxp+hd.bar+Math.round(gap*1.4);x.fillText(hd.a,dx,y+hd.h*.3);x.fillText(hd.b,dx,y+hd.h*.74);y+=hd.h+(rows.length?g6:0)}
+  rows.forEach((r,i)=>{const h=rhOf(r),cy=y+h/2;if(board&&i>0){x.save();x.shadowBlur=0;x.strokeStyle='rgba(30,41,59,.25)';x.lineWidth=1;x.beginPath();x.moveTo(tx-pad*.5,y);x.lineTo(tr+pad*.5,y);x.stroke();x.restore()}
    if(r.k){x.font=`700 ${fs}px ${F}`;x.fillStyle=sub;x.fillText(r.k,tx,cy)}
-   x.font=`${r.b?800:500} ${r.b?Math.round(fs*1.1):fs}px ${F}`;x.fillStyle=r.b&&!board?'#fde68a':ink;x.fillText(r.t,tx+(r.ind?kw:0),cy)});
+   x.font=rf(r);x.fillStyle=r.b&&!board&&!tm?'#fde68a':ink;x.fillText(r.t,tx+(r.ind?kw:0),cy);y+=h});
   x.restore()}
  /* 사진 모서리 로고: 같은 모서리면 나란히, 정보 상자와 같은 모서리면 상자 바깥(위·아래)으로 비킴 */
  for(const k of ['clt','crt','clb','crb']){const arr=cor.filter(z=>z.p===k);if(!arr.length)continue;const s=strip(arr,'h',S*.075,W*.6);if(!s)continue;
@@ -13457,9 +13471,9 @@ function tcWin(){let w=document.getElementById('tcWin');if(w){w.hidden=false;ret
 <div class="tc43" data-t="r43" hidden><label class="f">📐 세로로 찍은 사진<select class="ph43s" data-t="m43" aria-label="세로 사진을 가로 4:3으로">${ph43Opts(ph43Mode())}</select></label><span class="tc43y">⬆ 위<input type="range" data-t="cy" min="0" max="100" step="1" aria-label="자를 자리 위아래">아래 ⬇</span></div>
 <div class="g2"><label class="f">🏷️ 사진명<input data-c="nm" autocomplete="off"></label><label class="f">📁 사진 종류<select data-c="kd"></select></label></div>
 <label class="f">✏️ 사진 설명<input data-c="ds" list="tcRecent" autocomplete="off" placeholder="예: 제수밸브 보수 전 (자주 쓴 말은 목록에서)"><datalist id="tcRecent"></datalist></label>
-<div class="tcck">${ck('nm','사진명')}${ck('dt','날짜·시간')}${ck('svc','용역명')}${ck('co','회사명')}${ck('ds','설명')}${ck('blk','소블록')}${ck('ll','좌표')}${ck('logo','회사 로고')}${ck('logo2','발주처 로고')}</div>
+<div class="tcck">${ck('nm','사진명')}${ck('dt','날짜·시간')}${ck('addr','주소')}${ck('svc','용역명')}${ck('co','회사명')}${ck('ds','설명')}${ck('blk','소블록')}${ck('ll','좌표')}${ck('logo','회사 로고')}${ck('logo2','발주처 로고')}</div>
 <div class="g2"><label class="f">상자 위치<select data-c="pos"><option value="lb">왼쪽 아래</option><option value="rb">오른쪽 아래</option><option value="lt">왼쪽 위</option><option value="rt">오른쪽 위</option></select></label>
-<label class="f">모양<select data-c="sty"><option value="dark">어두운 상자</option><option value="board">흰 보드판</option></select></label></div>
+<label class="f">모양<select data-c="sty"><option value="dark">어두운 상자</option><option value="board">흰 보드판</option><option value="tm">시각 크게 (타임마크형)</option></select></label></div>
 <div class="g2"><label class="f">🏢 회사 로고 위치<select data-c="lgp"><optgroup label="정보 상자 안"><option value="t">상자 안 위</option><option value="b">상자 안 아래</option><option value="l">상자 안 왼쪽</option><option value="r">상자 안 오른쪽</option></optgroup><optgroup label="사진 모서리 (상자와 따로)"><option value="clt">사진 왼쪽 위</option><option value="crt">사진 오른쪽 위</option><option value="clb">사진 왼쪽 아래</option><option value="crb">사진 오른쪽 아래</option></optgroup></select></label><label class="f">🏛 발주처 로고 위치<select data-c="lgp2"><optgroup label="정보 상자 안"><option value="t">상자 안 위</option><option value="b">상자 안 아래</option><option value="l">상자 안 왼쪽</option><option value="r">상자 안 오른쪽</option></optgroup><optgroup label="사진 모서리 (상자와 따로)"><option value="clt">사진 왼쪽 위</option><option value="crt">사진 오른쪽 위</option><option value="clb">사진 왼쪽 아래</option><option value="crb">사진 오른쪽 아래</option></optgroup></select></label></div>
 <label class="f tcsc">📏 정보 상자 크기 <small>(글자·로고·상자가 함께 커지고 작아짐)</small><span><button type="button" class="btn ol" data-t="scm" aria-label="작게">－</button><input type="range" data-c="sc" min="40" max="250" step="5" aria-label="정보 상자 크기"><button type="button" class="btn ol" data-t="scp" aria-label="크게">＋</button><b data-t="scv">100%</b><button type="button" class="btn ol" data-t="sc0" title="처음 크기(100%)로">↺</button></span></label>
 <details data-t="set"><summary>⚙ 고정 글자 설정 <small>(용역명·회사명·회사 로고·발주처 로고·사진명 번호 — 한 번 넣으면 기억)</small></summary>
@@ -13500,12 +13514,16 @@ function tcRead(w){const c=tcCfg(),q=k=>w.querySelector(`[data-c="${k}"]`),oldNm
 async function tcLogoSet(w,f,key){try{const u=URL.createObjectURL(f),im=await loadImg(u,false,15000);URL.revokeObjectURL(u);if(!im||!im.naturalWidth)throw new Error('그림을 열 수 없습니다');
   const s=Math.min(1,600/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.naturalWidth*s));cv.height=Math.max(1,Math.round(im.naturalHeight*s));cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
   const c=tcCfg();c[key]=cv.toDataURL('image/png');c.show[key]=1;tcSave(c);tcFill(w,1);tcPrev(w)}catch(e){alert('로고를 넣지 못했습니다: '+((e&&e.message)||e))}}
-function tcVals(w){const q=k=>w.querySelector(`[data-c="${k}"]`),P=tcPos();return{nm:q('nm').value.trim(),ds:q('ds').value.trim(),d:TCM.d,lat:P.lat,lng:P.lng,blk:P.lat!=null?phBlkAt(P.lat,P.lng):'',P}}
+function tcVals(w){const q=k=>w.querySelector(`[data-c="${k}"]`),P=tcPos();return{nm:q('nm').value.trim(),ds:q('ds').value.trim(),d:TCM.d,lat:P.lat,lng:P.lng,blk:P.lat!=null?phBlkAt(P.lat,P.lng):'',addr:P.lat!=null&&TCM.addrK===tcAK(P)?TCM.addr:'',P}}
+/* 찍은 자리 주소(도로명 먼저, 없으면 지번): 길게 누르기 주소와 같은 lpaAddr — 인터넷·카카오 키 필요, 못 받으면 빈칸 */
+const tcAK=P=>P&&P.lat!=null?P.lat.toFixed(5)+','+P.lng.toFixed(5):'';
+function tcAddrGet(w,P){const k=tcAK(P);if(!k||TCM.addrK===k||typeof lpaAddr!=='function')return;TCM.addrK=k;TCM.addr='';TCM.addrErr='';
+ TCM.addrP=lpaAddr({lat:P.lat,lng:P.lng}).then(r=>{if(TCM.addrK!==k)return;TCM.addr=(r&&(r.d||r.j))||'';if(!TCM.addr)TCM.addrErr='주소 없음'}).catch(e=>{if(TCM.addrK===k)TCM.addrErr=(e&&e.message)||'주소를 받지 못함'}).finally(()=>{if(TCM.addrK===k){TCM.addrP=null;const ww=document.getElementById('tcWin');if(ww&&!ww.hidden&&TCM.pv)tcPrev(ww)}})}
 async function tcPrev(w){if(!TCM.pv)return;if(TCM.hereP&&!TCM.here){TCM.hereP.then(h=>{if(h&&!document.getElementById('tcWin').hidden)tcPrev(w)});TCM.hereP=null}
- const c=tcCfg(),v=tcVals(w),lg=await tcLogos(c),cv=w.querySelector('.tcpv canvas');cv.width=TCM.pv.width;cv.height=TCM.pv.height;tcDraw(cv.getContext('2d'),cv.width,cv.height,TCM.pv,c,v,lg);
- const g=w.querySelector('[data-t="gps"]'),P=v.P;g.innerHTML=(P.src==='gps'?'📍 사진에 GPS 있음':P.src==='here'?`📍 사진에 GPS가 없어 <b>폰 현재 위치</b>를 씁니다 (오차 약 ${P.acc||'?'}m)`:'⚠ 위치 없음 — 저장 뒤 지도에서 위치를 정해 주세요 (폰 카메라 설정 › 위치 태그 켜기 권장)')+` · 촬영 ${esc(tcDtTxt(TCM.d))} · ${TCM.W}×${TCM.H}`}
-function tcClose(){const w=document.getElementById('tcWin');if(w)w.hidden=true;try{TCM.bmp&&TCM.bmp.close&&TCM.bmp.close()}catch(_){}try{TCM.src&&TCM.src!==TCM.bmp&&TCM.src.close&&TCM.src.close()}catch(_){}TCM.src=null;TCM.bmp=null;TCM.pv=null;TCM.f=null;TCM.busy=false}
-async function tcOk(w,btn){if(!TCM.bmp)return;const c=tcRead(w),v=tcVals(w),msg=w.querySelector('[data-t="msg"]'),t0=btn.textContent;
+ const c=tcCfg();if(c.show.addr)tcAddrGet(w,tcPos());const v=tcVals(w),lg=await tcLogos(c),cv=w.querySelector('.tcpv canvas');cv.width=TCM.pv.width;cv.height=TCM.pv.height;tcDraw(cv.getContext('2d'),cv.width,cv.height,TCM.pv,c,v,lg);
+ const g=w.querySelector('[data-t="gps"]'),P=v.P;g.innerHTML=(P.src==='gps'?'📍 사진에 GPS 있음':P.src==='here'?`📍 사진에 GPS가 없어 <b>폰 현재 위치</b>를 씁니다 (오차 약 ${P.acc||'?'}m)`:'⚠ 위치 없음 — 저장 뒤 지도에서 위치를 정해 주세요 (폰 카메라 설정 › 위치 태그 켜기 권장)')+` · 촬영 ${esc(tcDtTxt(TCM.d))} · ${TCM.W}×${TCM.H}`+(c.show.addr&&P.lat!=null?(TCM.addrP?' · 🏠 주소 찾는 중…':TCM.addr?'':` · 🏠 주소 못 넣음 (${esc(TCM.addrErr||'인터넷·카카오 키 필요')})`):'')}
+function tcClose(){const w=document.getElementById('tcWin');if(w)w.hidden=true;try{TCM.bmp&&TCM.bmp.close&&TCM.bmp.close()}catch(_){}try{TCM.src&&TCM.src!==TCM.bmp&&TCM.src.close&&TCM.src.close()}catch(_){}TCM.src=null;TCM.bmp=null;TCM.pv=null;TCM.f=null;TCM.busy=false;TCM.addrK=null;TCM.addr='';TCM.addrP=null}
+async function tcOk(w,btn){if(!TCM.bmp)return;if(TCM.addrP){const T0=btn.textContent;btn.textContent='⏳ 주소 찾는 중…';await Promise.race([TCM.addrP.catch(()=>{}),new Promise(r=>setTimeout(r,6000))]);btn.textContent=T0}const c=tcRead(w),v=tcVals(w),msg=w.querySelector('[data-t="msg"]'),t0=btn.textContent;
  if(!v.nm){alert('사진명을 넣어 주세요.');return}btn.disabled=true;btn.textContent='⏳ 저장 중…';
  try{const s=c.max>0?Math.min(1,c.max/Math.max(TCM.W,TCM.H)):1,W=Math.round(TCM.W*s),H=Math.round(TCM.H*s),cv=document.createElement('canvas');cv.width=W;cv.height=H;
   tcDraw(cv.getContext('2d'),W,H,TCM.bmp,c,v,await tcLogos(c));let blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92));cv.width=cv.height=1;if(!blob)throw new Error('사진을 만들지 못했습니다(메모리 부족일 수 있음 — 저장 크기를 줄여 보세요)');
