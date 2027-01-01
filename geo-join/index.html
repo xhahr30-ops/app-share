@@ -10356,6 +10356,12 @@ const sigsOf=arr=>arr.map(pSigOf).sort().join('#');
 function blkAt(x,y){if(!poly)return '';const fld=$('blkField').value,pt=turf.point([x,y]);for(const g of poly.features){const b=g.properties._bbox;if(b&&x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3]&&turf.booleanPointInPolygon(pt,g))return String(g.properties[fld]??'')}return ''}
 function bboxOf(feats){let a=[180,90,-180,-90];feats.forEach(f=>eachXY(f.geometry&&f.geometry.coordinates,c=>{if(c[0]<a[0])a[0]=c[0];if(c[1]<a[1])a[1]=c[1];if(c[0]>a[2])a[2]=c[0];if(c[1]>a[3])a[3]=c[1]}));return a}
 function dlBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
+/* 🖼️ 위치 삽도(위치도·위치 캡처) 갤러리에 저장 (2027-01-01): 웹앱은 갤러리에 직접 못 씀 → 안드로이드·PC = 내려받기(갤러리 'Download' 앨범에 보임), 아이폰·아이패드 = 공유 창(📥 '이미지 저장' 누르면 사진첩) */
+function galIOS(){const u=navigator.userAgent||'';return /iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)}
+async function galSave(blob,name,o){o=o||{};if(!blob)return false;name=name||('위치도_'+Date.now()+'.jpg');
+ if(galIOS()&&!o.auto&&navigator.canShare){try{const f=new File([blob],name,{type:blob.type||'image/jpeg'});if(navigator.canShare({files:[f]})){await navigator.share({files:[f]});return true}}catch(e){if(e&&e.name==='AbortError')return false}}
+ dlBlob(blob,name);try{phToast(galIOS()?`🖼️ ${name} 내려받음 — 파일 앱에 저장됩니다 (사진첩은 🖼️ 갤러리 저장 단추 → 공유 → 이미지 저장)`:/Android/i.test(navigator.userAgent||'')?`🖼️ 갤러리에 저장: ${name} (갤러리 › Download 앨범)`:`🖼️ 저장했습니다: ${name} (다운로드 폴더)`,{ms:4500})}catch(_){}return true}
+function pcpGalAuto(){try{return localStorage.getItem('geo-pcpsv')!=='0'}catch(_){return true}}
 const histRow=h=>`${fmtDT(h.at)} · <b>${esc(h.kind)}</b>${h.file?' · '+esc(h.file):''}${(h.add||h.upd||h.del)?` · <span class="c-em">+${h.add||0}</span> <span class="c-am">~${h.upd||0}</span> <span class="c-rd">−${h.del||0}</span>`:''}${h.n!=null?` · 총 ${(+h.n).toLocaleString()}개`:''}`;
 function lastChange(hist){const h=(hist||[]).slice().reverse().find(x=>x.kind!=='전체 등록');return h?` · 최근 변경 ${fmtD(h.at)} (${esc(h.kind)}${(h.add||h.upd||h.del)?` +${h.add||0}/~${h.upd||0}/−${h.del||0}`:''})`:''}
 
@@ -12566,7 +12572,7 @@ function phViewer(doc,box,opts){opts=opts||{};const v={doc,box,pid:null,ids:[],i
    (doc===document&&map&&m.lat!=null||doc===document&&g&&g.lat!=null?`<button type="button" data-a="mg" title="같은 현장의 다른 사진 아이콘과 하나로 합치기 (고르기 모드로 들어감)">🔗 합치기</button>`:'')+
    ((g&&g.n>1)||m.solo?`<button type="button" data-a="solo">${m.solo?'🔗 다시 묶기':'✂️ 묶음에서 빼기'}</button>`:'')+
    (doc===document&&typeof ldvOpen==='function'&&phLdvNo(m,g)?`<button type="button" data-a="ldv" title="이 묶음 번호(${esc(phLdvNo(m,g))})의 ${phKd(m)==='ts'?'누수탐사':'민원'} 대장 미리보기 (대장작성 창${phKd(m)==='ts'?' · 📒 넣은 누수 대장 엑셀 줄도 씀':''})">📄 ${phKd(m)==='ts'?'탐사대장 보기':'대장 보기'}</button>`:'')+
-   (doc===document?(n=>`<button type="button" data-a="vid" title="이 사진 묶음에 연결한 유튜브 영상 보기·붙이기">🎬 ${n?'영상 '+n:'영상 붙이기'}</button>`)(vidFind(phVidT(g,m)).length):'')+(doc===document&&aiOn()?`<button type="button" data-a="ai" title="AI가 사진을 보고 종류를 추천하고, 사진 속 글자와 한 줄 설명을 메모 초안으로 만듭니다 (GPS·촬영 정보는 빼고 보냄)">🤖 사진 읽기</button><button type="button" data-a="air" title="이 사진 묶음의 종류·일시·소블록·메모로 현장 보고 초안을 만듭니다">🤖 보고 초안</button>`:'')+`<button type="button" data-a="dl">⬇ 저장</button><button type="button" class="del" data-a="del">🗑 삭제</button>`+(g&&g.n>1?`<button type="button" class="del" data-a="delg">🗑 이 묶음 ${g.n}장 모두</button>`:'')};
+   (doc===document?(n=>`<button type="button" data-a="vid" title="이 사진 묶음에 연결한 유튜브 영상 보기·붙이기">🎬 ${n?'영상 '+n:'영상 붙이기'}</button>`)(vidFind(phVidT(g,m)).length):'')+(doc===document&&aiOn()?`<button type="button" data-a="ai" title="AI가 사진을 보고 종류를 추천하고, 사진 속 글자와 한 줄 설명을 메모 초안으로 만듭니다 (GPS·촬영 정보는 빼고 보냄)">🤖 사진 읽기</button><button type="button" data-a="air" title="이 사진 묶음의 종류·일시·소블록·메모로 현장 보고 초안을 만듭니다">🤖 보고 초안</button>`:'')+(m.map?`<button type="button" class="hl" data-a="gsv" title="이 위치 삽도를 폰 갤러리에 저장 (안드로이드 = 갤러리 Download 앨범 · 아이폰 = 공유 → 이미지 저장)">🖼️ 갤러리에 저장</button>`:'')+`<button type="button" data-a="dl">⬇ 저장</button><button type="button" class="del" data-a="del">🗑 삭제</button>`+(g&&g.n>1?`<button type="button" class="del" data-a="delg">🗑 이 묶음 ${g.n}장 모두</button>`:'')};
  q('.nav.p').onclick=e=>{e.stopPropagation();v.go(v.i-1)};q('.nav.n').onclick=e=>{e.stopPropagation();v.go(v.i+1)};
  strip.onclick=async e=>{const x=e.target.closest('[data-x]');if(x){e.stopPropagation();const id=x.dataset.x,mm=PH.byId.get(id);if(!mm)return;
    if(!W.confirm((mm.shUp&&SH.on()?`사진 "${mm.name}"은(는) 직원 공유 중입니다.\n지우면 모든 직원의 화면과 공유 드라이브(휴지통으로 이동)에서도 지워집니다. 지울까요?`:`사진 "${mm.name}"을(를) 이 묶음에서 지울까요?`)+'\n\n지운 사진은 🗂️ 휴지통에서 7일 안에 되살릴 수 있습니다.'))return;
@@ -12609,6 +12615,7 @@ function phViewer(doc,box,opts){opts=opts||{};const v={doc,box,pid:null,ids:[],i
   else if(a==='lr'){const g=OF().get(m.id),ids=(g&&g.n>1?g.ids:[m.id]).filter(id=>{const x=PH.byId.get(id);return x&&phKd(x)==='ts'}),on=!phLrG({kd:'ts',ids});await phSetLr(ids,on);v.show(m.id)}
   else if(a==='ldv'){const g=OF().get(m.id),no=phLdvNo(m,g);if(no){try{if(map)map.closePopup()}catch(_){}ldvOpen(no,phKd(m)==='ts'?'lk':'mw',g&&g.yr||(m.ts?new Date(m.ts).getFullYear():0))}}
   else if(a==='solo'){m.solo=!m.solo;phSaveMeta();phRefresh();v.show(m.id)}
+  else if(a==='gsv'){let bl=null;try{bl=await IDB.get('ph:'+m.id)}catch(_){}if(!bl&&typeof shFetchBig==='function')bl=await shFetchBig(m.id);if(bl)galSave(bl,m.name.replace(/\.[^.]+$/,'')+(/png/.test(bl.type)?'.png':'.jpg'));else alert('이 사진 원본을 아직 못 받았습니다. 잠시 뒤 다시 눌러 주세요.')}
   else if(a==='dl'){let bl=null;try{bl=await IDB.get('ph:'+m.id)}catch(_){}if(!bl&&typeof shFetchBig==='function')bl=await shFetchBig(m.id);if(bl)dlBlob(bl,m.name.replace(/\.[^.]+$/,'')+(/png/.test(bl.type)?'.png':'.jpg'))}
   else if(a==='del'){if(!W.confirm((m.shUp&&SH.on()?`사진 "${m.name}"은(는) 직원 공유 중입니다.\n지우면 모든 직원의 화면과 공유 드라이브(휴지통으로 이동)에서도 지워집니다. 지울까요?`:`사진 "${m.name}"을(를) 이 PC에서 지울까요?`)+'\n\n지운 사진은 🗂️ 휴지통에서 7일 안에 되살릴 수 있습니다.'))return;await phDelete([m.id]);phEdUndoDel([m.id])}
   else if(a==='delg'){const g=OF().get(m.id);if(!g)return;if(!phEdConfirmDel(g.ids,W))return;const ids=g.ids.slice();await phDelete(ids);phEdUndoDel(ids)}};
@@ -12715,7 +12722,7 @@ async function lmOpen(g){if(!g||g.lat==null){alert('위치가 없는 사진 묶�
  let o=document.getElementById('lmBox');if(o)o.remove();o=document.createElement('div');o.id='lmBox';(document.fullscreenElement||document.webkitFullscreenElement||document.body).appendChild(o);
  const cf=lmCfg(),sh=!!navigator.canShare;let R=null;
  o.innerHTML=`<div class="lmw"><div class="lmh"><b>🗺 위치도 · ${esc(lmLbl(g))}</b><button type="button" data-a="x" aria-label="닫기">✕</button></div><div class="lmi"><span>위치도 만드는 중…</span></div><div class="lmn"></div>
-  <div class="lmb"><button type="button" class="btn" data-a="sh" disabled>${sh?'📤 위치도+사진 공유':'💾 위치도 저장'}</button>${sh?'<button type="button" class="btn ol" data-a="dl" disabled>💾 위치도만 저장</button>':''}<button type="button" class="btn ol" data-a="add" disabled>📎 묶음에 넣기</button></div>
+  <div class="lmb"><button type="button" class="btn" data-a="sh" disabled>${sh?'📤 위치도+사진 공유':'💾 위치도 저장'}</button>${sh?'<button type="button" class="btn ol" data-a="dl" disabled>💾 위치도만 저장</button>':''}<button type="button" class="btn ol" data-a="gsv" disabled title="위치도 그림만 폰 갤러리에 저장 (좌표 파일 없이)">🖼️ 갤러리에 저장</button><button type="button" class="btn ol" data-a="add" disabled>📎 묶음에 넣기</button></div>
   <div class="lmo"><label>범위 <select data-a="m">${[60,100,130,200,300].map(v=>`<option value="${v}"${v===cf.m?' selected':''}>가로 ${v}m</option>`).join('')}</select></label><label><input type="checkbox" data-a="auto"${cf.auto?' checked':''}> 사진 올릴 때 번호 있는 묶음은 위치도 자동으로 넣기</label></div>
   <small class="mute">파일 이름은 번호 그대로(${esc(lmName(g))}) · 사진은 번호-1, 번호-2… 순서. 묶음에 넣으면 직원 공유로 올라가 일일 보고 메일 ZIP에서 사진 앞에 놓입니다. 관로 위치는 자료상 위치(현장 확인).</small></div>`;
  const q=s=>o.querySelector(s),img=q('.lmi'),nt=q('.lmn');
@@ -12724,6 +12731,7 @@ async function lmOpen(g){if(!g||g.lat==null){alert('위치가 없는 사진 묶�
   nt.textContent=[R.note,R.np?'':'이 범위에 관로 자료가 없습니다.'].filter(Boolean).join(' ');o.querySelectorAll('.lmb button').forEach(b=>b.disabled=false);setAdd()}catch(e){img.innerHTML=`<span class="c-rd">위치도를 만들지 못했습니다: ${esc((e&&e.message)||e)}</span>`}};
  o.onclick=async e=>{const b=e.target.closest('button[data-a]');if(e.target===o){o.remove();return}if(!b)return;const a=b.dataset.a;
   if(a==='x'){if(R)URL.revokeObjectURL(R.url);o.remove();return}if(!R)return;
+  if(a==='gsv'){galSave(R.blob,R.name);return}
   if(a==='dl'){dlBlob(R.blob,R.name);const crs=($('shpCrs')&&$('shpCrs').value)||'EPSG:5186';for(const [n,t] of await phWorldFiles({geo:R.geo,w:R.w,h:R.h},R.blob,crs,R.name.replace(/\.[^.]+$/,'')))dlBlob(new Blob([t],{type:'text/plain'}),n)}
   else if(a==='add'){b.disabled=true;try{await lmAdd(g,R);phToast(`🗺 위치도 ${R.name}을(를) 묶음에 넣었습니다 — 직원 공유로 같이 올라갑니다.`)}catch(err){alert('묶음에 넣지 못했습니다: '+((err&&err.message)||err))}b.disabled=false;setAdd()}
   else if(a==='sh'){if(!sh){dlBlob(R.blob,R.name);return}b.disabled=true;const fl=[new File([R.blob],R.name,{type:'image/jpeg'})],ms=(g.ids||[]).map(id=>PH.byId.get(id)).filter(m=>m&&!m.map).sort((p,q2)=>String(p.name).localeCompare(String(q2.name),'ko',{numeric:true})).slice(0,9);
@@ -13258,6 +13266,7 @@ function pcpStart(next,force){if(!map||!pcpOn()){pcpGo(next);return}
   <details class="pcmore"><summary>⚙ 캡처 설정</summary>
   <label class="pck"><input type="checkbox" data-a="wide"${pcpWide()?' checked':''}> 🖼 가로 사진으로 캡처 (대장용 4:3 · 폰을 세로로 들어도)</label>
   <label class="pck pc43">📐 세로로 찍은 사진 <select class="ph43s" data-a="p43" aria-label="세로로 찍은 사진">${ph43Opts(ph43Mode())}</select></label>
+  <label class="pck"><input type="checkbox" data-a="gsv"${pcpGalAuto()?' checked':''}> 🖼️ 캡처하면 위치 삽도를 폰 갤러리에도 저장 (아이폰은 캡처 뒤 🖼️ 단추)</label>
   <label class="pck"><input type="checkbox" data-a="off"> 다음부터 위치 캡처 없이 바로 찍기 (📷 누르면 나오는 「📍 지점 캡처하고 찍기」로 다시 켬)</label></details>`;
  (document.fullscreenElement||document.webkitFullscreenElement||document.body).appendChild(o);
  const mc=map.getContainer();let cr=mc.querySelector('.pcpX');if(!cr){cr=document.createElement('div');cr.className='pcpX';cr.innerHTML='<svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="15" fill="rgba(255,0,0,.22)"/><path d="M30 4v10M30 46v10M4 30h10M46 30h10" stroke="#e11d48" stroke-width="2" stroke-linecap="round" opacity=".8"/><circle cx="30" cy="30" r="9" fill="#ff0000" stroke="#fff" stroke-width="2.5"/></svg>';mc.appendChild(cr)}
@@ -13271,10 +13280,11 @@ function pcpStart(next,force){if(!map||!pcpOn()){pcpGo(next);return}
   else if(a==='cap')pcpCapture(b);
   else if(a==='go'){pcpClose();pcpGo(next)}
   else if(a==='gal'){pcpClose(true);pcpGal()}
+  else if(a==='gsv'){const c=PCP.cap;if(c){(async()=>{for(const x of c.caps)await galSave(x.blob,x.name);c.gsv=1;b.textContent='🖼️ 갤러리에 저장됨 ✓ (다시 저장)'})()}}
   else if(a==='camapp'){pcpCamApp()}
   else if(a==='tgo'){pcpTxKd();PCP.next='tcam';pcpClose();pcpGo('tcam')}
   else if(a==='re'){const c=PCP.cap;PCP.cap=null;if(c){c.caps.forEach(x=>{try{URL.revokeObjectURL(x.url)}catch(_){}});try{phDelete(c.caps.map(x=>x.id)).catch(()=>{})}catch(_){}}pcpForm()}};
- o.onchange=e=>{const a=e.target.dataset.a;if(a==='off')pcpOnSet(!e.target.checked);else if(a==='wide')try{localStorage.setItem('geo-pcpw',e.target.checked?'1':'0')}catch(_){}else if(a==='p43')ph43Set(e.target.value)};
+ o.onchange=e=>{const a=e.target.dataset.a;if(a==='off')pcpOnSet(!e.target.checked);else if(a==='wide')try{localStorage.setItem('geo-pcpw',e.target.checked?'1':'0')}catch(_){}else if(a==='gsv')try{localStorage.setItem('geo-pcpsv',e.target.checked?'1':'0')}catch(_){}else if(a==='p43')ph43Set(e.target.value)};
  map.on('move zoomend resize',pcpMove);setTimeout(pcpMove,50);try{PCP.ro=new ResizeObserver(()=>pcpMove());PCP.ro.observe(o)}catch(_){}
  if(navigator.geolocation){try{PCP.wid=navigator.geolocation.watchPosition(pcpPos,er=>{const t=o.querySelector('[data-t="gps"]');if(t)t.textContent=location.protocol==='file:'?'📡 파일로 연 앱(file://)은 위치를 못 씁니다 — 지도를 끌어 직접 맞추세요.':er&&er.code===1?'📡 위치 권한이 꺼져 있습니다 — 지도를 끌어 직접 맞추세요.':'📡 위치를 아직 못 받았습니다 — 지도를 끌어 직접 맞추세요.'},{enableHighAccuracy:true,timeout:20000,maximumAge:5000})}catch(_){}}
  else{const t=o.querySelector('[data-t="gps"]');if(t)t.textContent='📡 이 기기는 위치 기능이 없습니다 — 지도를 끌어 직접 맞추세요.'}}
@@ -13322,9 +13332,11 @@ async function pcpCapture(btn){if(PCP.busy||!map)return;PCP.busy=true;const t0=b
   const kd=PCP.next==='tcam'?(phKdOf(tcCfg().kd)||phKdUp()):phKdUp(),caps=[];
   for(let i=0;i<R.length;i++){const r=R[i],no=pcpNo(),name=no?no+(r.sf?'_'+r.sf:'')+'.jpg':base+(r.sf?'_'+r.sf:'')+'.jpg',id='p'+phHash('pcp|'+name+'|'+now);
    const m={id,name,dt,ts:now-(R.length-i)*1000,lat:+ctr.lat.toFixed(7),lng:+ctr.lng.toFixed(7),dir:null,alt:null,src:'위치캡처',memo:['🔴 현장 위치 캡처'+(no?' · 번호 '+no:''),s?'관로 위 '+pcpPipeTxt(s):'',PCP.acc!=null?'휴대폰 오차 약 '+PCP.acc+'m':''].filter(Boolean).join(' · '),w:r.w,h:r.h,at:now,map:true,dot:r.dot};if(r.geo)m.geo=r.geo;
-   if(kd&&kd!=='mw')m.kd=kd;if(no)m.cd=no;if(PCP.acc!=null)m.acc=PCP.acc;await idbPut([['ph:'+id,r.blob],['pt:'+id,r.thb]]);PH.list.push(m);PH.byId.set(id,m);caps.push({id,name,lb:r.lb,url:URL.createObjectURL(r.blob)})}
+   if(kd&&kd!=='mw')m.kd=kd;if(no)m.cd=no;if(PCP.acc!=null)m.acc=PCP.acc;await idbPut([['ph:'+id,r.blob],['pt:'+id,r.thb]]);PH.list.push(m);PH.byId.set(id,m);caps.push({id,name,lb:r.lb,url:URL.createObjectURL(r.blob),blob:r.blob})}
   pcpRunSet(pcpNo());try{pcpAddrSave(pcpNo(),ctr)}catch(_){}await phSaveMeta(true);phRefresh();try{chgPhMine(caps.map(c=>c.id))}catch(_){}
-  PCP.cap={caps,note:R.map(r=>r.note).find(Boolean)||'',masked:R.some(r=>r.masked)};pcpForm()}
+  PCP.cap={caps,note:R.map(r=>r.note).find(Boolean)||'',masked:R.some(r=>r.masked)};
+  if(pcpGalAuto()&&!galIOS()){for(const c of caps)await galSave(c.blob,c.name,{auto:true});PCP.cap.gsv=1}
+  pcpForm()}
  catch(e){alert('현장 위치를 캡처하지 못했습니다: '+((e&&e.message)||e));btn.disabled=false;btn.textContent=t0}
  finally{PCP.busy=false}}
 /* 캡처 뒤: 미리보기 + 📷 이제 찍기 */
@@ -13333,6 +13345,7 @@ function pcpForm(){const o=PCP.o;if(!o)return;const c=PCP.cap;
  document.documentElement.classList.remove('pcpOn');
  o.innerHTML=`<div class="pch"><b>✅ 현장 위치를 캡처했습니다</b><button type="button" data-a="x" aria-label="닫기">✕</button></div>
   ${c.caps.map(x=>`<img class="pci" src="${x.url}" alt="현장 위치 캡처">`).join('')}<small class="mute">${esc(c.caps.map(x=>x.name).join(', '))} · 사진 묶음 맨 앞에 넣었습니다. ${pcpRunNo()?`이제 찍는 사진은 <b>${esc(pcpRunNo())}-${pcpNextSeq(pcpRunNo())}</b>부터 번호가 붙어 같은 묶음에 들어갑니다.`:'이제 찍은 사진은 이 자리 묶음으로 들어갑니다.'}${c.masked?' 고객 정보 창은 가렸습니다.':''}${c.note?' '+esc(c.note):''}</small>
+  <div class="pcb"><button type="button" class="btn ol" data-a="gsv" title="위치 삽도를 폰 갤러리에 저장 (안드로이드 = 갤러리 Download 앨범 · 아이폰 = 공유 → 이미지 저장)">🖼️ ${c.gsv?'갤러리에 저장됨 ✓ (다시 저장)':'위치 삽도 갤러리에 저장'}</button></div>
   <div class="pcb"><button type="button" class="btn ol" data-a="camapp">📷 카메라 앱 열기</button><button type="button" class="btn${PCP.next==='tcam'?' ol':''}" data-a="gal">📥 갤러리에서 고르기</button></div>
   <small class="mute">💡 폰 카메라 앱으로 찍으면 사진이 갤러리에 자동 저장됩니다. 다 찍고 이 앱으로 돌아와 📥 갤러리에서 고르기로 쓸 사진만 고르세요. 찍은 시각 순서대로 ${pcpRunNo()?esc(pcpRunNo())+'-1, -2…':'번호'}가 붙고 빨간 점 묶음에 들어갑니다.</small>
   <div class="pcb"><button type="button" class="btn${PCP.next==='tcam'?'':' ol'}" data-a="tgo" title="사진명·날짜·용역명·회사명·설명·로고를 넣어 찍기">📝 글자 넣어 찍기</button><button type="button" class="btn ol" data-a="go">📷 앱 안 카메라</button><button type="button" class="btn ol" data-a="re">↺ 다시 맞추기</button></div>`}
